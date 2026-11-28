@@ -88,11 +88,11 @@ function draw() {
   if (!S.mark || !S.el || !S.el.wrap.isConnected) return;
   S.markPattern = S.markPattern || pattern(S.mark);
   const bar = S.el.wrap.querySelector('.qbar'), nav = S.el.nav;
-  if (bar) mark(bar, { bottom: 0 }, 2, 0);
-  if (nav) mark(nav, { top: 191 }, 2, 0);
+  if (bar) mark(bar, { bottom: 0 }, 3, 0);
+  if (nav) mark(nav, { top: 191 }, 3, 0);
   divider();
   const div = S.el.main.querySelector('.bq-sm-div');
-  if (div) mark(div, { top: 283 }, 2, 0);
+  if (div) mark(div, { top: 283 }, 3, 0);
 }
 let queued = false;
 const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
