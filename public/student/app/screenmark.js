@@ -1,6 +1,6 @@
 // Screen marks (server marks.js): this attempt's code, painted faintly into the quiz screen's lines (the
-// header's bottom line, the footer's top line, a line between the question and its answers, and each answer
-// box's top and bottom edges), so a photo of the screen shows whose it was. A line repeats the code in two
+// header's bottom line, the footer's top line, and a line between the question and its answers), so a photo
+// of the screen shows whose it was. A line repeats the code in two
 // tones that blend into each other, so it still reads as a plain line: the line's own colour and one a little
 // further from the page's background, so the line never fades into it. The dashboard's Trace a photo reads
 // it back (teacher/trace).
@@ -11,7 +11,6 @@ const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford's base 32, as the
 const MASK = [1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0];
 const HALF = 4; // CSS pixels per half cell
 const STEP = 22; // the difference between the two tones, out of 255 (less doesn't survive blur or a dark room)
-const BOX_DARK = 12; // on an answer box's edges in dark mode, where thin bright flecks stand out (the lines above carry the read)
 const RAMP = 0.6; // how much of a half cell blends into the next
 
 function crc7(bits) { // x^7 + x^3 + 1
@@ -60,9 +59,8 @@ function image(w, h, base, offset, step) {
 
 // An element's marked edges, drawn by its ::before (app.css) from these images, so the element's own
 // children stay as they were (the footer lays out its first and last child). edges: { top, bottom }, each a
-// pattern offset or absent; thick: px (2 on the header, footer and question line, so they carry more);
-// inset: px kept clear at each end (rounded corners); box: an answer box (softer in dark mode).
-function mark(el, edges, thick, inset, box) {
+// pattern offset or absent; thick: px; inset: px kept clear at each end.
+function mark(el, edges, thick, inset) {
   const cs = getComputedStyle(el), w = el.clientWidth - 2 * inset;
   el.style.setProperty('--sm-th', thick + 'px');
   el.style.setProperty('--sm-in', inset + 'px');
@@ -72,8 +70,8 @@ function mark(el, edges, thick, inset, box) {
     if (edges[side] == null || w < 1) { el.style.setProperty(img, 'none'); continue; }
     // the two tones: the line's colour and STEP further from the background (lighter in dark mode, darker in light)
     const line0 = rgb(cs[`border${Side}Color`]);
-    const away = 0.299 * line0[0] + 0.587 * line0[1] + 0.114 * line0[2] < 128 ? 1 : -1, step = box && away > 0 ? BOX_DARK : STEP;
-    el.style.setProperty(img, image(w, thick, line0.map((c) => c + (away * step) / 2), edges[side], step));
+    const away = 0.299 * line0[0] + 0.587 * line0[1] + 0.114 * line0[2] < 128 ? 1 : -1;
+    el.style.setProperty(img, image(w, thick, line0.map((c) => c + (away * STEP) / 2), edges[side], STEP));
   }
 }
 
@@ -95,17 +93,12 @@ function draw() {
   divider();
   const div = S.el.main.querySelector('.bq-sm-div');
   if (div) mark(div, { top: 283 }, 2, 0);
-  // answer boxes: not one that's picked (its edge is the accent colour then)
-  S.el.main.querySelectorAll('.choice').forEach((box, k) => {
-    const picked = !!box.querySelector('input:checked');
-    mark(box, picked ? {} : { top: 37 + k * 53, bottom: 89 + k * 53 }, 1, parseFloat(getComputedStyle(box).borderTopLeftRadius) || 0, true);
-  });
 }
 let queued = false;
 const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
 
-// After the quiz screen is up (screenQuiz): draw now, and again when the window, the theme, the question
-// on screen or a picked answer changes.
+// After the quiz screen is up (screenQuiz): draw now, and again when the window, the theme or the question
+// on screen changes.
 function startMarks() {
   if (!S.mark || !S.el) return;
   S.el.wrap.classList.add('marked');
@@ -116,7 +109,6 @@ function startMarks() {
   // a new question gets its line before the page paints (no jump), and its marks on the next frame
   new MutationObserver(() => { divider(); later(); }).observe(S.el.main, { childList: true, subtree: true });
   new MutationObserver(later).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-  S.el.main.addEventListener('change', later);
 }
 
 export { startMarks };

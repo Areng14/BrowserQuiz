@@ -197,11 +197,11 @@ select.input:not([multiple]), select.select {
 .qbar, .qnav { display: flex; align-items: center; gap: 16px; border: 0 solid var(--line); padding: 8px var(--gut-r) 8px var(--gut-l); }
 .qbar { border-bottom-width: 1px; }
 /* screen marks (screenmark.js): canvases laid over the lines */
-.quiz.marked .qbar, .quiz.marked .qnav, .quiz.marked .choice { position: relative; }
+.quiz.marked .qbar, .quiz.marked .qnav { position: relative; }
 .bq-sm-div { position: relative; border-top: 1px solid var(--line); }
 /* screen marks (screenmark.js): images over the edges, from a ::before so the marked elements' children stay as they were */
-.quiz.marked :is(.qbar, .qnav, .choice, .bq-sm-div)::before { content: ''; position: absolute; pointer-events: none; left: var(--sm-in, 0px); right: var(--sm-in, 0px); top: calc(-1 * var(--sm-bwt, 0px)); bottom: calc(-1 * var(--sm-bwb, 0px)); background: var(--sm-t, none) top / 100% var(--sm-th, 1px) no-repeat, var(--sm-b, none) bottom / 100% var(--sm-th, 1px) no-repeat; }
-@media print { .quiz.marked :is(.qbar, .qnav, .choice, .bq-sm-div)::before { display: none; } }
+.quiz.marked :is(.qbar, .qnav, .bq-sm-div)::before { content: ''; position: absolute; pointer-events: none; left: var(--sm-in, 0px); right: var(--sm-in, 0px); top: calc(-1 * var(--sm-bwt, 0px)); bottom: calc(-1 * var(--sm-bwb, 0px)); background: var(--sm-t, none) top / 100% var(--sm-th, 1px) no-repeat, var(--sm-b, none) bottom / 100% var(--sm-th, 1px) no-repeat; }
+@media print { .quiz.marked :is(.qbar, .qnav, .bq-sm-div)::before { display: none; } }
 .qbar { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); }
 .qbar-side { display: flex; align-items: center; gap: 16px; min-width: 0; }
 .qbar-end { justify-content: flex-end; }
