@@ -11,7 +11,7 @@ const ALPHA = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // Crockford's base 32, as the
 const MASK = [1, 0, 1, 1, 0, 0, 1, 0, 0, 1, 1, 1, 0, 1, 0, 0, 1, 1, 0, 1, 0, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 0];
 const HALF = 4; // CSS pixels per half cell
 const STEP = 22; // the difference between the two tones, out of 255 (less doesn't survive blur or a dark room)
-const RAMP = 0.6; // how much of a half cell blends into the next
+const RAMP = 1; // how much of a half cell blends into the next: all of it, a smooth wave with no hard edge to notice
 
 function crc7(bits) { // x^7 + x^3 + 1
   let r = 0;
@@ -33,9 +33,9 @@ const rgb = (css) => (String(css).match(/[\d.]+/g) || [0, 0, 0]).slice(0, 3).map
 // A line's marks as an image, w by h CSS pixels at the screen's own pixel size, kept for reuse (the screen
 // redraws on every change under the question, and most of the time nothing about the lines has changed).
 const made = new Map();
-function image(w, h, base, offset, step) {
+function image(w, h, line0, away, offset, step) {
   const dpr = window.devicePixelRatio || 1, W = Math.max(1, Math.round(w * dpr)), H = Math.max(1, Math.round(h * dpr));
-  const key = [W, H, base.join(','), offset, step, dpr, S.mark].join('|');
+  const key = [W, H, line0.join(','), away, offset, step, dpr, S.mark].join('|');
   if (made.has(key)) return made.get(key);
   const c = document.createElement('canvas');
   c.width = W; c.height = H;
@@ -47,8 +47,12 @@ function image(w, h, base, offset, step) {
     let v = at(i);
     if (f < RAMP / 2) v = at(i - 1) + (at(i) - at(i - 1)) * sm((f + RAMP / 2) / RAMP);
     else if (f > 1 - RAMP / 2) v = at(i) + (at(i + 1) - at(i)) * sm((f - 1 + RAMP / 2) / RAMP);
-    const col = base.map((ch) => Math.max(0, Math.min(255, Math.round(ch + (v * step) / 2))));
-    for (let y = 0; y < H; y++) { const j = (y * W + x) * 4; px[j] = col[0]; px[j + 1] = col[1]; px[j + 2] = col[2]; px[j + 3] = 255; }
+    // the two tones: the line's colour (v = -away) and step further from the background (v = away)
+    for (let y = 0; y < H; y++) {
+      const d = (step * (away + v)) / 2, j = (y * W + x) * 4;
+      for (let ch = 0; ch < 3; ch++) px[j + ch] = Math.max(0, Math.min(255, Math.round(line0[ch] + d)));
+      px[j + 3] = 255;
+    }
   }
   ctx.putImageData(img, 0, 0);
   const url = `url("${c.toDataURL('image/png')}")`;
@@ -71,7 +75,7 @@ function mark(el, edges, thick, inset) {
     // the two tones: the line's colour and STEP further from the background (lighter in dark mode, darker in light)
     const line0 = rgb(cs[`border${Side}Color`]);
     const away = 0.299 * line0[0] + 0.587 * line0[1] + 0.114 * line0[2] < 128 ? 1 : -1;
-    el.style.setProperty(img, image(w, thick, line0.map((c) => c + (away * STEP) / 2), edges[side], STEP));
+    el.style.setProperty(img, image(w, thick, line0, away, edges[side], STEP));
   }
 }
 
@@ -88,11 +92,11 @@ function draw() {
   if (!S.mark || !S.el || !S.el.wrap.isConnected) return;
   S.markPattern = S.markPattern || pattern(S.mark);
   const bar = S.el.wrap.querySelector('.qbar'), nav = S.el.nav;
-  if (bar) mark(bar, { bottom: 0 }, 3, 0);
-  if (nav) mark(nav, { top: 191 }, 3, 0);
+  if (bar) mark(bar, { bottom: 0 }, 2, 0);
+  if (nav) mark(nav, { top: 191 }, 2, 0);
   divider();
   const div = S.el.main.querySelector('.bq-sm-div');
-  if (div) mark(div, { top: 283 }, 3, 0);
+  if (div) mark(div, { top: 283 }, 2, 0);
 }
 let queued = false;
 const later = () => { if (queued) return; queued = true; requestAnimationFrame(() => { queued = false; draw(); }); };
