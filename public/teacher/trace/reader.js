@@ -23,17 +23,28 @@
     }
     return out;
   }
-  // sample a strip along p1->p2, W rows either side
-  function strip(img, p1, p2, W) {
+  // sample a strip along p1->p2, W rows either side; off: how far the strip's middle sits from the straight
+  // line at each point (to follow a line a lens has bent)
+  function strip(img, p1, p2, W, off) {
     const dx = p2.x - p1.x, dy = p2.y - p1.y, L = Math.hypot(dx, dy);
     const n = Math.max(2, Math.round(L)), ux = dx / L, uy = dy / L, nx = -uy, ny = ux;
     const rows = [];
     for (let k = -W; k <= W; k++) {
       const r = new Float64Array(n);
-      for (let t = 0; t < n; t++) r[t] = lumAt(img, p1.x + ux * t * (L / n) + nx * k, p1.y + uy * t * (L / n) + ny * k);
+      for (let t = 0; t < n; t++) { const o = k + (off ? off[t] : 0); r[t] = lumAt(img, p1.x + ux * t * (L / n) + nx * o, p1.y + uy * t * (L / n) + ny * o); }
       rows.push(r);
     }
     return { rows, n, W };
+  }
+  // p moved past its end by f of the line's length (q is the other end), stopping at the picture's edge
+  function past(p, q, f, img) {
+    const dx = p.x - q.x, dy = p.y - q.y;
+    let s = f;
+    for (const [v, d, max] of [[p.x, dx, img.width - 3], [p.y, dy, img.height - 3]]) {
+      if (d > 0) s = Math.min(s, (max - v) / d); else if (d < 0) s = Math.min(s, (2 - v) / d);
+    }
+    s = Math.max(0, s);
+    return { x: p.x + dx * s, y: p.y + dy * s };
   }
   // follow the line inside the strip: the row that differs most from the background, chunk by chunk
   function profileOf(S) {
@@ -87,7 +98,7 @@
       P[t] = w ? s / w - (bw ? bs / bw : 0) : NaN;
     }
     for (let t = 0; t < n; t++) if (Number.isNaN(P[t])) P[t] = t ? P[t - 1] : 0;
-    return { P, contrast: peak, thick, fit: { al, be, n: use.length, of: pts.length, ks: pts.map((p) => p.k).join(',') } };
+    return { P, centers, contrast: peak, thick, fit: { al, be, n: use.length, of: pts.length, ks: pts.map((p) => p.k).join(',') } };
   }
   function boxMean(a, w) {
     const n = a.length, out = new Float64Array(n), c = new Float64Array(n + 1);
@@ -142,9 +153,13 @@
     }
     return phi;
   }
-  function decodeLine(img, p1, p2, opt = {}) {
-    const S = strip(img, p1, p2, opt.band || 16);
-    const { P: P0, contrast, thick, fit } = profileOf(S);
+  function decodeLine(img, q1, q2, opt = {}) {
+    // a lens bends long lines a little, so a line is often found only along its straightest middle: look past
+    // both ends (what isn't the line is cut off below), then follow the line's curve, and sample again along it
+    const p1 = opt.exact ? q1 : past(q1, q2, 0.2, img), p2 = opt.exact ? q2 : past(q2, q1, 0.2, img);
+    const S0 = strip(img, p1, p2, opt.band || 24), f0 = profileOf(S0);
+    const S1 = strip(img, p1, p2, 10, Float64Array.from(f0.centers, (c) => c - S0.W)), f1 = profileOf(S1);
+    const [S, { P: P0, contrast, thick, fit }] = f1.contrast >= 0.7 * f0.contrast ? [S1, f1] : [S0, f0];
     // keep only the stretch where the line is really there (a found line can run off the screen)
     const lev = boxMean(P0, 31), al = Array.from(lev, Math.abs).sort((x, y) => x - y), ref = al[Math.floor(al.length * 0.9)] || 0;
     let run = null, st0 = -1, gapc = 0, lastOn = -1;
@@ -165,84 +180,97 @@
     if (!tot) return { ok: false, why: 'flat', contrast };
     // the whole pattern repeats every copy, whatever the code: find that period
     // opt.T0: the period to look near (the size another line of the same screen read), opt.span either way
-    const Lmin = Math.round(HALVES * 1.2), Lmax = Math.floor(n / 2);
-    const lo = opt.T0 ? Math.max(Lmin, Math.round(opt.T0 * (1 - opt.span))) : Lmin, hi = opt.T0 ? Math.min(Lmax, Math.round(opt.T0 * (1 + opt.span))) : Lmax;
-    if (hi <= lo) return { ok: false, why: 'too short', contrast };
-    const r = new Float64Array(Lmax + 1);
-    for (let L = lo; L <= hi; L++) {
-      let s = 0, a = 0, b = 0;
-      for (let x = 0; x + L < n; x++) { s += hp[x] * hp[x + L]; a += hp[x] * hp[x]; b += hp[x + L] * hp[x + L]; }
-      r[L] = s / Math.sqrt(a * b || 1);
-    }
-    const peaks = [];
-    for (let L = lo + 1; L < hi; L++) if (r[L] > 0 && r[L] >= r[L - 1] && r[L] >= r[L + 1]) peaks.push(L);
-    peaks.sort((x, y) => r[y] - r[x]);
-    const nb = HALVES * K;
-    const hmA = new Float64Array(nb), idx = new Int32Array(70);
-    function readFold(F) {
-      for (let b = 0; b < nb; b++) { let s = 0; for (let j = 1; j < K - 1; j++) s += F[(b + j) % nb]; hmA[b] = s / (K - 2); }
-      let best = -Infinity, bb = 0, bd = 1;
-      for (let b = 0; b < nb; b++) for (let dir = 1; dir >= -1; dir -= 2) {
-        for (let i = 0; i < 70; i++) { let t = dir === 1 ? b + i * K : b - (i + 1) * K; t %= nb; if (t < 0) t += nb; idx[i] = t; }
-        let sc = hmA[idx[0]] + hmA[idx[1]] + hmA[idx[2]] - hmA[idx[3]] - hmA[idx[4]] - hmA[idx[5]], pair = 0;
-        for (let i = 6; i < 70; i += 2) { const h1 = hmA[idx[i]], h2 = hmA[idx[i + 1]], d = h1 - h2, e = h1 + h2; pair += (d < 0 ? -d : d) - (e < 0 ? -e : e); }
-        sc += pair / 4;
-        if (sc > best) { best = sc; bb = b; bd = dir; }
+    function attempt(wide) {
+      // wide: also periods with as few as 1.25 copies (a close-up) and steeper perspective (a photo from the
+      // side). Tried only when the usual search finds no code: more freedom also lets noise fit better.
+      const Lmin = Math.round(HALVES * 1.2), Lmax = Math.floor(n / (wide ? 1.25 : 2));
+      const lo = opt.T0 ? Math.max(Lmin, Math.round(opt.T0 * (1 - opt.span))) : Lmin, hi = opt.T0 ? Math.min(Lmax, Math.round(opt.T0 * (1 + opt.span))) : Lmax;
+      if (hi <= lo) return { ok: false, why: 'too short', contrast };
+      const r = new Float64Array(Lmax + 1);
+      for (let L = lo; L <= hi; L++) {
+        let s = 0, a = 0, b = 0;
+        for (let x = 0; x + L < n; x++) { s += hp[x] * hp[x + L]; a += hp[x] * hp[x]; b += hp[x + L] * hp[x + L]; }
+        r[L] = s / Math.sqrt(a * b || 1);
       }
-      const H = (i) => { let t = bd === 1 ? bb + i * K : bb - (i + 1) * K; t %= nb; if (t < 0) t += nb; return hmA[t]; };
-      let sync = 0; for (let i = 0; i < 6; i++) sync += (i < 3 ? 1 : -1) * H(i);
-      const soft = []; for (let i = 0; i < 32; i++) soft.push(H(6 + 2 * i) - H(7 + 2 * i));
-      let rms = 0; for (let b = 0; b < nb; b++) rms += F[b] * F[b]; rms = Math.sqrt(rms / nb) || 1;
-      return { score: best, sync, soft, b: bb, dir: bd, q: best / (rms * 14) };
-    }
-    // scan every plausible period (and a little perspective) by how well the fold reads as a code;
-    // autocorrelation peaks join the shortlist, then each gets a finer local search
-    const scan = [];
-    for (let T = lo; T <= hi; T *= opt.T0 ? 1.004 : 1.015) for (const cc of [-0.1, 0, 0.1]) { const pk = readFold(fold(hp, T, cc / n).F); scan.push({ T, c: cc / n, q: pk.q }); }
-    scan.sort((x, y) => y.q - x.q);
-    const short = [];
-    for (const s1 of scan) { if (short.length >= (opt.cands0 || 6)) break; if (!short.some((t) => Math.abs(t.T / s1.T - 1) < 0.03)) short.push(s1); }
-    for (const L of peaks.slice(0, 3)) if (!short.some((t) => Math.abs(t.T / L - 1) < 0.03)) short.push({ T: L, c: 0 });
-    const cands = [];
-    const evalAt = (T, c, L0) => { const F = fold(hp, T, c).F; return { F, T, c, pick: readFold(F), L0 }; };
-    for (const st of short) {
-      let cb = evalAt(st.T, st.c, Math.round(st.T));
-      for (let round = 0; round < 2; round++) {
-        for (let ti = -8; ti <= 8; ti++) if (ti) { const e = evalAt(cb.T * (1 + ti * 0.0025), cb.c, cb.L0); if (e.pick.q > cb.pick.q) cb = e; }
-        for (let ci = -3; ci <= 3; ci++) if (ci) { const e = evalAt(cb.T, cb.c + (ci * 0.04) / n, cb.L0); if (e.pick.q > cb.pick.q) cb = e; }
+      const peaks = [];
+      for (let L = lo + 1; L < hi; L++) if (r[L] > 0 && r[L] >= r[L - 1] && r[L] >= r[L + 1]) peaks.push(L);
+      peaks.sort((x, y) => r[y] - r[x]);
+      const nb = HALVES * K;
+      const hmA = new Float64Array(nb), idx = new Int32Array(70);
+      function readFold(F) {
+        for (let b = 0; b < nb; b++) { let s = 0; for (let j = 1; j < K - 1; j++) s += F[(b + j) % nb]; hmA[b] = s / (K - 2); }
+        let best = -Infinity, bb = 0, bd = 1;
+        for (let b = 0; b < nb; b++) for (let dir = 1; dir >= -1; dir -= 2) {
+          for (let i = 0; i < 70; i++) { let t = dir === 1 ? b + i * K : b - (i + 1) * K; t %= nb; if (t < 0) t += nb; idx[i] = t; }
+          let sc = hmA[idx[0]] + hmA[idx[1]] + hmA[idx[2]] - hmA[idx[3]] - hmA[idx[4]] - hmA[idx[5]], pair = 0;
+          for (let i = 6; i < 70; i += 2) { const h1 = hmA[idx[i]], h2 = hmA[idx[i + 1]], d = h1 - h2, e = h1 + h2; pair += (d < 0 ? -d : d) - (e < 0 ? -e : e); }
+          sc += pair / 4;
+          if (sc > best) { best = sc; bb = b; bd = dir; }
+        }
+        const H = (i) => { let t = bd === 1 ? bb + i * K : bb - (i + 1) * K; t %= nb; if (t < 0) t += nb; return hmA[t]; };
+        let sync = 0; for (let i = 0; i < 6; i++) sync += (i < 3 ? 1 : -1) * H(i);
+        const soft = []; for (let i = 0; i < 32; i++) soft.push(H(6 + 2 * i) - H(7 + 2 * i));
+        let rms = 0; for (let b = 0; b < nb; b++) rms += F[b] * F[b]; rms = Math.sqrt(rms / nb) || 1;
+        return { score: best, sync, soft, b: bb, dir: bd, q: best / (rms * 14) };
       }
-      cands.push(cb);
-      if (opt.quick && cb.pick.q < 0.95) break;
-    }
-    cands.sort((x, y) => y.pick.q - x.pick.q);
-    let best = null;
-    for (const cb of cands.slice(0, opt.refineTop || 3)) {
-      const phi = refine(hp, ((T, c) => (x) => (x / (1 + c * x)) / T)(cb.T, cb.c));
-      const F = foldPhase(hp, phi), pk = readFold(F);
-      const rb = pk.q > cb.pick.q ? { ...cb, F, pick: pk, phi, T: (n - 1) / Math.abs(phi(n - 1) - phi(0)), refined: true } : cb;
-      if (!best || rb.pick.q > best.pick.q) best = rb;
-    }
-    // drop stretches that don't carry the pattern (a found line can run on past the marked part), then refold
-    {
-      const phi = best.phi || ((T, c) => (x) => (x / (1 + c * x)) / T)(best.T, best.c);
-      const tv = (f) => best.F[Math.min(nb - 1, Math.floor((f - Math.floor(f)) * nb))];
-      const win = Math.max(40, Math.round(best.T / 2)), score = [];
-      for (let x0 = 0; x0 < n; x0 += win) { let s1 = 0, e = 0; for (let x = x0; x < Math.min(n, x0 + win); x++) { s1 += hp[x] * tv(phi(x)); e += hp[x] * hp[x]; } score.push(e ? s1 / Math.sqrt(e) : 0); }
-      const med = median(score);
-      if (med > 0 && score.some((v) => v < 0.25 * med)) {
-        const hp2 = Float64Array.from(hp, (v, x) => (score[Math.floor(x / win)] < 0.25 * med ? 0 : v));
-        const F2 = foldPhase(hp2, phi), pk2 = readFold(F2);
-        if (pk2.q > best.pick.q) best = { ...best, F: F2, pick: pk2, trimmed: true };
+      // scan every plausible period (and a little perspective) by how well the fold reads as a code;
+      // autocorrelation peaks join the shortlist, then each gets a finer local search
+      const scan = [];
+      // cc: perspective, how much the stripes shrink along the line
+      for (let T = lo; T <= hi; T *= opt.T0 ? 1.004 : 1.015) for (const cc of wide ? [-0.3, -0.15, 0, 0.15, 0.3] : [-0.1, 0, 0.1]) { const pk = readFold(fold(hp, T, cc / n).F); scan.push({ T, c: cc / n, q: pk.q }); }
+      scan.sort((x, y) => y.q - x.q);
+      const short = [];
+      for (const s1 of scan) { if (short.length >= (opt.cands0 || 6)) break; if (!short.some((t) => Math.abs(t.T / s1.T - 1) < 0.03)) short.push(s1); }
+      for (const L of peaks.slice(0, 3)) if (!short.some((t) => Math.abs(t.T / L - 1) < 0.03)) short.push({ T: L, c: 0 });
+      const cands = [];
+      const evalAt = (T, c, L0) => { const F = fold(hp, T, c).F; return { F, T, c, pick: readFold(F), L0 }; };
+      for (const st of short) {
+        let cb = evalAt(st.T, st.c, Math.round(st.T));
+        for (let round = 0; round < 2; round++) {
+          for (let ti = -8; ti <= 8; ti++) if (ti) { const e = evalAt(cb.T * (1 + ti * 0.0025), cb.c, cb.L0); if (e.pick.q > cb.pick.q) cb = e; }
+          for (let ci = -3; ci <= 3; ci++) if (ci) { const e = evalAt(cb.T, cb.c + (ci * 0.04) / n, cb.L0); if (e.pick.q > cb.pick.q) cb = e; }
+        }
+        cands.push(cb);
+        if (opt.quick && cb.pick.q < 0.95) break;
       }
+      cands.sort((x, y) => y.pick.q - x.pick.q);
+      let best = null;
+      for (const cb of cands.slice(0, opt.refineTop || 3)) {
+        const phi = refine(hp, ((T, c) => (x) => (x / (1 + c * x)) / T)(cb.T, cb.c));
+        const F = foldPhase(hp, phi), pk = readFold(F);
+        const rb = pk.q > cb.pick.q ? { ...cb, F, pick: pk, phi, T: (n - 1) / Math.abs(phi(n - 1) - phi(0)), refined: true } : cb;
+        if (!best || rb.pick.q > best.pick.q) best = rb;
+      }
+      // drop stretches that don't carry the pattern (a found line can run on past the marked part), then refold
+      {
+        const phi = best.phi || ((T, c) => (x) => (x / (1 + c * x)) / T)(best.T, best.c);
+        const tv = (f) => best.F[Math.min(nb - 1, Math.floor((f - Math.floor(f)) * nb))];
+        const win = Math.max(40, Math.round(best.T / 2)), score = [];
+        for (let x0 = 0; x0 < n; x0 += win) { let s1 = 0, e = 0; for (let x = x0; x < Math.min(n, x0 + win); x++) { s1 += hp[x] * tv(phi(x)); e += hp[x] * hp[x]; } score.push(e ? s1 / Math.sqrt(e) : 0); }
+        const med = median(score);
+        if (med > 0 && score.some((v) => v < 0.25 * med)) {
+          const hp2 = Float64Array.from(hp, (v, x) => (score[Math.floor(x / win)] < 0.25 * med ? 0 : v));
+          const F2 = foldPhase(hp2, phi), pk2 = readFold(F2);
+          if (pk2.q > best.pick.q) best = { ...best, F: F2, pick: pk2, trimmed: true };
+        }
+      }
+      const { F, T, c, pick } = best;
+      const soft = pick.soft, sbest = pick.sync, sdir = pick.dir, s0 = pick.b;
+      const mag = soft.reduce((a, v) => a + Math.abs(v), 0) / 32 || 1;
+      const norm = soft.map((v) => v / mag);
+      const bits = norm.map((v) => (v > 0 ? 1 : 0)), code = M.bitsCode(bits);
+      const syncQ = sbest / 6 / (mag / 2 || 1);
+      const out = { ok: true, ends, soft: norm, code, copies: n / T, T, half: T / HALVES, c, dir: sdir, syncQ, q: pick.q, period: r[best.L0] || 0, contrast, thick, fold: best.e / tot, scan: opt.T0 ? null : scan };
+      return out;
     }
-    const { F, T, c, pick } = best;
-    const soft = pick.soft, sbest = pick.sync, sdir = pick.dir, s0 = pick.b;
-    const mag = soft.reduce((a, v) => a + Math.abs(v), 0) / 32 || 1;
-    const norm = soft.map((v) => v / mag);
-    const bits = norm.map((v) => (v > 0 ? 1 : 0)), code = M.bitsCode(bits);
-    const syncQ = sbest / 6 / (mag / 2 || 1);
-    const out = { ok: true, ends, soft: norm, code, copies: n / T, T, half: T / HALVES, c, dir: sdir, syncQ, q: pick.q, period: r[best.L0] || 0, contrast, thick, fold: best.e / tot, scan: opt.T0 ? null : scan };
-    return out;
+    // a close-up or a photo from the side, tried only when the usual search finds no code; the read that
+    // passes its check is kept
+    if (opt.T0) return attempt(true);
+    const first = attempt(false);
+    if (first.ok && first.code.ok) return first;
+    const second = attempt(true);
+    if (second.ok && second.code.ok) return second;
+    return first.ok ? first : second;
   }
   // several lines -> one answer, plus the nearest of the teacher's codes
   // several lines -> one answer. A code counts when two lines agree on it with the check passing
