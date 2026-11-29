@@ -122,9 +122,11 @@ function highlightBar() {
     const at = (sel.isCollapsed ? marks[0] : r).getBoundingClientRect();
     const box = S.el.wrap.getBoundingClientRect();
     const y = S.el.wrap.scrollTop; // a short window scrolls the whole quiz
-    const top = at.top - box.top - bar.offsetHeight - 8;
-    // On touch screens the phone's own Copy menu sits above the selection, so go below it.
-    bar.style.top = `${top > 4 && !coarse() ? top + y : at.bottom - box.top + 8 + y}px`;
+    // Below the selection: the browser's own menu for it (Copy, Search, a phone's) sits above. Above it only
+    // when there's no room below.
+    const below = at.bottom - box.top + 8, above = at.top - box.top - bar.offsetHeight - 8;
+    const room = S.el.main.getBoundingClientRect().bottom - box.top - 8;
+    bar.style.top = `${below + bar.offsetHeight <= room || above < 4 ? below + y : above + y}px`;
     bar.style.left = `${Math.max(8, Math.min(box.width - bar.offsetWidth - 8, at.left - box.left + at.width / 2 - bar.offsetWidth / 2))}px`;
   }
   return { bar, update, hide };

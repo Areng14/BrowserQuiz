@@ -1,5 +1,5 @@
 /* Tools (dash/tools.js): a list of tools, each one row; Trace a photo shows the photo beside who it was. */
-.t-tool-list { display: grid; gap: 8px; max-width: 520px; }
+.t-tool-list { display: grid; gap: 8px; }
 .t-tool { display: grid; grid-template-columns: 40px minmax(0, 1fr) 18px; align-items: center; gap: 12px; min-height: 56px; padding: 8px 12px 8px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
 .t-tool:hover { background: var(--soft); }
 .t-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
