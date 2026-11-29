@@ -375,6 +375,7 @@
   // read every line again near each size the lines read, likeliest first, and keep the best.
   // progress(done, of).
   function readPhoto(img, codes, progress) {
+    const until = Date.now() + 15000; // a photo that hasn't read by then won't: say so rather than keep them waiting
     // lines across first, then up and down: a code question's upright line, or a photo taken sideways
     const up = G.BQFind.findLines(turned(img)).slice(0, 5).map((l) => ({ ...l, p1: { x: l.p1.y, y: l.p1.x }, p2: { x: l.p2.y, y: l.p2.x } }));
     const found = G.BQFind.findLines(img).slice(0, 8).concat(up);
@@ -393,6 +394,7 @@
     // lines whose quick read came closest first (in a photo taken sideways, the upright ones)
     const order = reads.map((d, i) => [i, d.ok ? d.q : -1]).sort((x, y) => y[1] - x[1]).map(([i]) => i);
     for (const i of order) {
+      if (Date.now() > until) break;
       const d = reads[i];
       if ((d.ok && d.code.ok) || d.why === 'no line') continue;
       if (progress) progress(reads.length + order.indexOf(i), reads.length * 3);
@@ -410,7 +412,7 @@
     for (const h of theirs.length ? theirs : reads.filter((d) => d.ok && d.code.ok).map((d) => d.half).concat(pooled(reads).slice(0, 3), sizes(reads).slice(0, 2))) {
       if (tries.length < (theirs.length ? 1 : 4) && !tries.some((t) => Math.abs(h / t - 1) < 0.05)) tries.push(h);
     }
-    for (let k = 0; k < tries.length; k++) {
+    for (let k = 0; k < tries.length && Date.now() <= until; k++) {
       if (progress) progress(2 * reads.length + Math.round((k * reads.length) / tries.length), reads.length * 3);
       const again = reads.map((d) => (d.why === 'no line' ? d : read(d.at, { T0: tries[k] * HALVES, span: 0.1 })));
       const r = { ...combine(again, codes), reads: again, half: tries[k] };
