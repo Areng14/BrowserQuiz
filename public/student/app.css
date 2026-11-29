@@ -195,15 +195,14 @@ select.input:not([multiple]), select.select {
 .quiz { position: relative; flex: 1; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); }
 .quiz > .qbar { grid-row: 1; } .quiz > .conn-banner { grid-row: 2; } .quiz > .qmain { grid-row: 3; } .quiz > .qnav { grid-row: 4; }
 .qbar, .qnav { display: flex; align-items: center; gap: 16px; border: 0 solid var(--line); padding: 8px var(--gut-r) 8px var(--gut-l); }
-.qbar { border-bottom-width: 1px; }
+.qbar { border-bottom-width: 2px; } /* 2px, marked or not (screenmark.js): a teacher's watch view lays out the same */
 /* screen marks (screenmark.js): canvases laid over the lines */
 .quiz.marked .qbar, .quiz.marked .qnav, .quiz.marked .editor-bar { position: relative; }
-/* a marked line is a 2px border, as thick as its marks, so nothing shows where the marks begin or end */
-.quiz.marked .qbar, .quiz.marked .editor-bar { border-bottom-width: 2px; }
-.quiz.marked .qnav { border-top-width: 2px; }
+/* a marked line is a 2px border, as thick as its marks, so nothing shows where the marks begin or end (the
+   header's, footer's, toolbar's and scratchpad's are 2px marked or not, so a watch view lays out the same) */
 .bq-sm-div { position: relative; border-top: 2px solid var(--line); }
 /* a code question's upright line between the question and the editor, in the columns' gap */
-.bq-sm-vline { position: relative; align-self: stretch; flex: 0 0 auto; margin-inline: -11px; border-left: 2px solid var(--line); }
+.bq-sm-vline { position: relative; align-self: stretch; flex: 0 0 auto; margin-inline: -13px; border-left: 2px solid var(--line); } /* takes no room: 24 + 2 + 24 - 26 */
 @media (max-width: 780px) { .bq-sm-vline { display: none; } } /* stacked: prompt on top, no line between */
 .quiz.marked .bq-sm-vline::before { content: ''; position: absolute; pointer-events: none; top: var(--sm-in, 0px); bottom: var(--sm-in, 0px); left: -2px; width: var(--sm-th, 2px); background: var(--sm-l, none) 0 0 / 100% 100% no-repeat; }
 @media print { .quiz.marked .bq-sm-vline::before { display: none; } }
@@ -212,7 +211,6 @@ select.input:not([multiple]), select.select {
 .quiz.marked .shared-split > .bq-sm-vline { position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); margin: 0; overflow: visible; }
 @media (max-width: 1099px) { .shared-split > .bq-sm-vline { display: none; } } /* stacked */
 /* the scratchpad's left edge */
-.quiz.marked > .scratch { border-left-width: 2px; }
 .quiz.marked > .scratch::before { content: ''; position: absolute; pointer-events: none; z-index: 2; top: var(--sm-in, 0px); bottom: var(--sm-in, 0px); left: -2px; width: var(--sm-th, 2px); background: var(--sm-l, none) 0 0 / 100% 100% no-repeat; }
 /* screen marks (screenmark.js): images over the edges, from a ::before so the marked elements' children stay as they were */
 .quiz.marked :is(.qbar, .qnav, .bq-sm-div, .editor-bar)::before { content: ''; position: absolute; pointer-events: none; left: var(--sm-in, 0px); right: var(--sm-in, 0px); top: calc(-1 * var(--sm-bwt, 0px)); bottom: calc(-1 * var(--sm-bwb, 0px)); min-height: var(--sm-th, 1px); background: var(--sm-t, none) top / 100% var(--sm-th, 1px) no-repeat, var(--sm-b, none) bottom / 100% var(--sm-th, 1px) no-repeat; }
@@ -222,7 +220,7 @@ select.input:not([multiple]), select.select {
 .qbar-end { justify-content: flex-end; }
 /* the title, name and save state share a baseline, so the smaller "Saving…" sits level with them */
 .qbar-side:not(.qbar-end) { align-items: baseline; }
-.qnav { gap: 12px; padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); border-top-width: 1px; }
+.qnav { gap: 12px; padding-block: 10px calc(10px + env(safe-area-inset-bottom, 0px)); border-top-width: 2px; }
 /* Back | question numbers | Next: equal side columns keep the numbers centered whatever Next says */
 .qnav { display: grid; grid-template-columns: 1fr auto 1fr; }
 .qnav > :first-child { justify-self: start; }
@@ -243,7 +241,7 @@ select.input:not([multiple]), select.select {
 .quiz { --scratch-col: min(var(--scratch-w, min(420px, 42vw)), 70vw); --calc-w: 360px; }
 .quiz.with-scratch { grid-template-columns: minmax(0, 1fr) var(--scratch-col); }
 .quiz.with-scratch > .qbar, .quiz.with-scratch > .conn-banner, .quiz.with-scratch > .qnav { grid-column: 1 / -1; }
-.quiz > .scratch { position: relative; grid-row: 3; grid-column: 2; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--soft); border-left: 1px solid var(--line); }
+.quiz > .scratch { position: relative; grid-row: 3; grid-column: 2; min-height: 0; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--soft); border-left: 2px solid var(--line); }
 .quiz > .scratch[hidden] { display: none; }
 .qbar :is(.btn, .icon-btn)[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
 .kbd-hint { font-size: 12px; color: var(--ink-2); white-space: nowrap; }
@@ -417,7 +415,7 @@ select.input:not([multiple]), select.select {
 .sample-call code { background: none; padding: 0; font-size: inherit; }
 .sample-exp { padding: 4px 10px; color: var(--ink-2); border: 1px solid var(--soft); border-top: 0; border-radius: 0 0 6px 6px; }
 .sample-exp code { background: none; padding: 0; }
-.editor-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.editor-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 2px solid var(--line); }
 .editor-bar .spacer { flex: 1; }
 .save-state { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .save-state.bad { color: var(--warn); font-weight: 600; }
