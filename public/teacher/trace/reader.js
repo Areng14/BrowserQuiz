@@ -362,13 +362,22 @@
     for (const p of peaks) if (!out.some((T) => Math.abs(p.T / T - 1) < 0.08)) out.push(p.T);
     return out.map((T) => T / HALVES);
   }
+  // The photo turned on its side (x and y swapped), so the line finder, which looks for lines near level,
+  // finds the ones that run up and down.
+  function turned(img) {
+    const { width: W, height: H, data } = img, out = new Uint8ClampedArray(W * H * 4);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const i = (y * W + x) * 4, j = (x * H + y) * 4; out[j] = data[i]; out[j + 1] = data[i + 1]; out[j + 2] = data[i + 2]; out[j + 3] = 255; }
+    return { width: H, height: W, data: out };
+  }
   // A whole photo: find its long lines and read them the quick way, stopping once two agree; then the slow
   // ways, line by line, for a close-up, a photo from the side or a long line's near half. Every line on one
   // screen has the same stripe size, give or take the photo's perspective, so when they still don't agree,
   // read every line again near each size the lines read, likeliest first, and keep the best.
   // progress(done, of).
   function readPhoto(img, codes, progress) {
-    const found = G.BQFind.findLines(img).slice(0, 8);
+    // lines across first, then up and down: a code question's upright line, or a photo taken sideways
+    const up = G.BQFind.findLines(turned(img)).slice(0, 5).map((l) => ({ ...l, p1: { x: l.p1.y, y: l.p1.x }, p2: { x: l.p2.y, y: l.p2.x } }));
+    const found = G.BQFind.findLines(img).slice(0, 8).concat(up);
     const read = (f, opt) => { try { return { ...decodeLine(img, f.p1, f.p2, opt), at: f }; } catch (err) { return { ok: false, why: 'error', at: f }; } };
     const sure = (r) => r.sure && !!r.code && codes.includes(r.code);
     // the quick way first, every line, stopping once two agree
@@ -380,11 +389,13 @@
     }
     let best = { ...combine(reads, codes), reads };
     if (best.sure) return best;
-    // then, line by line, the slow ways: a close-up, a photo from the side, a long line's near half
-    for (let i = 0; i < reads.length; i++) {
+    // then, line by line, the slow ways: a close-up, a photo from the side, a long line's near half; the
+    // lines whose quick read came closest first (in a photo taken sideways, the upright ones)
+    const order = reads.map((d, i) => [i, d.ok ? d.q : -1]).sort((x, y) => y[1] - x[1]).map(([i]) => i);
+    for (const i of order) {
       const d = reads[i];
       if ((d.ok && d.code.ok) || d.why === 'no line') continue;
-      if (progress) progress(reads.length + i, reads.length * 3);
+      if (progress) progress(reads.length + order.indexOf(i), reads.length * 3);
       const e = read(d.at, { again: true });
       if (!(e.ok && e.code.ok)) continue;
       reads[i] = e;
