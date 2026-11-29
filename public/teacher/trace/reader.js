@@ -80,14 +80,15 @@
     const al = co[0], be = co[1];
     const centers = new Float64Array(n);
     for (let t = 0; t < n; t++) centers[t] = Math.max(1, Math.min(2 * W - 1, co[0] + co[1] * tn(t) + co[2] * tn(t) ** 2));
-    // thickness and contrast from rows lined up on the fit
+    // thickness and contrast from rows lined up on the fit, across the strip's whole width: in a close-up a
+    // 2px line is a dozen pixels thick, and its own edge isn't the background beside it
     const bg = median(pts.map((p) => p.bg)), prof = [];
-    for (let j = -4; j <= 4; j++) {
+    for (let j = -(W - 1); j <= W - 1; j++) {
       const vals = []; for (let t = 0; t < n; t += 3) { const k = Math.round(centers[t]) + j; if (k >= 0 && k <= 2 * W) vals.push(rows[k][t]); }
-      prof.push(Math.abs(median(vals) - bg));
+      prof.push(vals.length ? Math.abs(median(vals) - bg) : 0);
     }
     const peak = Math.max(...prof); let thick = 0; prof.forEach((d) => { if (d > peak * 0.5) thick++; });
-    const half = Math.max(1, Math.min(3, Math.round((thick - 1) / 2)));
+    const half = Math.max(1, Math.min(9, Math.round((thick - 1) / 2)));
     // the line minus the background right beside it: moire and uneven light hit both, the marks only the line
     const at = (k, t) => { const k0i = Math.floor(k), f = k - k0i; if (k0i < 0 || k0i + 1 > 2 * W) return NaN; return rows[k0i][t] * (1 - f) + rows[k0i + 1][t] * f; };
     const gap = half + 2.5, P = new Float64Array(n);
@@ -158,7 +159,7 @@
     // both ends (what isn't the line is cut off below), then follow the line's curve, and sample again along it
     const p1 = opt.exact ? q1 : past(q1, q2, 0.2, img), p2 = opt.exact ? q2 : past(q2, q1, 0.2, img);
     const S0 = strip(img, p1, p2, opt.band || 24), f0 = profileOf(S0);
-    const S1 = strip(img, p1, p2, 10, Float64Array.from(f0.centers, (c) => c - S0.W)), f1 = profileOf(S1);
+    const S1 = strip(img, p1, p2, 16, Float64Array.from(f0.centers, (c) => c - S0.W)), f1 = profileOf(S1);
     const [S, { P: P0, contrast, thick, fit }] = f1.contrast >= 0.7 * f0.contrast ? [S1, f1] : [S0, f0];
     // keep only the stretch where the line is really there (a found line can run off the screen)
     const lev = boxMean(P0, 31), al = Array.from(lev, Math.abs).sort((x, y) => x - y), ref = al[Math.floor(al.length * 0.9)] || 0;
@@ -184,7 +185,12 @@
       // wide: also periods with as few as 1.25 copies (a close-up) and steeper perspective (a photo from the
       // side). Tried only when the usual search finds no code: more freedom also lets noise fit better.
       const Lmin = Math.round(HALVES * 1.2), Lmax = Math.floor(n / (wide ? 1.25 : 2));
-      const lo = opt.T0 ? Math.max(Lmin, Math.round(opt.T0 * (1 - opt.span))) : Lmin, hi = opt.T0 ? Math.min(Lmax, Math.round(opt.T0 * (1 + opt.span))) : Lmax;
+      let lo = opt.T0 ? Math.max(Lmin, Math.round(opt.T0 * (1 - opt.span))) : Lmin, hi = opt.T0 ? Math.min(Lmax, Math.round(opt.T0 * (1 + opt.span))) : Lmax;
+      // a thick line (a close-up) has half cells one to three times as long as it is thick: noise at sizes
+      // far smaller would otherwise outscore a line with under two copies on it. Only in the slow search: blur
+      // thickens a line without making its stripes longer, and the quick read or a size another line read
+      // shouldn't be held to it
+      if (thick >= 6 && !opt.T0 && !opt.quickOnly) { lo = Math.max(lo, Math.round(HALVES * thick)); hi = Math.min(hi, Math.round(3 * HALVES * thick)); }
       if (hi <= lo) return { ok: false, why: 'too short', contrast };
       const r = new Float64Array(Lmax + 1);
       for (let L = lo; L <= hi; L++) {
@@ -375,11 +381,22 @@
   // read every line again near each size the lines read, likeliest first, and keep the best.
   // progress(done, of).
   function readPhoto(img, codes, progress) {
-    const until = Date.now() + 15000; // a photo that hasn't read by then won't: say so rather than keep them waiting
+    // A photo that hasn't read after this much reading won't: say so rather than keep them waiting. Counted in
+    // reads, not seconds, so a phone gets the same answer as a laptop, only later (and a very slow one stops at
+    // a minute all the same). A slow read of a line costs 5, reading it again at a known size 1.
+    let work = 0; const WORK = 60, until = Date.now() + 60000;
+    const enough = () => work >= WORK || Date.now() > until;
     // lines across first, then up and down: a code question's upright line, or a photo taken sideways
     const up = G.BQFind.findLines(turned(img)).slice(0, 5).map((l) => ({ ...l, p1: { x: l.p1.y, y: l.p1.x }, p2: { x: l.p2.y, y: l.p2.x } }));
-    const found = G.BQFind.findLines(img).slice(0, 8).concat(up);
-    const read = (f, opt) => { try { return { ...decodeLine(img, f.p1, f.p2, opt), at: f }; } catch (err) { return { ok: false, why: 'error', at: f }; } };
+    const level = G.BQFind.findLines(img).slice(0, 8);
+    // and the thick ones a close-up has, which only show as lines at a smaller size: read first
+    const yAt = (l, x) => l.p1.y + (l.p2.y - l.p1.y) * (x - l.p1.x) / ((l.p2.x - l.p1.x) || 1);
+    const thick = G.BQFind.findLines(img, { detect: 600 }).filter((l) => !level.some((k) => Math.abs(yAt(k, (l.p1.x + l.p2.x) / 2) - (l.p1.y + l.p2.y) / 2) < 16)).slice(0, 4);
+    const found = thick.concat(level, up);
+    const read = (f, opt) => {
+      work += opt.again ? 5 : opt.quickOnly ? 0 : 1;
+      try { return { ...decodeLine(img, f.p1, f.p2, opt), at: f }; } catch (err) { return { ok: false, why: 'error', at: f }; }
+    };
     const sure = (r) => r.sure && !!r.code && codes.includes(r.code);
     // the quick way first, every line, stopping once two agree
     const reads = [];
@@ -390,11 +407,12 @@
     }
     let best = { ...combine(reads, codes), reads };
     if (best.sure) return best;
-    // then, line by line, the slow ways: a close-up, a photo from the side, a long line's near half; the
-    // lines whose quick read came closest first (in a photo taken sideways, the upright ones)
-    const order = reads.map((d, i) => [i, d.ok ? d.q : -1]).sort((x, y) => y[1] - x[1]).map(([i]) => i);
+    // then, line by line, the slow ways: a close-up, a photo from the side, a long line's near half; thick
+    // lines first (a close-up's marked lines), then the lines whose quick read came closest (in a photo taken
+    // sideways, the upright ones)
+    const order = reads.map((d, i) => [i, d.ok ? d.q + (d.thick >= 6 ? 10 + d.thick : 0) : -1]).sort((x, y) => y[1] - x[1]).map(([i]) => i);
     for (const i of order) {
-      if (Date.now() > until) break;
+      if (enough()) break;
       const d = reads[i];
       if ((d.ok && d.code.ok) || d.why === 'no line') continue;
       if (progress) progress(reads.length + order.indexOf(i), reads.length * 3);
@@ -412,7 +430,7 @@
     for (const h of theirs.length ? theirs : reads.filter((d) => d.ok && d.code.ok).map((d) => d.half).concat(pooled(reads).slice(0, 3), sizes(reads).slice(0, 2))) {
       if (tries.length < (theirs.length ? 1 : 4) && !tries.some((t) => Math.abs(h / t - 1) < 0.05)) tries.push(h);
     }
-    for (let k = 0; k < tries.length && Date.now() <= until; k++) {
+    for (let k = 0; k < tries.length && !enough(); k++) {
       if (progress) progress(2 * reads.length + Math.round((k * reads.length) / tries.length), reads.length * 3);
       const again = reads.map((d) => (d.why === 'no line' ? d : read(d.at, { T0: tries[k] * HALVES, span: 0.1 })));
       const r = { ...combine(again, codes), reads: again, half: tries[k] };
