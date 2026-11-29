@@ -266,10 +266,19 @@
     // a close-up or a photo from the side, tried only when the usual search finds no code; the read that
     // passes its check is kept
     if (opt.T0) return attempt(true);
-    const first = attempt(false);
-    if (first.ok && first.code.ok) return first;
+    const first = opt.again ? { ok: false, why: 'again' } : attempt(false);
+    if ((first.ok && first.code.ok) || opt.quickOnly) return first;
     const second = attempt(true);
     if (second.ok && second.code.ok) return second;
+    // a long line in a photo from the side: its far half can be too small to read, and drag the near half
+    // down with it. Each half on its own then (a half is still that one line, so it can't agree with itself).
+    if (!opt.half && Math.hypot(p2.x - p1.x, p2.y - p1.y) >= 1500) {
+      const m = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
+      for (const [a, b] of [[p1, m], [m, p2]]) {
+        const h = decodeLine(img, a, b, { ...opt, half: true, exact: true });
+        if (h.ok && h.code.ok) return h;
+      }
+    }
     return first.ok ? first : second;
   }
   // several lines -> one answer, plus the nearest of the teacher's codes
@@ -334,9 +343,6 @@
     const mine = !!r.code && codes.includes(r.code), a = r.ranked[0], b = r.ranked[1];
     return (r.sure && mine ? 4 : mine ? 3 : 0) + (a && a.score >= 0.9 ? Math.max(0, Math.min(0.99, a.score - (b ? b.score : 0))) : 0);
   }
-  // A whole photo: find its long lines and read them one by one, stopping once two agree. Every line on one
-  // screen has the same stripe size, give or take the photo's perspective, so when they don't agree, read
-  // every line again near each size the lines read, likeliest first, and keep the best. progress(done, of).
   // The sizes all the lines' scans agree on: each line's scan of every period, as how far each period
   // stands out of that line's own run of scores, pooled over the lines (allowing 4% either way, as the
   // photo's perspective makes lines nearer the camera a little bigger), and its strongest peaks.
@@ -356,28 +362,49 @@
     for (const p of peaks) if (!out.some((T) => Math.abs(p.T / T - 1) < 0.08)) out.push(p.T);
     return out.map((T) => T / HALVES);
   }
+  // A whole photo: find its long lines and read them the quick way, stopping once two agree; then the slow
+  // ways, line by line, for a close-up, a photo from the side or a long line's near half. Every line on one
+  // screen has the same stripe size, give or take the photo's perspective, so when they still don't agree,
+  // read every line again near each size the lines read, likeliest first, and keep the best.
+  // progress(done, of).
   function readPhoto(img, codes, progress) {
     const found = G.BQFind.findLines(img).slice(0, 8);
     const read = (f, opt) => { try { return { ...decodeLine(img, f.p1, f.p2, opt), at: f }; } catch (err) { return { ok: false, why: 'error', at: f }; } };
+    const sure = (r) => r.sure && !!r.code && codes.includes(r.code);
+    // the quick way first, every line, stopping once two agree
     const reads = [];
     for (let i = 0; i < found.length; i++) {
       if (combine(reads, codes).sure) break;
-      if (progress) progress(i, found.length * 2);
-      reads.push(read(found[i]));
+      if (progress) progress(i, found.length * 3);
+      reads.push(read(found[i], { quickOnly: true }));
     }
     let best = { ...combine(reads, codes), reads };
     if (best.sure) return best;
+    // then, line by line, the slow ways: a close-up, a photo from the side, a long line's near half
+    for (let i = 0; i < reads.length; i++) {
+      const d = reads[i];
+      if ((d.ok && d.code.ok) || d.why === 'no line') continue;
+      if (progress) progress(reads.length + i, reads.length * 3);
+      const e = read(d.at, { again: true });
+      if (!(e.ok && e.code.ok)) continue;
+      reads[i] = e;
+      const r = { ...combine(reads, codes), reads: reads.slice() };
+      if (rank(r, codes) > rank(best, codes)) best = r;
+      if (sure(best)) return best;
+      if (best.code && codes.includes(best.code)) break; // one of theirs: its size is the one to read the rest at
+    }
     // a size a line's check passed at first, then where the scans agree, then the sizes lines read most
-    const tries = [];
-    for (const h of reads.filter((d) => d.ok && d.code.ok).map((d) => d.half).concat(pooled(reads).slice(0, 3), sizes(reads).slice(0, 2))) {
-      if (tries.length < 4 && !tries.some((t) => Math.abs(h / t - 1) < 0.05)) tries.push(h);
+    // (when a line has read one of the teacher's codes, only its size: the others are there to agree with it)
+    const tries = [], theirs = reads.filter((d) => d.ok && d.code.ok && codes.includes(d.code.code)).map((d) => d.half);
+    for (const h of theirs.length ? theirs : reads.filter((d) => d.ok && d.code.ok).map((d) => d.half).concat(pooled(reads).slice(0, 3), sizes(reads).slice(0, 2))) {
+      if (tries.length < (theirs.length ? 1 : 4) && !tries.some((t) => Math.abs(h / t - 1) < 0.05)) tries.push(h);
     }
     for (let k = 0; k < tries.length; k++) {
-      if (progress) progress(reads.length + Math.round((k * reads.length) / tries.length), reads.length * 2);
+      if (progress) progress(2 * reads.length + Math.round((k * reads.length) / tries.length), reads.length * 3);
       const again = reads.map((d) => (d.why === 'no line' ? d : read(d.at, { T0: tries[k] * HALVES, span: 0.1 })));
       const r = { ...combine(again, codes), reads: again, half: tries[k] };
       if (rank(r, codes) > rank(best, codes)) best = r;
-      if (best.sure && best.code && codes.includes(best.code)) break;
+      if (sure(best)) break;
     }
     return best;
   }
