@@ -444,6 +444,8 @@ input[type="file"].input { padding: 6px 10px; }
 }
 
 .t-code { display: flex; flex-wrap: wrap; align-items: center; gap: 16px; }
+.t-joinline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.t-joinline > p { margin: 0; }
 .t-code > div { min-width: 0; } .t-code h1 { overflow-wrap: anywhere; } /* a title with no spaces wraps */
 .t-joincode { font: 600 44px var(--mono); letter-spacing: 0.15em; }
 button.t-joincode { margin: 0 -6px; padding: 0 6px; color: inherit; background: none; border: 0; border-radius: 8px; cursor: zoom-in; }

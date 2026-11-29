@@ -2,7 +2,7 @@
 
 import { dash } from './state.js';
 import { actionsHead, api, ask, clock, EVENT_TIP, glyph, h, icon, iconButton, ICONS, LABEL, labeled, mmss, mount, plural, post, root, scoreText, sortHeads, sortRows, timeZone, tip } from './core.js';
-import { noteRuns, sebButtons, setHash, shell } from './home.js';
+import { copyText, noteRuns, sebButtons, setHash, shell } from './home.js';
 import { LIVE_SORT, beforeAdmit, browserName, correctionsDialog, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
 import { aiDialog, checkWhy } from './ai.js';
 import { POINTS_TIP, livePoints, showGrade } from './grade.js';
@@ -25,6 +25,16 @@ async function showRun(runId) {
     "Every student's clock stops and the questions are hidden until you resume. Leaving the quiz while it's paused doesn't count.");
   const lockBtn = h('button', { class: 'btn', type: 'button' });
   const howTo = h('p', { class: 't-muted t-small' });
+  // The join link: opening it joins with the code already in (the student app reads ?code=), to post in a
+  // class's page or a chat. Not on localhost: students can't open that.
+  let joinLink = '', copyReset = 0;
+  const copyLink = labeled(h('button', { class: 'btn small', type: 'button', hidden: true }), 'copy', 'Copy join link');
+  copyLink.addEventListener('click', async () => {
+    if (!(await copyText(joinLink))) { ask.ask({ title: 'Copy this link', value: joinLink, copy: true, ok: 'Done' }); return; }
+    labeled(copyLink, 'check', 'Copied');
+    clearTimeout(copyReset);
+    copyReset = setTimeout(() => labeled(copyLink, 'copy', 'Copy join link'), 2000);
+  });
   // A stuck student can only leave Safe Exam Browser with this; it's also what locks an iPad.
   const quitPw = h('p', { class: 't-small', hidden: true });
   let sebParts = null; // Download .seb and Copy SEB link, made once the run says it has a file
@@ -220,6 +230,8 @@ async function showRun(runId) {
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
     howTo.textContent = run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
+    joinLink = run.joinUrl ? `${run.joinUrl}/?code=${encodeURIComponent(run.code)}` : '';
+    copyLink.hidden = !joinLink || run.status !== 'open';
     quitPw.hidden = !run.sebQuit || run.status !== 'open';
     if (run.sebQuit && !quitPw.childNodes.length) quitPw.append('SEB quit password: ', h('code', { class: 't-temp t-reveal', tabindex: '0', title: 'Hover to show', text: run.sebQuit }));
     if (run.sebFile && !sebParts) sebParts = sebButtons(run.code, run.joinUrl);
@@ -539,7 +551,7 @@ async function showRun(runId) {
       pausedBar,
       h('section', { class: 't-section' },
         h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
-        howTo, quitPw,
+        h('div', { class: 't-joinline' }, howTo, copyLink), quitPw,
         h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, aiBtn, msgBtn, pauseBtn, corrHost, toggle, runMenu), aiMsg,
         failedBox, summary, toasts),
       h('div', { class: 't-livegrid' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
