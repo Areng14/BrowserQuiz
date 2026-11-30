@@ -1,12 +1,10 @@
 'use strict';
 // Corrections: after an exam, each student redoes the questions they lost points on, in a practice run of
-// its own (no lockdown, no flags: students can ask around). Their answers from the exam are filled in. A
-// missed question from a pool swaps for one from the same pool they haven't seen, when there is one, so
-// they have to know it rather than remember what came back. Getting it right earns back a share of the
+// its own (no lockdown, no flags: students can ask around). Each is the very question they missed, a pool's
+// included, as they had it, with their answer from the exam filled in. Getting it right earns back a share of the
 // points they lost (the run's earn_back, 0 to 1: the teacher's percentage), on top of the exam score. Only the teacher sees the
 // exam score and the total: an invalidated exam stays at 0, and the student can't tell.
 
-const crypto = require('node:crypto');
 const { q } = require('./db');
 const store = require('./store');
 const { questionScore, totals } = require('./grade');
@@ -23,10 +21,6 @@ function examAttemptFor(run, studentId) {
 function plan(quiz, exam, askWhy) {
   if (!exam || !exam.result || !exam.layout) return null;
   const mine = store.quizFor(quiz, exam.layout).questions;
-  const seen = new Set(exam.layout.order);
-  const used = new Set();
-  const made = store.makeLayout(quiz);
-  const fresh = made.perms; // choice orders (and random values) for questions they haven't seen
   const order = [];
   const perms = {};
   const vars = {};
@@ -35,24 +29,13 @@ function plan(quiz, exam, askWhy) {
   for (const qq of mine) {
     const sc = questionScore(qq, exam.result, exam.answers);
     if (sc.state !== 'done' || sc.review || sc.points >= qq.points) continue; // still waiting for the teacher, or full marks
-    let id = qq.id;
-    let isNew = false;
-    if (qq.pool) {
-      const others = quiz.questions.filter((x) => x.pool === qq.pool && !seen.has(x.id) && !used.has(x.id));
-      if (others.length) { id = others[crypto.randomInt(others.length)].id; isNew = true; }
-    }
-    used.add(id);
+    const id = qq.id;
     order.push(id);
-    if (isNew) {
-      if (fresh[id]) perms[id] = fresh[id];
-      if (made.vars && made.vars[id] != null) vars[id] = made.vars[id];
-    } else {
-      // the same question, as they had it: same choice order and values, their answer filled in
-      if (exam.layout.perms && exam.layout.perms[id]) perms[id] = exam.layout.perms[id];
-      if (exam.layout.vars && exam.layout.vars[id] != null) vars[id] = exam.layout.vars[id];
-      if (exam.answers && exam.answers[id] != null) answers[id] = exam.answers[id];
-    }
-    fix[id] = { from: qq.id, old: sc.points, max: qq.points, fresh: isNew };
+    // the same question, as they had it: same choice order and values, their answer filled in
+    if (exam.layout.perms && exam.layout.perms[id]) perms[id] = exam.layout.perms[id];
+    if (exam.layout.vars && exam.layout.vars[id] != null) vars[id] = exam.layout.vars[id];
+    if (exam.answers && exam.answers[id] != null) answers[id] = exam.answers[id];
+    fix[id] = { from: qq.id, old: sc.points, max: qq.points };
   }
   if (!order.length) return null;
   return { layout: Object.assign({ order, perms, subset: true, fix, why: !!askWhy, exam: exam.id }, Object.keys(vars).length ? { vars } : {}), answers };
