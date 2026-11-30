@@ -7,15 +7,24 @@ const { elementType, isRange } = require('../quizfile');
 const { cArg, cStr, cWriter, cppLit, csLit, goLit, javaLit, javaStr, javaType, jsDesc, jsLit, rsLit, stepMethod } = require('./literals');
 
 // ---------- job building ----------
-// What BQMain names, imported by name so a student's class of the same name (they share the package) can't
-// stand in for it (BQJ.java says more). A name the question's own classes use is theirs and stays out.
+// What BQMain and Given.java name, imported by name so a student's class of the same name (they share the
+// package) can't stand in for it (BQJ.java says more). A name the question's own classes use is theirs and
+// stays out. Neither file names anything in full (java.util.Arrays): a student's class called java would
+// take that over.
 const JAVA_MAIN_IMPORTS = ['java.lang.Boolean', 'java.lang.Character', 'java.lang.Double', 'java.lang.Integer', 'java.lang.Long',
   'java.lang.Object', 'java.lang.String', 'java.lang.System', 'java.lang.Throwable', 'java.util.ArrayList', 'java.util.Arrays', 'java.util.HashMap'];
+const JAVA_GIVEN_IMPORTS = ['java.lang.Boolean', 'java.lang.Character', 'java.lang.Double', 'java.lang.Integer', 'java.lang.Long',
+  'java.lang.String', 'java.util.ArrayList', 'java.util.Arrays', 'java.util.HashMap'];
+function javaImports(q, names) {
+  const taken = new Set([...Object.keys(q.types || {}), ...(q.class ? [q.class.name] : [])]);
+  return names.filter((n) => !taken.has(n.slice(n.lastIndexOf('.') + 1))).map((n) => `import ${n};`);
+}
+
+// The question's classes (types.js classSource), the imports on its first line so line numbers stay.
+const javaGiven = (q) => javaImports(q, JAVA_GIVEN_IMPORTS).join(' ') + ' ' + T.classSource(q.types, 'java');
 
 function javaMain(q, tests, marker, scanFile, givenFile) {
-  const taken = new Set([...Object.keys(q.types || {}), ...(q.class ? [q.class.name] : [])]);
-  const L = ['import java.util.*;', ...JAVA_MAIN_IMPORTS.filter((n) => !taken.has(n.slice(n.lastIndexOf('.') + 1))).map((n) => `import ${n};`),
-    '', 'public class BQMain {'];
+  const L = ['import java.util.*;', ...javaImports(q, JAVA_MAIN_IMPORTS), '', 'public class BQMain {'];
   tests.forEach((t, i) => {
     L.push(`    static void t${i}(String m) throws Throwable {`);
     if (q.mode === 'method' && t.speed) {
@@ -447,4 +456,4 @@ function pyArg(type, x, D) {
   return x;
 }
 
-module.exports = { CS_USINGS, cMain, cSol, cppMain, csMain, goMain, goPackaged, javaMain, jsExport, jsMain, pyMain, rsMain };
+module.exports = { CS_USINGS, cMain, cSol, cppMain, csMain, goMain, goPackaged, javaGiven, javaMain, jsExport, jsMain, pyMain, rsMain };

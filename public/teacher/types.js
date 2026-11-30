@@ -405,7 +405,8 @@
           L.push('    }', '');
         }
         fs.forEach((f) => L.push(`    public ${javaType(f.type)} ${canon(f.type) === 'boolean' ? 'is' : 'get'}${cap(f.name)}() { return ${f.name}; }`));
-        const parts = fs.map((f) => `"${f.name}=" + ${/\[\]$/.test(canon(f.type)) ? `java.util.Arrays.${/\[\]\[\]$/.test(canon(f.type)) ? 'deepToString' : 'toString'}(${f.name})` : f.name}`);
+        // Arrays, ArrayList and the rest by their simple names: the harness imports each (mains.js javaGiven).
+        const parts = fs.map((f) => `"${f.name}=" + ${/\[\]$/.test(canon(f.type)) ? `Arrays.${/\[\]\[\]$/.test(canon(f.type)) ? 'deepToString' : 'toString'}(${f.name})` : f.name}`);
         if (brief) { if (L[L.length - 1] === '') L.pop(); L.push('}'); } else L.push('', `    public String toString() { return "${n}(" + ${parts.length ? parts.join(' + ", " + ') : '""'} + ")"; }`, '}');
         return L.join('\n');
       }).join('\n\n') + (names.length ? '\n' : '');

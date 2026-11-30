@@ -8,7 +8,7 @@ const B = require('../bans');
 const crypto = require('node:crypto');
 const T = require('../../../public/teacher/types.js');
 const { C_PRELUDE, isC, isJs } = require('./literals');
-const { CS_USINGS, cMain, cSol, cppMain, csMain, goMain, goPackaged, javaMain, jsExport, jsMain, pyMain, rsMain } = require('./mains');
+const { CS_USINGS, cMain, cSol, cppMain, csMain, goMain, goPackaged, javaGiven, javaMain, jsExport, jsMain, pyMain, rsMain } = require('./mains');
 
 const BQJ_SRC = fs.readFileSync(path.join(__dirname, '..', 'harness', 'BQJ.java'), 'utf8');
 const BQH_SRC = fs.readFileSync(path.join(__dirname, '..', 'harness', 'bqh.py'), 'utf8');
@@ -71,7 +71,7 @@ function buildJob(q, lang, code, tests, opts) {
     const mine = q.mode === 'class' ? `${q.class.name}.java` : 'Solution.java';
     files[mine] = imports + code;
     files['BQJ.java'] = BQJ_SRC;
-    if (q.types) files['Given.java'] = T.classSource(q.types, 'java');
+    if (q.types) files['Given.java'] = javaGiven(q);
     if (q.support && q.support.java) files['Support.java'] = q.support.java;
     // The ban check reads the compiled classes, so only when there's something to check.
     files['BQMain.java'] = javaMain(q, tests, marker, B.bansFor(q.ban, 'java').length ? mine : null, q.types ? 'Given.java' : null);
