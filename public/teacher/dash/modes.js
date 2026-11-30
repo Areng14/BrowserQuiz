@@ -6,7 +6,7 @@ import { h, tip } from './core.js';
 // level: how locked down, out of 3.
 // what: what students get, for a teacher who hasn't used it (shown on hover)
 const MODES = [
-  { id: 'exam', title: 'Exam', level: 2, security: 'Medium security',
+  { id: 'exam', title: 'Full screen', level: 2, security: 'Medium security',
     what: "The quiz runs in full screen in any browser. If a student leaves it for another tab, window or app, their quiz is invalidated and they aren't told." },
   { id: 'seb', title: 'Safe Exam Browser', level: 3, security: 'High security',
     what: "Students take the quiz in Safe Exam Browser, an app that locks the computer until they turn in. It must be installed on each student's computer." },

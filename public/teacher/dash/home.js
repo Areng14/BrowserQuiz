@@ -198,27 +198,34 @@ function quizzesTab(data) {
   // file can be picked; the server checks what comes in either way.
   const ua = navigator.userAgent;
   const webkitPicker = /AppleWebKit/.test(ua) && !/Chrome|Chromium|Edg|OPR|Android/.test(ua);
-  const quizFile = h('input', { class: 'input', type: 'file', id: 'quiz-file', accept: webkitPicker ? null : '.quiz,.zip,.json' });
-  const quizMsg = h('p', { class: 't-error', role: 'alert' });
+  const quizFile = h('input', { type: 'file', id: 'quiz-file', hidden: true, accept: webkitPicker ? null : '.quiz,.zip,.json' });
+  const quizMsg = h('p', { class: 't-error', role: 'alert' }); // an upload or a duplicate that didn't work
+  const pasteMsg = h('p', { class: 't-error', role: 'alert' });
   // Paste quiz.json (from an AI chat, say) and upload it straight away.
   const pasteJson = h('textarea', { class: 'input t-textarea', id: 'paste-quiz', rows: 8, spellcheck: 'false', placeholder: '{ "title": "...", "questions": [ ... ] }' });
   const pasteBtn = h('button', { class: 'btn', type: 'button', text: 'Upload pasted quiz' });
   pasteBtn.addEventListener('click', async () => {
-    if (!pasteJson.value.trim()) { quizMsg.textContent = 'Paste a quiz.json first.'; return; }
+    if (!pasteJson.value.trim()) { pasteMsg.textContent = 'Paste a quiz.json first.'; return; }
     const json = jsonIn(pasteJson.value);
-    if (!json) { quizMsg.textContent = "That isn't a quiz.json."; return; }
-    pasteBtn.disabled = true; pasteBtn.textContent = 'Checking…'; quizMsg.textContent = '';
-    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: json }); if (pasteBtn.isConnected) showHome(); } catch (e) { quizMsg.textContent = e.message; pasteBtn.disabled = false; pasteBtn.textContent = 'Upload pasted quiz'; }
+    if (!json) { pasteMsg.textContent = "That isn't a quiz.json."; return; }
+    pasteBtn.disabled = true; pasteBtn.textContent = 'Checking…'; pasteMsg.textContent = '';
+    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: json }); if (pasteBtn.isConnected) showHome(); } catch (e) { pasteMsg.textContent = e.message; pasteBtn.disabled = false; pasteBtn.textContent = 'Upload pasted quiz'; }
   });
-  // An upload takes a few seconds (its code is run): the list is redrawn when it's done only if the teacher is
-  // still here, not over a page they went on to (a class being typed, the quiz maker).
-  const quizBtn = h('button', { class: 'btn', type: 'button', text: 'Upload .quiz' });
-  quizBtn.addEventListener('click', async () => {
+  // Upload quiz opens the file picker, and the quiz goes up as soon as one is picked. An upload takes a few
+  // seconds (its code is run): the list is redrawn when it's done only if the teacher is still here, not over
+  // a page they went on to (a class being typed, the quiz maker).
+  const quizBtn = labeled(h('button', { class: 'btn small', type: 'button' }), 'upload', 'Upload quiz');
+  const quizWords = quizBtn.lastChild; // changed on its own, so the tip after it stays
+  tip(quizBtn, quizBtn, "A .quiz downloaded from a quiz's ⋯ menu, or a quiz.json an AI wrote from Copy AI prompt.");
+  quizBtn.addEventListener('click', () => quizFile.click());
+  quizFile.addEventListener('change', async () => {
     const f = quizFile.files[0];
-    if (!f) { quizMsg.textContent = 'Pick a .quiz file first.'; return; }
-    if (f.size > 25 * 1024 * 1024) { quizMsg.textContent = 'The .quiz file is bigger than 25 MB.'; return; } // the server's limit, before reading it all in
-    quizBtn.disabled = true; quizBtn.textContent = 'Checking…'; quizMsg.textContent = '';
-    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); if (quizBtn.isConnected) showHome(); } catch (e) { quizMsg.textContent = e.message; quizBtn.disabled = false; quizBtn.textContent = 'Upload .quiz'; }
+    quizFile.value = ''; // the same file can be picked again after fixing it
+    if (!f) return;
+    quizMsg.textContent = '';
+    if (f.size > 25 * 1024 * 1024) { quizMsg.textContent = `${f.name} is bigger than 25 MB.`; return; } // the server's limit, before reading it all in
+    quizBtn.disabled = true; quizWords.nodeValue = 'Checking…';
+    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); if (quizBtn.isConnected) showHome(); } catch (e) { quizMsg.textContent = e.message; quizBtn.disabled = false; quizWords.nodeValue = 'Upload quiz'; }
   });
   // Search by title, once the list is long enough to need it; kept while the tab redraws.
   const none = h('p', { class: 't-muted', text: 'None found.', hidden: true });
@@ -235,8 +242,9 @@ function quizzesTab(data) {
   const search = data.quizzes.length > 6 ? h('div', { class: 't-search-row' }, findBox, none) : null;
   const section = h('section', { class: 't-section' },
     h('div', { class: 't-head t-head-wrap' }, h('h1', { text: 'Quizzes' }),
-      copyPromptBtn(),
+      copyPromptBtn(), quizBtn, quizFile,
       labeled(h('button', { class: 'btn small primary', type: 'button', onclick: () => openQuiz(null) }), 'plus', 'New quiz')),
+    quizMsg,
     search,
     data.quizzes.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-list' },
       h('thead', {}, h('tr', {}, ['Quiz', 'Questions', 'Time limit', 'Added'].map((x) => h('th', { text: x })), actionsHead())),
@@ -256,14 +264,12 @@ function quizzesTab(data) {
             } },
             linkBtn('Download', `/api/t/quizzes/${encodeURIComponent(x.id)}/download`),
             { text: 'Delete', danger: true, onclick: () => remove(`/api/t/quizzes/${x.id}/delete`, `Delete ${x.title}?`, 'Past results stay.') }])))))), [], { by: 'Added', dir: -1 })) : null,
-    h('div', { class: 't-row t-add' }, tip(h('label', { class: 'field', for: 'quiz-file' }, h('span', { class: 'field-label', text: 'Upload a .quiz or quiz.json' }), quizFile), quizFile,
-      "Upload a quiz file: a .quiz downloaded from a quiz's ⋯ menu, or a quiz.json an AI wrote from Copy AI prompt."), quizBtn),
     h('details', { class: 't-paste' }, (() => {
       const s = h('summary', { text: 'Paste a quiz.json' });
       return tip(s, s, "Paste the quiz.json an AI wrote from Copy AI prompt, from its first { to its last }.");
     })(),
       h('label', { class: 'field', for: 'paste-quiz' }, h('span', { class: 'field-label', text: 'quiz.json' }), pasteJson), h('div', {}, pasteBtn)),
-    quizMsg);
+    pasteMsg);
   if (search) filter();
   return section;
 }

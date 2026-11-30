@@ -38,6 +38,7 @@ const NAMES = {
   sliders: 'SlidersVertical', // settings
   copy: 'Copy',
   download: 'Download',
+  upload: 'Upload',
   trash: 'Trash2', // clear the scratchpad page
   sun: 'Sun',
   moon: 'Moon',

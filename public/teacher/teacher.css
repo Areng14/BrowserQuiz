@@ -222,6 +222,9 @@ input[type="file"].input { padding: 6px 10px; }
 .t-menu-item.danger { color: var(--bad); }
 /* adding a quiz or class: apart from the list above it */
 .t-section > .t-add { margin-top: 28px; }
+/* an empty message takes no room (it stays in place for screen readers to announce) */
+.t-section > .t-error:empty { margin-top: -12px; }
+.t-section > .t-paste { margin-top: 16px; }
 /* the ⋯ menu: in the top layer (popover), placed under its button by rowMenu */
 .t-menu { inset: auto; margin: 0; min-width: 160px; padding: 6px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
 .t-menu:popover-open { display: grid; gap: 2px; }

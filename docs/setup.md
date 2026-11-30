@@ -74,7 +74,7 @@ Plain `http://` is fine for trying it out. For real classes, HTTPS is recommende
 
 - Passwords and student IDs are encrypted when they are sent.
 - Passkeys work.
-- Exam mode is stronger, since browsers only let an HTTPS site check for a second monitor, block `ALT + TAB` and `WIN`, and keep the screen from locking.
+- Full screen mode is stronger, since browsers only let an HTTPS site check for a second monitor, block `ALT + TAB` and `WIN`, and keep the screen from locking.
 - School web filters often block plain IP addresses.
 
 If you have a domain pointed at the server and ports 80 and 443 open to the internet:

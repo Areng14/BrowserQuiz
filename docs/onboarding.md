@@ -50,7 +50,7 @@ Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple 
 
 1. Click **Copy AI prompt**.
 2. Paste it into ChatGPT or Claude, and fill in the blanks at the top.
-3. Upload the `.quiz` or `quiz.json` it gives back.
+3. Click **Upload quiz** and pick the `.quiz` or `quiz.json` it gives back (or paste it under **Paste a quiz.json**).
 
 If the chat won't take a prompt that long, download it with the button next to **Copy AI prompt** and attach the file. To add one question to a quiz you're making, click **Add question**, then **From an AI**. It has its own prompt, and what the AI writes back goes straight into the quiz.
 
@@ -66,7 +66,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 | Mode | Security | What students get | Good for |
 | --- | --- | --- | --- |
-| Exam | Medium | Full screen, and leaving the window gets flagged quietly | Most tests |
+| Full screen | Medium | Leaving the quiz window gets flagged quietly | Most tests |
 | Safe Exam Browser | High | The whole computer locked down. They open a `.seb` file | Big exams |
 | Practice | None | No lockdown. Answers and explanations once they turn it in | Homework and review |
 

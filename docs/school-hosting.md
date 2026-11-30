@@ -33,7 +33,7 @@ It starts again on its own after a reboot: Docker starts at boot, and the contai
 
 ## HTTPS
 
-HTTPS isn't required, but it's recommended. Without it, browsers don't let the site check the monitor count or block `ALT + TAB` or `WIN`, so exam mode is weaker. HTTPS also adds TLS encryption and makes passkeys work.
+HTTPS isn't required, but it's recommended. Without it, browsers don't let the site check the monitor count or block `ALT + TAB` or `WIN`, so full screen mode is weaker. HTTPS also adds TLS encryption and makes passkeys work.
 
 Pick whichever you can do:
 
