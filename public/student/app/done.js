@@ -107,7 +107,8 @@ function screenDone(kind) {
       } catch (e) { msg.textContent = errorText(e); again.disabled = false; }
     });
     const see = h('a', { class: 'btn primary', href: '/teacher/report.html?practice=1', target: '_blank', rel: 'noopener', text: 'See answers' });
-    screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, retry ? again : null), retry ? msg : null);
+    // (append() writes a null as the text "null", unlike h(), which skips it)
+    screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, retry ? again : null), ...(retry ? [msg] : []));
   }
   if (quitSeb) {
     screen.querySelector('.panel').append(h('div', {}, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })));

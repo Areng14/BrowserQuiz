@@ -69,7 +69,7 @@ function acceptedEditor(q, redraw) {
     else {
       const r = verdict(v);
       result.className = `qe-try-result ${r.ok ? 'qe-try-ok' : 'qe-try-no'}`;
-      result.replaceChildren(icon(r.ok ? ICONS.check : ICONS.x, 18), r.ok ? 'Accepted' : 'Not accepted', r.ok ? h('span', { class: 'qe-try-by', text: `as ${r.by}` }) : null);
+      result.replaceChildren(...[icon(r.ok ? ICONS.check : ICONS.x, 18), r.ok ? 'Accepted' : 'Not accepted', r.ok ? h('span', { class: 'qe-try-by', text: `as ${r.by}` }) : null].filter(Boolean));
     }
     const list2 = tried.get(q) || [];
     past.hidden = !list2.length;
