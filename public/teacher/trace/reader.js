@@ -109,6 +109,7 @@
     return out;
   }
   const HALVES = M.HALVES, K = 4; // bins per half cell when folding
+  const MIN_HALF = 2.5;
   // fold the signal onto one copy: phase of x is (w(x) mod T) / T, with w(x) = x / (1 + c x) for perspective
   function fold(hp, T, c) {
     const nb = HALVES * K, sum = new Float64Array(nb), cnt = new Float64Array(nb);
@@ -161,11 +162,12 @@
     const S0 = strip(img, p1, p2, opt.band || 24), f0 = profileOf(S0);
     const S1 = strip(img, p1, p2, 16, Float64Array.from(f0.centers, (c) => c - S0.W)), f1 = profileOf(S1);
     const [S, { P: P0, contrast, thick, fit }] = f1.contrast >= 0.7 * f0.contrast ? [S1, f1] : [S0, f0];
-    // keep only the stretch where the line is really there (a found line can run off the screen)
+    // keep only the stretch where the line is really there (a found line can run off the screen); glare over
+    // part of a line dims it without taking it away, so a quarter of its usual strength still counts
     const lev = boxMean(P0, 31), al = Array.from(lev, Math.abs).sort((x, y) => x - y), ref = al[Math.floor(al.length * 0.9)] || 0;
     let run = null, st0 = -1, gapc = 0, lastOn = -1;
     for (let i = 0; i <= P0.length; i++) {
-      const on = i < P0.length && Math.abs(lev[i]) >= 0.4 * ref;
+      const on = i < P0.length && Math.abs(lev[i]) >= 0.25 * ref;
       if (on) { if (st0 < 0) st0 = i; lastOn = i; gapc = 0; }
       else if (st0 >= 0 && (++gapc > 12 || i === P0.length)) { if (!run || lastOn - st0 > run[1] - run[0]) run = [st0, lastOn]; st0 = -1; gapc = 0; }
     }
@@ -300,7 +302,9 @@
   // how many of a line's 32 bits differ from a code's
   const misses = (l, b) => { let k = 0; for (let i = 0; i < 32; i++) if ((l.soft[i] > 0) !== !!b[i]) k++; return k; };
   function combine(lines, codes) {
-    const good = lines.filter((l) => l && l.ok);
+    // Stripes under 2.5 photo pixels can't carry a code through a camera: a line that "reads" at that size is
+    // noise (no real read in the simulator or the real photos came under 3.6), and it only makes chance matches
+    const good = lines.filter((l) => l && l.ok && l.half >= MIN_HALF);
     const groups = new Map();
     for (const l of good) if (l.code.ok) { const g = groups.get(l.code.code) || { code: l.code.code, ls: [] }; g.ls.push(l); groups.set(l.code.code, g); }
     // given the teacher's codes, only one of them is a read: lines that misread one pattern alike can agree

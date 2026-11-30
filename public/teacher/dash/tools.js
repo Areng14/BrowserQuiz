@@ -4,9 +4,11 @@
 import { ICONS, api, day, h, icon, iconButton } from './core.js';
 
 // What counts: a read that two lines agree on, or one very clean line (reader.js combine). Short of that,
-// a best guess only when one student is well ahead of the next; never a name otherwise.
-const GUESS_AT = 0.8;
-const GUESS_LEAD = 0.25;
+// a best guess only when one student is well ahead of the next; never a name otherwise. Set from photos read
+// without their student in the class, where any name is wrong: chance came to 0.81 at most, with a lead of 0.39;
+// right guesses scored 0.935 and up, leading by 0.45 and up.
+const GUESS_AT = 0.88;
+const GUESS_LEAD = 0.4;
 
 function toolsTab() {
   const view = h('div', { class: 't-tools' });
