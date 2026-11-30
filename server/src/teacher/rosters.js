@@ -62,6 +62,7 @@ module.exports = function rosterRoutes(r) {
     const roster = getRoster(me, p.id);
     const ids = {};
     for (const s of q('SELECT id, sid_seal FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id)) ids[s.id] = P.openSid(me.id, s.id, s.sid_seal);
+    audit(me, 'show-ids', null, roster.name); // IDs sign students in: who looked at them is on record
     json(res, 200, { ids });
   });
 
