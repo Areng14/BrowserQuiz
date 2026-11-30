@@ -5,7 +5,8 @@ import { actionsHead, api, ask, h, mount, plural, post, sortableTable, tip } fro
 import { guard, setHash, shell, showHome } from './home.js';
 
 // ---------- roster maker ----------
-async function showRoster(id) {
+// rename: a class just made from a CSV, named after the file: its name starts selected, to keep or type over
+async function showRoster(id, { rename = false } = {}) {
   setHash('#class/' + (id ? encodeURIComponent(id) : 'new'));
   const seq = ++dash.navSeq;
   let roster = { name: '', students: [] };
@@ -69,7 +70,8 @@ async function showRoster(id) {
     if (changed()) { e.preventDefault(); e.returnValue = ''; }
   };
   window.addEventListener('beforeunload', onUnload);
-  if (!id) name.focus(); // a new class starts with its name; an open one stays at the top
+  if (!id || rename) name.focus(); // a new class starts with its name; an open one stays at the top
+  if (rename) name.select();
 }
 
 export { showRoster };

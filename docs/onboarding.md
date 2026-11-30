@@ -35,8 +35,10 @@ Open **Settings** from the menu under your name. Each section has its own save b
 Students sign in by picking their name and typing their student ID. The class holds both.
 
 1. Go to **Classes** and click **New class**.
-2. Paste one student per line, as `name, student ID`. You can paste straight from a spreadsheet, or upload a CSV.
+2. Paste one student per line, as `name, student ID`. You can paste straight from a spreadsheet.
 3. Click **Save**.
+
+To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. The class is named after the file, so rename it if you need to and click **Save**.
 
 **Which ID to use.** Use the school student ID, or anything classmates don't know. The ID is what stops someone signing in as someone else. A class number or computer number is easy to guess.
 

@@ -275,19 +275,28 @@ function quizzesTab(data) {
 }
 
 function classesTab(data) {
-  const rosterName = h('input', { class: 'input', id: 'roster-name', placeholder: 'Period 3' });
-  const rosterFile = h('input', { class: 'input', type: 'file', id: 'roster-file', accept: '.csv,text/csv' });
+  // Upload class opens the file picker, and the class is made as soon as a CSV is picked. It's named after
+  // the file and opens with its name selected, to keep or type over.
+  const rosterFile = h('input', { type: 'file', id: 'roster-file', hidden: true, accept: '.csv,text/csv' });
   const rosterMsg = h('p', { class: 't-error', role: 'alert' });
-  const rosterBtn = h('button', { class: 'btn', type: 'button', text: 'Upload roster' });
-  rosterBtn.addEventListener('click', async () => {
+  const rosterBtn = labeled(h('button', { class: 'btn small', type: 'button' }), 'upload', 'Upload class');
+  const rosterWords = rosterBtn.lastChild; // changed on its own, so the tip after it stays
+  tip(rosterBtn, rosterBtn, "A spreadsheet saved as CSV, one student on each row: their name (or first and last name) and student ID. Students type their ID to sign in.");
+  rosterBtn.addEventListener('click', () => rosterFile.click());
+  rosterFile.addEventListener('change', async () => {
     const f = rosterFile.files[0];
-    if (!f) { rosterMsg.textContent = 'Pick a CSV file first.'; return; }
-    rosterBtn.disabled = true; rosterMsg.textContent = '';
-    try { await post('/api/t/rosters', { name: rosterName.value, csv: await csvText(f) }); if (rosterBtn.isConnected) showHome(); } catch (e) { rosterMsg.textContent = e.message; rosterBtn.disabled = false; }
+    rosterFile.value = ''; // the same file can be picked again after fixing it
+    if (!f) return;
+    rosterBtn.disabled = true; rosterWords.nodeValue = 'Uploading…'; rosterMsg.textContent = '';
+    try {
+      const made = await post('/api/t/rosters', { name: f.name.replace(/\.[^.]*$/, '').trim(), csv: await csvText(f) });
+      if (rosterBtn.isConnected) showRoster(made.id, { rename: true });
+    } catch (e) { if (e.message !== 'login') rosterMsg.textContent = e.message; rosterBtn.disabled = false; rosterWords.nodeValue = 'Upload class'; }
   });
   return h('section', { class: 't-section' },
-    h('div', { class: 't-head' }, h('h1', { text: 'Classes' }),
+    h('div', { class: 't-head t-head-wrap' }, h('h1', { text: 'Classes' }), rosterBtn, rosterFile,
       labeled(h('button', { class: 'btn small primary', type: 'button', onclick: () => showRoster(null) }), 'plus', 'New class')),
+    rosterMsg,
     data.rosters.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-list' },
       h('thead', {}, h('tr', {}, ['Class', 'Students'].map((x) => h('th', { text: x })), actionsHead())),
       h('tbody', {}, data.rosters.map((x) => h('tr', {},
@@ -296,13 +305,7 @@ function classesTab(data) {
         h('td', { class: 't-actions' },
           iconButton(h('button', { class: 'btn small', type: 'button', 'aria-label': `Edit ${x.name}`, onclick: () => showRoster(x.id) }), 'pencil', 'Edit'),
           moreMenu(`More for ${x.name}`, `class:${x.id}`, [
-            { text: 'Delete', danger: true, onclick: () => remove(`/api/t/rosters/${x.id}/delete`, `Delete ${x.name}?`, 'Past results stay.') }])))))), [], { by: 'Class', dir: 1 })) : null,
-    h('div', { class: 't-row t-add' },
-      h('label', { class: 'field', for: 'roster-name' }, h('span', { class: 'field-label', text: 'Class name' }), rosterName),
-      tip(h('label', { class: 'field', for: 'roster-file' }, h('span', { class: 'field-label', text: 'Upload a CSV (name, student ID)' }), rosterFile), rosterFile,
-        "A spreadsheet saved as CSV, one student on each row: their name (or first and last name) and student ID. Students type their ID to sign in."),
-      rosterBtn),
-    rosterMsg);
+            { text: 'Delete', danger: true, onclick: () => remove(`/api/t/rosters/${x.id}/delete`, `Delete ${x.name}?`, 'Past results stay.') }])))))), [], { by: 'Class', dir: 1 })) : null);
 }
 
 // A CSV in the encoding it was saved in: UTF-8, UTF-16 (Excel's "Unicode Text"), or else Windows-1252, which
