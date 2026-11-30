@@ -8,7 +8,7 @@ import { h, tip } from './core.js';
 const MODES = [
   { id: 'exam', title: 'Full screen', level: 2, security: 'Medium security',
     what: "The quiz runs in full screen in any browser. If a student leaves it for another tab, window or app, their quiz is invalidated and they aren't told." },
-  { id: 'seb', title: 'Safe Exam Browser', level: 3, security: 'High security',
+  { id: 'seb', title: 'Lockdown', level: 3, security: 'High security',
     what: "Students take the quiz in Safe Exam Browser, an app that locks the computer until they turn in. It must be installed on each student's computer." },
   { id: 'practice', title: 'Practice', level: 0, security: 'No security',
     what: "The quiz doesn't use full screen and nothing is flagged. Students see the right answers after they turn in." },

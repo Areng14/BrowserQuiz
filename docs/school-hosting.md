@@ -147,7 +147,7 @@ Optional, for locked-down exams. SEB has to be installed on the student devices,
 ## Test the setup
 
 1. Sign in at `/teacher` as admin. Add a class with one test student, and a one-question quiz.
-2. Start the quiz. If you set up Safe Exam Browser, start it as a Safe Exam Browser quiz.
+2. Start the quiz. If you set up Safe Exam Browser, start it in **Lockdown** mode.
 3. On a student device, on the network students will use, open the address, join with the code, answer, and turn it in.
 4. On the live page the test student shows as turned in. Close the quiz, and their score shows up.
 

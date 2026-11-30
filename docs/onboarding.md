@@ -69,7 +69,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 | Mode | Security | What students get | Good for |
 | --- | --- | --- | --- |
 | Full screen | Medium | Leaving the quiz window gets flagged quietly | Most tests |
-| Safe Exam Browser | High | The whole computer locked down. They open a `.seb` file | Big exams |
+| Lockdown | High | Safe Exam Browser locks the whole computer. They open a `.seb` file | Big exams |
 | Practice | None | No lockdown. Answers and explanations once they turn it in | Homework and review |
 
 **On the day.**

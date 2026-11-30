@@ -98,7 +98,7 @@ The teacher's **Only students on my current network** option matches the school'
 
 1. Install SEB on the student computers. This needs an administrator.
 2. Open the dashboard at the address students use. That is where SEB will open the quiz.
-3. On **Give a quiz**, pick **Safe Exam Browser** and start it.
+3. On **Give a quiz**, pick **Lockdown** and start it.
 4. Students join with the code as usual and click **Open Safe Exam Browser**. If SEB is not installed, the page links to its download.
 
 The quiz's page also has the SEB link and the `.seb` file, if you want to post or hand them out.
