@@ -1,7 +1,7 @@
 // The roster maker: a class from a pasted list or a CSV.
 
 import { dash } from './state.js';
-import { actionsHead, api, ask, h, mount, plural, post, sortableTable, tip } from './core.js';
+import { actionsHead, api, ask, h, labeled, mount, plural, post, sortableTable, tip } from './core.js';
 import { guard, setHash, shell, showHome } from './home.js';
 
 // ---------- roster maker ----------
@@ -23,10 +23,13 @@ async function showRoster(id, { rename = false } = {}) {
   const add = h('textarea', { class: 'input t-textarea', id: 'class-add', rows: 8, spellcheck: 'false', placeholder: 'Ava Martinez, 204511\nDiego Ramos, 204651' });
   const msg = h('p', { class: 't-error', role: 'alert' });
   const save = h('button', { class: 'btn primary', type: 'button', text: 'Save' });
-  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
-    h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'Time' }), actionsHead())),
+  const idCells = new Map(); // roster student id -> the cell its ID goes in, once the teacher shows IDs
+  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-ids-off' },
+    h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'ID' }), h('th', { text: 'Time' }), actionsHead())),
     h('tbody', {}, roster.students.map((st) => {
       const row = h('tr', {});
+      const idCell = h('td', { 'data-label': 'ID' });
+      idCells.set(st.id, idCell);
       const btn = h('button', { class: 'btn small outline-danger', type: 'button', text: 'Remove', 'aria-label': `Remove ${st.name}` });
       btn.addEventListener('click', () => {
         if (removing.has(st.id)) { removing.delete(st.id); btn.textContent = 'Remove'; btn.setAttribute('aria-label', `Remove ${st.name}`); row.classList.remove('t-removed'); }
@@ -37,9 +40,31 @@ async function showRoster(id, { rename = false } = {}) {
         [[1, 'Standard time'], [1.25, '1.25× time'], [1.5, '1.5× time'], [2, '2× time']].map(([v, t]) => h('option', { value: String(v), text: t, selected: Number(st.timeX || 1) === v })));
       const timeCell = h('td', { 'data-sort': String(Number(st.timeX || 1)) }, time);
       time.addEventListener('change', () => { timeChanges[st.id] = Number(time.value); timeCell.dataset.sort = time.value; });
-      row.append(h('td', { text: st.name }), timeCell, h('td', { class: 't-actions' }, btn));
+      row.append(h('td', { text: st.name }), idCell, timeCell, h('td', { class: 't-actions' }, btn));
       return row;
     }))), [], { by: 'Student', dir: 1 })) : null;
+  // Students' IDs are fetched only when the teacher asks, and hidden again with one click (a projector).
+  let ids = null;
+  const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show IDs');
+  showIds.addEventListener('click', async () => {
+    const table = list.querySelector('table');
+    const show = table.classList.contains('t-ids-off');
+    if (show && !ids) {
+      showIds.disabled = true;
+      try { ids = (await api(`/api/t/rosters/${encodeURIComponent(id)}/ids`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; showIds.disabled = false; return; }
+      showIds.disabled = false;
+      for (const [sid, cell] of idCells) {
+        const v = ids[sid];
+        cell.dataset.sort = v == null ? '' : v;
+        if (v != null) { cell.textContent = v; continue; }
+        const none = h('span', { class: 't-muted', text: '—', tabindex: '0' });
+        tip(none, none, "This ID wasn't kept (it was added before IDs were), so it can't be shown.");
+        cell.replaceChildren(none);
+      }
+    }
+    table.classList.toggle('t-ids-off', !show);
+    labeled(showIds, 'eye', show ? 'Hide IDs' : 'Show IDs');
+  });
   save.addEventListener('click', async () => {
     save.disabled = true;
     msg.textContent = '';
@@ -57,10 +82,10 @@ async function showRoster(id, { rename = false } = {}) {
   const page = h('section', { class: 't-section' },
     h('h1', { text: id ? 'Edit class' : 'New class' }),
     h('label', { class: 'field', for: 'class-name' }, h('span', { class: 'field-label', text: 'Class name' }), name),
-    id ? h('h2', { text: plural(roster.students.length, 'student') }) : null,
+    id ? h('div', { class: 't-head' }, h('h2', { text: plural(roster.students.length, 'student') }), list ? showIds : null) : null,
     list,
     tip(h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label', text: id ? 'Add students: name, student ID (one per line)' : 'Students: name, student ID (one per line)' }), add), add,
-      "Students pick their name and type their ID to sign in. IDs can't be shown again after saving, so keep your own copy."),
+      'Students pick their name and type their ID to sign in.'),
     h('div', { class: 't-row' }, save, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: async () => { if (await leaveOk()) showHome('classes'); } })),
     msg);
   mount(shell('classes', page));

@@ -127,6 +127,9 @@ addColumn('attempts', 'ready_at', 'INTEGER');
 addColumn('attempts', 'mark', 'TEXT'); // the code its screen shows, sealed (people.js)
 // Extra time for one student (an accommodation): their time limit is multiplied by this on every quiz.
 addColumn('roster_students', 'time_x', 'REAL NOT NULL DEFAULT 1');
+// The student ID sealed with the teacher's key (people.js), so they can see it again; sid_hash is what signs in.
+// Null for a student added before this, or while the key was locked.
+addColumn('roster_students', 'sid_seal', 'TEXT');
 // When the teacher paused the quiz (pause.js); null while it runs.
 addColumn('runs', 'paused_at', 'INTEGER');
 // The quiz's newest version, on the versions before it (editing saves a new copy, teacher/library.js saveQuiz):

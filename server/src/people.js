@@ -1,6 +1,6 @@
 'use strict';
-// Student data at rest is sealed with its teacher's key, like quizzes (vault.js): names, answers, results,
-// network addresses and browsers, event details and typing replays. A copy of the database (or a backup)
+// Student data at rest is sealed with its teacher's key, like quizzes (vault.js): names, student IDs, answers,
+// results, network addresses and browsers, event details and typing replays. A copy of the database (or a backup)
 // shows ids, times and counts, not who anyone is or what they wrote.
 //
 // A value without the v1: prefix is from before this (or was saved while its teacher's key was locked):
@@ -27,6 +27,7 @@ const ownerOfRun = (id) => ownerOf(runOwners, 'runs', id);
 const isSealed = (s) => typeof s === 'string' && s.startsWith('v1:');
 // What each sealed value belongs to, so one can't be swapped for another.
 const nameAad = (studentId) => `name:${studentId}`;
+const sidAad = (studentId) => `sid:${studentId}`;
 const attAad = (attemptId, field) => `attempt:${attemptId}:${field}`;
 const eventAad = (attemptId) => `event:${attemptId}`;
 const editAad = (attemptId) => `edit:${attemptId}`;
@@ -52,6 +53,12 @@ function tryOpen(owner, aad, s) {
 db.function('bq_name', (name, id, rosterId) => (isSealed(name) ? tryOpen(ownerOfRoster(rosterId), nameAad(id), name) : name));
 
 const sealName = (owner, studentId, name) => seal(owner, nameAad(studentId), name);
+// A student ID signs a student in, so it's never kept in the clear: with the key locked, it isn't kept at all.
+function sealSid(owner, studentId, sid) {
+  const k = V.keyFor(owner);
+  return k ? V.sealText(k, String(sid).trim(), sidAad(studentId)) : null;
+}
+const openSid = (owner, studentId, s) => (isSealed(s) ? tryOpen(owner, sidAad(studentId), s) : null);
 const sealField = (runId, attemptId, field, text) => seal(ownerOfRun(runId), attAad(attemptId, field), text);
 const openField = (runId, attemptId, field, s) => open(ownerOfRun(runId), attAad(attemptId, field), s);
 const tryField = (runId, attemptId, field, s) => tryOpen(ownerOfRun(runId), attAad(attemptId, field), s);
@@ -82,6 +89,13 @@ function sealPeople(owner, from, to) {
     for (const s of q(`SELECT s.id, s.name FROM roster_students s JOIN rosters r ON r.id = s.roster_id WHERE r.owner_id = ? AND ${plain('s.name')}`).all(owner)) {
       const v = redo(s.name, nameAad(s.id));
       if (v) { q('UPDATE roster_students SET name = ? WHERE id = ?').run(v, s.id); n++; }
+    }
+    // student IDs are only ever sealed: they move with the rest from one key to the other
+    if (from) {
+      for (const s of q('SELECT s.id, s.sid_seal FROM roster_students s JOIN rosters r ON r.id = s.roster_id WHERE r.owner_id = ? AND s.sid_seal IS NOT NULL').all(owner)) {
+        const v = redo(s.sid_seal, sidAad(s.id));
+        if (v) { q('UPDATE roster_students SET sid_seal = ? WHERE id = ?').run(v, s.id); n++; }
+      }
     }
     const any = ATTEMPT_FIELDS.map((f) => plain(`a.${f}`)).join(' OR ');
     for (const a of q(`SELECT a.id, ${ATTEMPT_FIELDS.map((f) => 'a.' + f).join(', ')} FROM attempts a JOIN runs r ON r.id = a.run_id WHERE r.owner_id = ? AND (${any})`).all(owner)) {
@@ -132,5 +146,5 @@ function foldName(s) {
 }
 
 module.exports = {
-  foldName, SEALED_LAYOUT, isSealed, ownerOfRun, ownerOfRoster, sealName, sealField, openField, tryField, sealEvent, openEvent, sealEdits, openEdits, sealPeople,
+  foldName, SEALED_LAYOUT, isSealed, ownerOfRun, ownerOfRoster, sealName, sealSid, openSid, sealField, openField, tryField, sealEvent, openEvent, sealEdits, openEdits, sealPeople,
 };

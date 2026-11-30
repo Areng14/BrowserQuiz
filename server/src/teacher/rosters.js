@@ -37,15 +37,15 @@ module.exports = function rosterRoutes(r) {
       q('INSERT INTO rosters (id, name, created_at, owner_id) VALUES (?, ?, ?, ?)').run(id, name, Date.now(), me.id);
       for (const s of students) {
         const sid = crypto.randomUUID();
-        q('INSERT INTO roster_students (id, roster_id, name, sid_hash, time_x) VALUES (?, ?, ?, ?, ?)').run(sid, id, P.sealName(me.id, sid, s.name), hashSid(s.sid), s.timeX || 1);
+        q('INSERT INTO roster_students (id, roster_id, name, sid_hash, sid_seal, time_x) VALUES (?, ?, ?, ?, ?, ?)').run(sid, id, P.sealName(me.id, sid, s.name), hashSid(s.sid), P.sealSid(me.id, sid, s.sid), s.timeX || 1);
       }
     });
     audit(me, 'create-roster', null, `${name} (${students.length})`);
     json(res, 200, { id, name, students: students.length });
   });
 
-  // Roster maker: IDs are stored hashed, so a class can be renamed and students added or removed,
-  // but an existing ID can't be shown.
+  // Roster maker: a class can be renamed and students added or removed. Their IDs aren't in this: they
+  // come from /ids below, only when the teacher asks to see them.
   r.get('/api/t/rosters/:id', (req, res, p) => {
     const me = requireTeacher(req);
     const roster = getRoster(me, p.id);
@@ -53,6 +53,16 @@ module.exports = function rosterRoutes(r) {
       FROM roster_students s WHERE s.roster_id = ? AND s.removed = 0 ORDER BY name`).all(roster.id)
       .map((x) => ({ id: x.id, name: x.name, results: !!x.results, timeX: x.time_x || 1 }));
     json(res, 200, { id: roster.id, name: roster.name, students });
+  });
+
+  // The IDs students sign in with, sealed with their teacher's key: null for a student added before IDs
+  // were kept (or while the key was locked).
+  r.get('/api/t/rosters/:id/ids', (req, res, p) => {
+    const me = requireTeacher(req);
+    const roster = getRoster(me, p.id);
+    const ids = {};
+    for (const s of q('SELECT id, sid_seal FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id)) ids[s.id] = P.openSid(me.id, s.id, s.sid_seal);
+    json(res, 200, { ids });
   });
 
   r.post('/api/t/rosters/:id/edit', async (req, res, p) => {
@@ -76,7 +86,7 @@ module.exports = function rosterRoutes(r) {
       if (name) q('UPDATE rosters SET name = ? WHERE id = ?').run(name, roster.id);
       for (const s of students) {
         const sid = crypto.randomUUID();
-        q('INSERT INTO roster_students (id, roster_id, name, sid_hash, time_x) VALUES (?, ?, ?, ?, ?)').run(sid, roster.id, P.sealName(me.id, sid, s.name), hashSid(s.sid), s.timeX || 1);
+        q('INSERT INTO roster_students (id, roster_id, name, sid_hash, sid_seal, time_x) VALUES (?, ?, ?, ?, ?, ?)').run(sid, roster.id, P.sealName(me.id, sid, s.name), hashSid(s.sid), P.sealSid(me.id, sid, s.sid), s.timeX || 1);
       }
       // extra time per student: { roster student id: 1 | 1.25 | 1.5 | 2 }; a quiz already started keeps its clock
       if (body.time && typeof body.time === 'object') {
