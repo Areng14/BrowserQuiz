@@ -11,6 +11,7 @@ import { clearMarks, isMarked } from './marks.js';
 import { startTimer } from './nav.js';
 import { screenDone } from './done.js';
 import { teardown } from './main.js';
+import { otherTab } from './tabs.js';
 
 function showNotice(text) {
   if (!S.el || !S.el.wrap) return;
@@ -214,6 +215,7 @@ async function submitNow(reason) {
       if (S.done) return;
       if (e.code === 'no_attempt') return leaveQuiz(signedOut);
       if (e.code === 'run_closed') return finishQuiz('ended');
+      if (e.code === 'other_tab') { ov.close(); S.submitting = false; return otherTab(); }
       if (e.code === 'other_network') return leaveQuiz(() => screenJoin(ERRORS.other_network));
       if (e.code === 'paused') { // the teacher paused it just now: back to the quiz, which shows that
         ov.close();

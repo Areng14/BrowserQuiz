@@ -10,6 +10,7 @@ import { renderQuestion } from './quiz.js';
 import { mdOpts, metaRow, notTabbable, prompt, sharedBlock } from './marks.js';
 import { leaveHint, tabOut } from './views.js';
 import { holdFocus } from './overlays.js';
+import { otherTab } from './tabs.js';
 
 function codeView(q) {
   const ans = codeAnswer(q);
@@ -162,6 +163,7 @@ function confirmFinishParts(n, then) {
       else { const r = await api.partDone(n, serializeAnswers()); S.locked = r.locked; takeParts(r.parts); }
       if (S.monitor) S.monitor.answersDirty = false;
     } catch (e) {
+      if (e.code === 'other_tab') { backdrop.remove(); release(false); return otherTab(); }
       msg.textContent = errorText(e);
       move.disabled = false;
       return;
@@ -217,6 +219,7 @@ async function runCode(q, btn, results) {
   try {
     S.results[key] = await api.run({ questionId: q.id, language: ans.language, code: ans.code[ans.language] });
   } catch (ex) {
+    if (ex && ex.code === 'other_tab') { S.runBusy = false; return otherTab(); }
     S.results[key] = { status: 'error', message: ex && ex.code === 'too_many' ? 'Wait a few seconds.' : errorText(ex) };
   }
   S.runBusy = false;

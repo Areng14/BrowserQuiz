@@ -607,10 +607,10 @@
       this.report('answer-after-return', `${questionId}|${Math.round(after / 1000)}|${Math.round(this.backAway / 1000)}`);
     }
 
-    // The last heartbeat's promise: true once the server has it.
-    disarm() {
+    // The last heartbeat's promise: true once the server has it. send false: none (another tab has the quiz).
+    disarm(send = true) {
       if (!this.armed) return Promise.resolve(false);
-      const last = this.beat();
+      const last = send ? this.beat() : Promise.resolve(false);
       this.armed = false;
       clearInterval(this.beatTimer);
       this.timers.splice(0).forEach((t) => clearTimeout(t)); // clears the intervals too

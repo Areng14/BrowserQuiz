@@ -1,6 +1,6 @@
 // Saving: the connection, answers and when they reach the server, and the parts with their directions.
 
-import { ERRORS, PARTS, S, api, cfg } from './state.js';
+import { BQ, ERRORS, PARTS, S, api, cfg } from './state.js';
 import { announce, h, toast } from './dom.js';
 import { icon } from './theme.js';
 import { screenJoin } from './entry.js';
@@ -8,6 +8,7 @@ import { lockOn, renderQuestion, toTop } from './quiz.js';
 import { toggleScratch } from './scratch.js';
 import { renderSheet } from './nav.js';
 import { endQuiz, leaveQuiz, showNotice, signedOut } from './overlays.js';
+import { mayKeep, otherTab } from './tabs.js';
 
 // ---------- connection + save state ----------
 function onBeat(res, info) {
@@ -36,6 +37,7 @@ function onBeat(res, info) {
 function onBeatError(err, failures) {
   if (S.done || !S.el) return;
   if (err && err.code === 'run_closed') return endQuiz('ended');
+  if (err && err.code === 'other_tab') return otherTab();
   if (err && err.code === 'no_attempt') return leaveQuiz(signedOut);
   if (err && err.code === 'other_network') return leaveQuiz(() => screenJoin(ERRORS.other_network));
   if (failures >= 2) setOnline(false);
@@ -237,6 +239,7 @@ async function partTimeUp(done) {
     takeParts(r.parts);
     if (S.monitor) S.monitor.answersDirty = false;
   } catch (e) {
+    if (e.code === 'other_tab') { S.moving = false; return otherTab(); }
     S.locked = Math.max(S.locked || 0, done); // offline: the server locks it on time anyway
   }
   S.moving = false;
@@ -256,12 +259,14 @@ async function partTimeUp(done) {
 // Answers the server doesn't have yet (offline, or typed in the seconds before a reload or a dead
 // battery) stay in this browser until a heartbeat saves them. Back on this page, they're used if they're
 // newer than the server's last word from this student (so an older copy here can't undo work done on
-// another computer since). Cleared once saved, and on turn-in.
+// another computer since). Cleared once saved, and on turn-in. Never from a tab another one took over from
+// (tabs.js): what it has is older than what that tab loaded.
 const unsentKey = () => 'bq-unsent:' + [S.run && (S.run.id || S.run.code || S.run.title), S.me && S.me.name, S.tag || ''].join(':');
 let unsentTimer = 0;
 function writeUnsent() {
   unsentTimer = 0;
-  try { localStorage.setItem(unsentKey(), JSON.stringify({ at: Date.now() + (S.skew || 0), answers: serializeAnswers() })); } catch (e) { /* kept on the server only */ }
+  if (!mayKeep()) return;
+  try { localStorage.setItem(unsentKey(), JSON.stringify({ at: Date.now() + (S.skew || 0), tab: BQ.tab, answers: serializeAnswers() })); } catch (e) { /* kept on the server only */ }
 }
 function keepUnsent() {
   if (cfg.preview || cfg.watch || cfg.demo || !S.monitor) return;
@@ -270,6 +275,16 @@ function keepUnsent() {
 }
 // Reloaded or closed before that: kept now, as the page goes.
 window.addEventListener('pagehide', () => { if (unsentTimer) { clearTimeout(unsentTimer); writeUnsent(); } });
+// Another tab has the quiz (tabs.js): nothing more is kept here, and what this tab kept goes (the other tab
+// already took it, if it shares this browser; if not, it may be typing after the takeover).
+function dropUnsent() {
+  clearTimeout(unsentTimer);
+  unsentTimer = 0;
+  try {
+    const v = JSON.parse(localStorage.getItem(unsentKey()) || 'null');
+    if (v && v.tab && v.tab === BQ.tab) localStorage.removeItem(unsentKey());
+  } catch (e) { /* nothing kept */ }
+}
 function clearUnsent() {
   clearTimeout(unsentTimer);
   unsentTimer = 0;
@@ -307,4 +322,4 @@ function takeUnsent(savedAt) {
   return null;
 }
 
-export { buildParts, clearUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };
+export { buildParts, clearUnsent, dropUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };

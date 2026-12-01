@@ -37,6 +37,7 @@ const ERRORS = {
   bad_id: 'Wrong PIN for that name.',
   name_locked: 'Too many wrong PINs. Wait a little, then try again.',
   already_started: 'Already started on another computer. Ask your teacher.',
+  other_tab: 'This quiz is open in another tab.',
   network: "Can't reach the server.",
   no_attempt: 'Signed out. Sign in again.',
   not_admitted: 'Your teacher has to let you in first.',

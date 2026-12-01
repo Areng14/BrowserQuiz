@@ -25,13 +25,17 @@
     setTimeout(finish, 3000);
   });
 
+  // This page load's own id: the newest tab to open the quiz has it, older ones are refused (server tabs.js)
+  const tab = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, '0')).join('');
+  BQ.tab = tab;
+
   async function post(path, body, keepalive) {
     await sebReady;
     let res;
     try {
       res = await fetch(path, {
         method: 'POST',
-        headers: Object.assign({ 'Content-Type': 'application/json' }, seb ? { 'X-BQ-SEB-Page': seb.page, 'X-BQ-SEB-First': seb.first, 'X-BQ-SEB-Key': seb.key } : {}),
+        headers: Object.assign({ 'Content-Type': 'application/json', 'X-BQ-Tab': tab }, seb ? { 'X-BQ-SEB-Page': seb.page, 'X-BQ-SEB-First': seb.first, 'X-BQ-SEB-Key': seb.key } : {}),
         credentials: 'same-origin',
         body: JSON.stringify(body || {}),
         keepalive: !!keepalive,
@@ -58,7 +62,7 @@
     attempt: (body) => post('/api/attempt', body),
     admitStatus: () => post('/api/admit-status'),
     ready: () => post('/api/ready'),
-    start: () => post('/api/start'),
+    start: (claim) => post('/api/start', claim ? { claim: true } : {}), // claim: this tab takes the quiz over
     event: (type, detail) => post('/api/event', { type, detail }, true),
     beat: (payload) => post('/api/beat', payload),
     run: (body) => post('/api/run', body),
@@ -67,6 +71,8 @@
     partDone: (part, answers) => post('/api/part-done', { part, answers }),
     submit: (answers, edits, late) => { const body = { answers, edits: edits && edits.length ? edits : undefined, late: late && late.length ? late : undefined }; return post('/api/submit', body, new TextEncoder().encode(JSON.stringify(body)).length < 60000); },
     resume: () => post('/api/resume'),
+    // the page is going (pagehide): sent at once, without waiting on anything, so it leaves before the page does
+    tabGone: () => { try { fetch('/api/tab-gone', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BQ-Tab': tab }, credentials: 'same-origin', body: '{}', keepalive: true }).catch(() => {}); } catch (e) { /* gone anyway */ } },
     practiceRetry: () => post('/api/practice-retry'),
     assetUrl: (p) => '/asset/' + String(p).split('/').map(encodeURIComponent).join('/') + (seb ? `?seb=${encodeURIComponent(seb.page)}&sebfirst=${encodeURIComponent(seb.first)}&sebkey=${seb.key}` : ''),
   };

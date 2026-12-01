@@ -11,6 +11,7 @@ import { loadMarks, marksIn, mdOpts } from './marks.js';
 import { phoneSized } from './code.js';
 import { hideFsOverlay, screenClosed, showFsOverlay, showLeftWarning, signedOut } from './overlays.js';
 import { confetti } from './done.js';
+import { claimed, otherTab } from './tabs.js';
 
 // ---------- entry screens ----------
 function entry(...kids) {
@@ -260,6 +261,7 @@ function screenWait() {
 async function startFromWait() {
   for (let tries = 0; ; tries++) {
     try { enterQuiz(await api.start(), !!S.monitor && S.monitor.opts.fullscreen); return; } catch (ex) {
+      if (ex.code === 'other_tab') return otherTab();
       if (ex.code === 'no_attempt') { leaveLockdown(); return signedOut(); }
       if (ex.code === 'run_closed') { leaveLockdown(); return screenClosed(); }
       await new Promise((r) => setTimeout(r, Math.min(1000 * 2 ** tries, 8000))); // offline for a moment: keep trying
@@ -443,14 +445,14 @@ function screenRules(err) {
 }
 
 // "I agree": full screen (it needs this click), the server marks them ready, and the monitoring starts.
-// Then the waiting screen, or straight in if the teacher already started them.
-async function agreeAndWait(btn, msg) {
+// Then the waiting screen, or straight in if the teacher already started them. This tab has the quiz now.
+async function agreeAndWait(btn, msg, label = 'I agree') {
   btn.disabled = true; btn.textContent = 'One moment…'; msg.textContent = '';
   const seb = !!S.run.seb; // Safe Exam Browser already runs locked full screen
   const fsOk = seb ? false : await enterFullscreen();
   if (!fsOk && !cfg.demo && !seb) {
     msg.textContent = 'Fullscreen was blocked. Click again.';
-    btn.disabled = false; btn.textContent = 'I agree';
+    btn.disabled = false; btn.textContent = label;
     return;
   }
   let r;
@@ -459,16 +461,18 @@ async function agreeAndWait(btn, msg) {
     if (ex.code === 'no_attempt') return signedOut();
     if (ex.code === 'run_closed') return screenClosed();
     msg.textContent = errorText(ex);
-    btn.disabled = false; btn.textContent = 'I agree';
+    btn.disabled = false; btn.textContent = label;
     return;
   }
+  claimed();
   if (!S.monitor) S.monitor = makeMonitor(fsOk);
   if (!S.monitor.armed) S.monitor.arm();
   if (r && r.admitted) { btn.textContent = 'Starting…'; return startFromWait(); }
   screenWait();
 }
 
-// Shared by Start and Continue. Fullscreen has to be requested inside the click.
+// Shared by Start, Continue and Use this tab: this tab takes the quiz over. Fullscreen has to be requested
+// inside the click.
 async function beginQuiz(btn, msg, label) {
   btn.disabled = true; btn.textContent = 'Starting…'; msg.textContent = '';
   const practice = !!S.run.practice;
@@ -482,7 +486,7 @@ async function beginQuiz(btn, msg, label) {
   }
   let r;
   try {
-    r = await api.start();
+    r = await api.start(true);
   } catch (ex) {
     exitFullscreen();
     if (ex.code === 'no_attempt') return signedOut();
@@ -491,6 +495,7 @@ async function beginQuiz(btn, msg, label) {
     btn.disabled = false; btn.textContent = label;
     return;
   }
+  claimed();
   enterQuiz(r, fsOk);
 }
 
@@ -580,4 +585,4 @@ function highlightsNow() {
   return out;
 }
 
-export { beginQuiz, entry, overview, quizDirections, screenJoin, screenPractice, screenRules, summaryLine };
+export { agreeAndWait, beginQuiz, entry, overview, quizDirections, screenJoin, screenPractice, screenRules, summaryLine };
