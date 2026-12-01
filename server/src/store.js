@@ -6,6 +6,7 @@ const { q } = require('./db');
 const V = require('./vault');
 const P = require('./people');
 const { putVars, normOutput } = require('./quizfile');
+const Pools = require('./pools');
 
 // ---------- quizzes ----------
 // Quizzes and their images are sealed with their teacher's key (vault.js). Reading one needs that key:
@@ -270,39 +271,35 @@ function shuffle(arr) {
   return a;
 }
 // Shuffle questions only within each part (same-type run) so the directions still line up. Questions
-// next to each other that use the same shared material move together, in their order. With question
-// pools, each pool's picks are made first: the questions left out aren't in this student's quiz at all.
+// next to each other that use the same shared material move together, in their order, and so do a group's.
+// With question pools, each pool's picks are made first (pools.js): the questions left out aren't in this
+// student's quiz at all. A pool of groups is shuffled on its own, group by group, so its groups stay where the
+// pool sits.
 function makeLayout(quiz) {
-  const skip = new Set();
-  if (quiz.pools) {
-    const byPool = new Map();
-    for (const qq of quiz.questions) if (qq.pool) { if (!byPool.has(qq.pool)) byPool.set(qq.pool, []); byPool.get(qq.pool).push(qq.id); }
-    for (const [name, ids] of byPool) {
-      const keep = new Set(shuffle(ids).slice(0, quiz.pools[name] || 1));
-      for (const id of ids) if (!keep.has(id)) skip.add(id);
-    }
-  }
+  const skip = Pools.leftOut(quiz, shuffle);
   const order = [];
   let run = [];
-  // Questions that use the same shared material (all of it, in order) stay together when shuffled.
-  const sharedOf = new Map(quiz.questions.map((qq) => [qq.id, [].concat(qq.shared || []).join('+') || null]));
+  const keyOf = new Map(quiz.questions.map((qq) => [qq.id, Pools.blockKey(qq)]));
   const flush = () => {
     const blocks = [];
     for (const id of run) {
       const last = blocks[blocks.length - 1];
-      if (sharedOf.get(id) && last && last.shared === sharedOf.get(id)) last.ids.push(id);
-      else blocks.push({ shared: sharedOf.get(id), ids: [id] });
+      if (keyOf.get(id) && last && last.key === keyOf.get(id)) last.ids.push(id);
+      else blocks.push({ key: keyOf.get(id), ids: [id] });
     }
     order.push(...(quiz.shuffleQuestions ? shuffle(blocks) : blocks).flatMap((b) => b.ids));
     run = [];
   };
+  const casePool = (qq) => (qq && qq.group ? qq.pool : null);
   const sectionStart = new Set((quiz.sections || []).map((sec) => sec.before));
   let prev = null; // the last question this student has
   let newSection = false; // a section started since it (maybe on a question a pool left out)
   for (const qq of quiz.questions) {
     if (sectionStart.has(qq.id)) newSection = true;
     if (skip.has(qq.id)) continue;
-    if (run.length && (prev.type !== qq.type || newSection)) flush(); // shuffling stays inside a section
+    // shuffling stays inside a section; a pool of groups shuffles its groups, whatever their questions' types
+    const sameCases = casePool(qq) && casePool(prev) === casePool(qq);
+    if (run.length && ((prev.type !== qq.type && !sameCases) || newSection || casePool(prev) !== casePool(qq))) flush();
     run.push(qq.id);
     prev = qq;
     newSection = false;
@@ -345,19 +342,7 @@ function quizFor(quiz, layout) {
   return Object.assign({}, quiz, { questions });
 }
 // How many questions, and points, each student gets: all of them, less what the pools leave out.
-function perStudent(quiz) {
-  let count = 0;
-  let points = 0;
-  const pools = new Map();
-  for (const qq of quiz.questions) {
-    if (!qq.pool || !quiz.pools) { count++; points += qq.points; continue; }
-    const p = pools.get(qq.pool) || { n: 0, points: qq.points };
-    p.n++;
-    pools.set(qq.pool, p);
-  }
-  for (const [name, p] of pools) { const k = Math.min(p.n, quiz.pools[name] || 1); count += k; points += k * p.points; }
-  return { count, points: Math.round(points * 100) / 100 };
-}
+const perStudent = Pools.perStudent;
 
 module.exports = {
   watched,

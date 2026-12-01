@@ -95,6 +95,7 @@ function quizSource(quiz) {
     if (qq.name) o.name = qq.name;
     if (qq.calculator) o.calculator = qq.calculator;
     if (qq.pool) o.pool = qq.pool;
+    if (qq.group) o.group = qq.group;
     if (qq.vars) o.vars = qq.vars;
     if (qq.explanation) o.explanation = qq.explanation;
     if (qq.shared) o.shared = qq.shared;
@@ -174,7 +175,7 @@ function questionPrompt() {
   const section = (text, from, to) => text.slice(0, text.indexOf(from)) + text.slice(text.indexOf(to));
   const rules = [section(part('## 3. Difficulty', '## 8. Check your work'), '**The whole quiz**', '**Every question**'), part('## 8. Check your work', '## 9. Your answer')].join('\n\n')
     .replace(/^## \d+\. /gm, () => `## ${++n}. `);
-  const { pool, ...sample } = JSON.parse(readRel('examples/sample-exam/quiz.json')).questions.find((x) => x.type === 'single'); // one question has no pool
+  const { pool, group, ...sample } = JSON.parse(readRel('examples/sample-exam/quiz.json')).questions.find((x) => x.type === 'single'); // one question has no pool
   return readRel('server/prompt/question-prompt.md').replace('{{RULES}}', () => rules).replace('{{FORMAT}}', promptFormat)
     .replace('{{EXAMPLE}}', () => JSON.stringify(sample, null, 2));
 }
