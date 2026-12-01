@@ -126,7 +126,7 @@ function screenWho(err) {
     if (i >= 0) name.setAttribute('aria-activedescendant', opts()[i].id); else name.removeAttribute('aria-activedescendant');
     if (i >= 0) opts()[i].scrollIntoView({ block: 'nearest' });
   }
-  const sid = h('input', { class: 'input mono', id: 'student-id', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false', maxlength: '20' });
+  const sid = h('input', { class: 'input mono', id: 'student-id', type: 'password', inputmode: 'numeric', autocomplete: 'off', spellcheck: 'false', maxlength: '20' }); // hidden as typed: a neighbor can't read it off the screen
   const msg = h('p', { class: 'error', role: 'alert', text: err || '' });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Continue' });
 
@@ -196,13 +196,13 @@ function screenWho(err) {
     h('p', { class: 'eyebrow', text: run.title }),
     h('div', { class: 'heading' }, h('h1', { text: 'Who are you?' })),
     h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-name', text: 'Your name' }), name, list, hint, said),
-    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-id', text: 'Student ID' }), sid),
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-id', text: 'PIN' }), sid),
     btn, msg,
-    demoHint('Demo: type ', h('b', { text: 'Av' }), ', pick Ava Martinez, ID ', h('b', { text: '204511' })));
+    demoHint('Demo: type ', h('b', { text: 'Av' }), ', pick Ava Martinez, PIN ', h('b', { text: '204511' })));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     if (!picked) { msg.textContent = 'Pick your name from the list.'; name.focus(); return; }
-    if (!sid.value.trim()) { msg.textContent = 'Type your student ID.'; sid.focus(); return; }
+    if (!sid.value.trim()) { msg.textContent = 'Type your PIN.'; sid.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…'; msg.textContent = '';
     try {
       const got = await api.attempt({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() });

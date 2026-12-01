@@ -98,7 +98,10 @@ function mountEditor(q, host, ans) {
       S.monitor.selectionProvider = (target) => {
         if (!target || !target.closest || !target.closest('.monaco-editor')) return '';
         const sel = editor.getSelection();
-        return sel ? editor.getModel().getValueInRange(sel) : '';
+        if (!sel) return '';
+        // nothing selected: Ctrl+C / Ctrl+X take the whole line, as in every code editor
+        if (sel.isEmpty()) return editor.getModel().getLineContent(sel.startLineNumber) + '\n';
+        return editor.getModel().getValueInRange(sel);
       };
     }
     S.editorSubs.push(editor.onDidChangeModelContent(() => {

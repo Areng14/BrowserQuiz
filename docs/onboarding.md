@@ -8,7 +8,7 @@ BrowserQuiz runs quizzes and CS exams in the browser. Students join with a 6-let
 4. Give it.
 5. Watch it live, then grade.
 
-**What students need.** A laptop with Chrome or Edge (or Safe Exam Browser), the join code, and their student ID.
+**What students need.** A laptop with Chrome or Edge (or Safe Exam Browser), the join code, and their PIN.
 
 ## First sign-in
 
@@ -32,15 +32,15 @@ Open **Settings** from the menu under your name. Each section has its own save b
 
 ## Setting up a class
 
-Students sign in by picking their name and typing their student ID. The class holds both.
+Students sign in by picking their name and typing their PIN, hidden as they type it. The class holds both.
 
 1. Go to **Classes** and click **New class**.
-2. Paste one student per line, as `name, student ID`. You can paste straight from a spreadsheet.
+2. Paste one student per line, as `name, PIN`. You can paste straight from a spreadsheet.
 3. Click **Save**.
 
 To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. The class is named after the file, so rename it if you need to and click **Save**.
 
-**Which ID to use.** Use the school student ID, or anything classmates don't know. The ID is what stops someone signing in as someone else. A class number or computer number is easy to guess.
+**Which PIN to use.** The school student ID, or one you make up for each student. It's what stops someone signing in as someone else, so use something classmates don't know: a class number or computer number is easy to guess. **Show PINs** on a class shows them again if a student forgets.
 
 **Extra time.** For a student with an accommodation, pick 1.25×, 1.5× or 2× next to their name, or add it as a third column (`Ava Martinez, 204511, 1.5x`). It applies to every timed quiz from then on.
 

@@ -211,7 +211,7 @@ function parseRosterRows(rows) {
         name: head.findIndex((c) => /name/.test(c) && !/first|last|given|family|sur/.test(c)),
         first: head.findIndex((c) => /first|given/.test(c)),
         last: head.findIndex((c) => /last|family|sur/.test(c)),
-        id: head.findIndex((c) => /(^|[^a-z])id$|^id|student.?(id|number|no)|number|#/.test(c)),
+        id: head.findIndex((c) => /(^|[^a-z])id$|^id|student.?(id|number|no)|number|#|pin|pass/.test(c)),
       };
       rows.shift();
     }
@@ -242,8 +242,8 @@ function parseRosterRows(rows) {
     name = String(name || '').trim().slice(0, 80);
     sid = String(sid || '').trim().slice(0, 40);
     // Two students with one ID could each sign in as the other: a typo, or a line pasted twice
-    if (!name || !sid) problems.push(`Line ${i + 1} needs a name and a student ID.`);
-    else if (seen.has(sid)) problems.push(`Line ${i + 1} has the same student ID as line ${seen.get(sid) + 1}.`);
+    if (!name || !sid) problems.push(`Line ${i + 1} needs a name and a PIN.`);
+    else if (seen.has(sid)) problems.push(`Line ${i + 1} has the same PIN as line ${seen.get(sid) + 1}.`);
     else { seen.set(sid, i); students.push({ name, sid, timeX }); }
   }
   return { students, problems };

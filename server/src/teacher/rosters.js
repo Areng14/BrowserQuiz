@@ -75,7 +75,7 @@ module.exports = function rosterRoutes(r) {
     // An ID already in the class (and staying in it): two students with one ID could sign in as each other
     if (students.length) {
       const taken = new Set(q('SELECT id, sid_hash FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id).filter((x) => !remove.includes(x.id)).map((x) => x.sid_hash));
-      for (const s of students) if (taken.has(hashSid(s.sid))) problems.push(`${s.name}: that student ID is already in this class.`);
+      for (const s of students) if (taken.has(hashSid(s.sid))) problems.push(`${s.name}: that PIN is already in this class.`);
     }
     if (problems.length) return json(res, 400, { error: 'bad_roster', message: problems.slice(0, 5).join(' ') });
     // the same cap as a new class

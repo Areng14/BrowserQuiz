@@ -94,7 +94,7 @@
       this.lastActivityAt = Date.now();
       this.awaySince = 0;
       this.lastSent = Object.create(null);
-      this.clip = '';
+      this.clips = []; // what was copied inside the quiz lately: pasting any of it back is allowed
       this.internalPasteAt = 0;
       this.fsChangedAt = 0;
       this.answersDirty = false;
@@ -271,26 +271,38 @@
         this.report('contextmenu');
       }, true);
 
+      // Code shown in a question (a method header, a class to fill in) can be copied into the answer.
+      const inQuizCode = () => {
+        const sel = window.getSelection();
+        const node = sel && sel.anchorNode;
+        const el = node && (node.nodeType === 1 ? node : node.parentElement);
+        return !!(el && el.closest && el.closest('pre, code') && !el.closest('.monaco-editor'));
+      };
       const rememberCopy = (e) => {
-        if (!inAnswerField(e.target)) {
+        const answer = inAnswerField(e.target);
+        if (!answer && !inQuizCode()) {
           e.preventDefault(); // question text stays on the page
           this.report('copy');
           return;
         }
-        let text = this.selectionProvider ? this.selectionProvider(e.target) : '';
+        let text = answer && this.selectionProvider ? this.selectionProvider(e.target) : '';
         if (!text) {
           const t = e.target;
           if (t && typeof t.selectionStart === 'number') text = t.value.slice(t.selectionStart, t.selectionEnd);
           else text = String(window.getSelection() || '');
         }
-        if (text) this.clip = norm(text);
+        // copied from the question: the clipboard gets exactly what's remembered, so pasting it matches
+        if (!answer && text && e.clipboardData) { e.preventDefault(); e.clipboardData.setData('text/plain', norm(text)); }
+        if (text) { this.clips.push(norm(text)); if (this.clips.length > 30) this.clips.shift(); }
+        // (a whole line comes with its line break, or without it, depending on the browser)
       };
       this.on(window, 'copy', rememberCopy, true);
       this.on(window, 'cut', rememberCopy, true);
 
       this.on(window, 'paste', (e) => {
         const text = norm(e.clipboardData ? e.clipboardData.getData('text/plain') : '');
-        if (text && text === this.clip) {
+        const bare = (t) => t.replace(/\n$/, '');
+        if (text && this.clips.some((c) => c === text || bare(c) === bare(text))) {
           this.internalPasteAt = Date.now(); // your own code moving around: allowed
           return;
         }

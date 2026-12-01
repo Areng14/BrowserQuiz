@@ -72,7 +72,7 @@ After this, `admin` no longer works as a username.
 
 Plain `http://` is fine for trying it out. For real classes, HTTPS is recommended:
 
-- Passwords and student IDs are encrypted when they are sent.
+- Passwords and student PINs are encrypted when they are sent.
 - Passkeys work.
 - Full screen mode is stronger, since browsers only let an HTTPS site check for a second monitor, block `ALT + TAB` and `WIN`, and keep the screen from locking.
 - School web filters often block plain IP addresses.

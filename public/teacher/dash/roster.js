@@ -25,10 +25,10 @@ async function showRoster(id, { rename = false } = {}) {
   const save = h('button', { class: 'btn primary', type: 'button', text: 'Save' });
   const idCells = new Map(); // roster student id -> the cell its ID goes in, once the teacher shows IDs
   const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-ids-off' },
-    h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'ID' }), h('th', { text: 'Time' }), actionsHead())),
+    h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'PIN' }), h('th', { text: 'Time' }), actionsHead())),
     h('tbody', {}, roster.students.map((st) => {
       const row = h('tr', {});
-      const idCell = h('td', { 'data-label': 'ID' });
+      const idCell = h('td', { 'data-label': 'PIN' });
       idCells.set(st.id, idCell);
       const btn = h('button', { class: 'btn small outline-danger', type: 'button', text: 'Remove', 'aria-label': `Remove ${st.name}` });
       btn.addEventListener('click', () => {
@@ -45,7 +45,7 @@ async function showRoster(id, { rename = false } = {}) {
     }))), [], { by: 'Student', dir: 1 })) : null;
   // Students' IDs are fetched only when the teacher asks, and hidden again with one click (a projector).
   let ids = null;
-  const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show IDs');
+  const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show PINs');
   showIds.addEventListener('click', async () => {
     const table = list.querySelector('table');
     const show = table.classList.contains('t-ids-off');
@@ -58,12 +58,12 @@ async function showRoster(id, { rename = false } = {}) {
         cell.dataset.sort = v == null ? '' : v;
         if (v != null) { cell.textContent = v; continue; }
         const none = h('span', { class: 't-muted', text: '—', tabindex: '0' });
-        tip(none, none, "This ID wasn't kept (it was added before IDs were), so it can't be shown.");
+        tip(none, none, "This PIN wasn't kept (it was added before PINs were), so it can't be shown.");
         cell.replaceChildren(none);
       }
     }
     table.classList.toggle('t-ids-off', !show);
-    labeled(showIds, 'eye', show ? 'Hide IDs' : 'Show IDs');
+    labeled(showIds, 'eye', show ? 'Hide PINs' : 'Show PINs');
   });
   save.addEventListener('click', async () => {
     save.disabled = true;
@@ -84,8 +84,8 @@ async function showRoster(id, { rename = false } = {}) {
     h('label', { class: 'field', for: 'class-name' }, h('span', { class: 'field-label', text: 'Class name' }), name),
     id ? h('div', { class: 't-head' }, h('h2', { text: plural(roster.students.length, 'student') }), list ? showIds : null) : null,
     list,
-    tip(h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label', text: id ? 'Add students: name, student ID (one per line)' : 'Students: name, student ID (one per line)' }), add), add,
-      'Students pick their name and type their ID to sign in.'),
+    tip(h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label', text: id ? 'Add students: name, PIN (one per line)' : 'Students: name, PIN (one per line)' }), add), add,
+      'Students pick their name and type their PIN to sign in: their school ID, or one you make up.'),
     h('div', { class: 't-row' }, save, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: async () => { if (await leaveOk()) showHome('classes'); } })),
     msg);
   mount(shell('classes', page));
