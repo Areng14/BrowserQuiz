@@ -1,6 +1,6 @@
 # Hosting it on a school server
 
-BrowserQuiz runs free on one server on your school's own network. For anything not covered here, see [setup.md](setup.md).
+This guide will go over how to host BrowserQuiz on a dedicated server on your school's network. For anything not covered here, see [setup.md](setup.md).
 
 ## Requirements
 
