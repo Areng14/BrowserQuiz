@@ -141,7 +141,7 @@ async function showRun(runId) {
     act(`/api/t/attempts/${id}/message`, { text });
   }
   async function resetAttempt(id, name, before) {
-    if (!(await ask.confirm({ title: `Reset ${name}?`, text: 'Their answers are deleted. Crashed computer? Use Let back in instead.', ok: 'Reset', danger: true }))) return;
+    if (!(await ask.confirm({ title: `Kick ${name}?`, text: 'Whoever is signed in as them is signed out and their answers are deleted, so the right student can sign in. Crashed computer? Use Let back in instead.', ok: 'Kick', danger: true }))) return;
     if (before) before();
     act(`/api/t/attempts/${id}/reset`);
   }
@@ -276,7 +276,7 @@ async function showRun(runId) {
       if (a && a.status !== 'submitted') more.push({ text: 'Message', onclick: () => messageStudent(a.id, s.name) });
       if (sec && a && (a.status === 'active' || a.status === 'admitted') && !a.letIn) more.push({ text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${a.id}/let-in`) });
       if (a && (a.status === 'active' || a.status === 'admitted') && a.letIn) actions.append(h('span', { class: 't-muted t-small', text: 'Can sign in again' }));
-      if (a) more.push({ text: 'Reset', danger: true, onclick: () => resetAttempt(a.id, s.name) });
+      if (a) more.push({ text: 'Kick', danger: true, onclick: () => resetAttempt(a.id, s.name) });
       if (more.length) actions.append(...moreMenu(`More for ${s.name}`, `${a.id}:more`, more, () => refresh()));
       // On a phone a row shows only what needs doing now (Admit, End quiz); the rest is one tap away, on the student.
       for (const b of actions.children) if (!/:(admit|end)$/.test(b.dataset.key || '')) b.classList.add('t-row-extra');
@@ -390,7 +390,7 @@ async function showRun(runId) {
           d.integrity !== 'invalidated' && !(lastRun && lastRun.practice) ? { text: 'Invalidate', tip: INVALIDATE, onclick: () => invalidate(id, d.name) } : null,
           d.status === 'submitted' && !d.sealed ? { text: 'Regrade', tip: "Grades their answers again against the current version of the quiz. Points you set by hand and rubric items you ticked are kept.", onclick: () => act(`/api/t/attempts/${id}/regrade`) } : null,
           (d.status === 'active' || d.status === 'admitted') && !(lastRun && lastRun.practice) ? { text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${id}/let-in`) } : null,
-          { text: 'Reset', danger: true, onclick: () => resetAttempt(id, d.name, closeDetail) },
+          { text: 'Kick', danger: true, onclick: () => resetAttempt(id, d.name, closeDetail) },
         ], () => refresh())),
       d.integrity === 'invalidated' ? h('p', { class: 'st-bad', text: `Invalidated at ${clock(d.invalidatedAt)}: ${(LABEL[d.reason] || d.reason || '').toLowerCase()}` }) : null,
       d.strikes ? h('p', { class: 't-small t-away', text: `Left ${d.strikes === 1 ? 'once' : d.strikes + ' times'}. Away ${mmss(d.awayMs)} in all${d.strikes > 1 ? `, ${mmss(d.awayMax)} at the longest` : ''}.` }) : null,

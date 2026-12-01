@@ -60,6 +60,15 @@ function noteBadTry(key) {
 }
 
 const hashSid = (sid) => crypto.createHmac('sha256', PEPPER).update(String(sid).trim()).digest('hex');
+// An ID as typed, then without spaces and dashes, then without leading zeros: a class made in Excel lost
+// the zeros (012345 became 12345), so the ID a student knows still matches. Still their own ID, just written
+// another way, so nobody gets in on someone else's.
+function sidVariants(sid) {
+  const typed = String(sid == null ? '' : sid).trim();
+  const bare = typed.replace(/[\s-]+/g, '');
+  const noZeros = bare.replace(/^0+(?=.)/, '');
+  return [...new Set([typed, bare, noZeros])];
+}
 const safeEqual = (a, b) => a.length === b.length && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b));
 
 // Safe Exam Browser: a run with a Config Key only answers SEB running that exam's settings. SEB sends
@@ -202,7 +211,14 @@ function current(req, { mustBeOpen = true } = {}) {
   if (!run) throw new HttpError(401, 'no_attempt');
   a.practice = run.mode === 'practice';
   a.pausedAt = run.paused_at || 0; // the teacher paused the quiz (pause.js)
-  requireSeb(req, run);
+  // Signing in proved it's Safe Exam Browser with the quiz's settings (/api/attempt). After that, a request
+  // that fails the check (SEB's key not ready after a reload, a request it sends without its header) is
+  // noted for the teacher instead of refused: refused, the student's answers stopped saving and a reload
+  // signed them out mid-quiz, which is what happened in class. Turned-in attempts stay strict.
+  try { requireSeb(req, run); } catch (e) {
+    if (!(e instanceof HttpError) || !/^seb_/.test(e.code) || !['waiting', 'admitted', 'active'].includes(a.status)) throw e;
+    if (!a.flagged.has('seb')) { a.flagged.add('seb'); store.logEvent(a, 'seb-check', 'info', null); }
+  }
   // Safe Exam Browser with our settings (seb.js), checked just above: no other app can be in front
   a.lockedSeb = !!run.seb_config;
   if (mustBeOpen && run.status !== 'open' && a.status !== 'active') throw new HttpError(403, 'run_closed');
@@ -391,7 +407,7 @@ module.exports = function studentRoutes(r) {
       const mineNow = q('SELECT device FROM attempts WHERE run_id = ? AND student_id = ? AND archived = 0').get(run.id, student.id);
       if (!(dev && mineNow && mineNow.device === deviceHash(dev))) throw new HttpError(429, 'name_locked');
     }
-    if (!safeEqual(hashSid(body.studentId), student.sid_hash)) {
+    if (!sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))) {
       noteBadTry(devKey);
       const n = (ft ? ft.n : 0) + 1;
       // every 5th wrong ID locks the name (in this browser) for longer: 30 s, 1 min, 2 min, ... up to 10 min

@@ -15,7 +15,7 @@ const LABEL = {
   resize: 'Window resized', 'unfocused-beat': 'Heartbeat: not focused', 'heartbeat-lost': 'Connection lost', reconnect: 'Reconnected',
   resume: 'Continued on a new computer', 'let-in': 'Let back in by teacher', extend: 'Extra time', pause: 'Quiz paused', unpause: 'Quiz resumed', grade: 'Graded by teacher', 'ai-grade': 'Graded by AI',
   'extended-display': 'Second display', 'bulk-insert': 'Large insert in editor', 'inhuman-typing': 'Typing faster than a person',
-  'late-submit': 'Submitted late', exit: 'Exited the quiz', 'other-network': 'Request from another network', 'left-network': 'Tried to continue from another network', 'other-device': 'Request from another browser',
+  'late-submit': 'Submitted late', exit: 'Exited the quiz', 'other-network': 'Request from another network', 'left-network': 'Tried to continue from another network', 'other-device': 'Request from another browser', 'seb-check': 'Safe Exam Browser check missed after sign-in',
   extension: 'Extension on the page', 'spoofed-checks': 'Extension hides leaving the window', 'no-frames': 'Quiz not on screen, no leave reported',
   'scripted-input': 'Typed by a script', viewport: 'Side panel or DevTools open', setup: 'Computer',
   'answer-after-return': 'Changed an answer right after coming back', 'same-browser': 'Same browser as',
