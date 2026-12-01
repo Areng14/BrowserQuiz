@@ -2,7 +2,7 @@
 
 import { showQuizEditor } from '../maker/main.js';
 import { dash } from './state.js';
-import { ICONS, accountMenu, actionsHead, api, ask, date, h, heads, icon, iconButton, mount, pendingCode, plural, post, labeled, siteFoot, sortableTable, themeButton, tip } from './core.js';
+import { ICONS, accountMenu, actionsHead, api, ask, date, forgetCode, h, heads, icon, iconButton, mount, pendingCode, plural, post, labeled, siteFoot, sortableTable, themeButton, tip } from './core.js';
 import { showRecoveryCode, teachersSection } from './account.js';
 import { settingsTab } from './settings.js';
 import { showRoster } from './roster.js';
@@ -58,7 +58,13 @@ async function route() {
   dash.leaveGuard = null;
   // a recovery code not saved yet stays on screen, even after a reload (account.js showRecoveryCode)
   const code = pendingCode();
-  if (code) { if (!dash.who) { try { dash.who = (await api('/api/t/me')).teacher; } catch (e) { /* shown anyway */ } } showRecoveryCode(code.code, code.again); return; }
+  // Signed out meanwhile (the session ended, or another person at a shared computer): it goes, not shown
+  // to whoever has the tab now. Only offline is it shown anyway.
+  if (code) {
+    if (!dash.who) { try { dash.who = (await api('/api/t/me')).teacher; } catch (e) { if (e.message === 'login') { forgetCode(); return; } } }
+    showRecoveryCode(code.code, code.again);
+    return;
+  }
   if (!dash.who) { try { const me = await api('/api/t/me'); dash.who = me.teacher; dash.version = me.version; } catch (e) { return; } } // signs in first if needed
   const [a, b, c] = location.hash.slice(1).split('/');
   const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } }; // a mangled link: not found, not a blank page

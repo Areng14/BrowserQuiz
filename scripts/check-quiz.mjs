@@ -10,6 +10,7 @@ import { join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import http from 'node:http';
+import { randomBytes } from 'node:crypto';
 
 const require = createRequire(import.meta.url);
 const { writeZip, readZip } = require('../server/src/zip.js');
@@ -136,7 +137,10 @@ for (const [i, q] of quiz.questions.entries()) {
 function runJob(job) {
   const dir = mkdtempSync(join(tmpdir(), 'bq-check-'));
   try {
-    for (const [name, body] of Object.entries(job.files)) writeFileSync(join(dir, name), body);
+    for (const [name, body] of Object.entries(job.files)) {
+      if (!/^[\w.-]+$/.test(name) || name.startsWith('.')) return { status: 'error', stdout: '', stderr: 'bad file name' };
+      writeFileSync(join(dir, name), body);
+    }
     const timeout = Math.max(2000, (job.timeMs || 2000) * 3);
     const env = { ...process.env };
     delete env.JAVA_TOOL_OPTIONS; // the JVM echoes these to stderr, burying compile errors
@@ -176,17 +180,28 @@ function runJob(job) {
     rmSync(dir, { recursive: true, force: true });
   }
 }
+// Listens on this computer only, and answers only this check (a token made for this run): another program
+// or a web page in a browser here can't use it to run code.
+const TOKEN = randomBytes(24).toString('base64url');
 const server = http.createServer((req, res) => {
+  res.setHeader('content-type', 'application/json');
+  if (req.method === 'GET' && req.url === '/health') return res.end('{}'); // (every language)
+  const host = String(req.headers.host || '');
+  if (req.headers.authorization !== 'Bearer ' + TOKEN || host !== `127.0.0.1:${server.address().port}` || req.headers.origin) {
+    res.statusCode = 403;
+    return res.end('{}');
+  }
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
-    res.setHeader('content-type', 'application/json');
-    res.end(JSON.stringify(runJob(JSON.parse(body))));
+    let job;
+    try { job = JSON.parse(body); } catch (e) { return res.end(JSON.stringify({ status: 'error', stdout: '', stderr: 'bad job' })); }
+    res.end(JSON.stringify(runJob(job)));
   });
 });
 await new Promise((r) => server.listen(0, '127.0.0.1', r));
 process.env.RUNNER_URL = `http://127.0.0.1:${server.address().port}`;
-process.env.RUNNER_TOKEN = 'local-check';
+process.env.RUNNER_TOKEN = TOKEN;
 const { checkReferences, checkOutputs } = require('../server/src/coderun.js');
 let ok = true;
 try {

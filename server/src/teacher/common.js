@@ -59,7 +59,7 @@ function requireTeacher(req, opts = {}) {
   if (!tok) throw new HttpError(401, 'login');
   const row = q(`SELECT s.created_at, s.passkey, t.id, t.username, t.name, t.role, t.disabled, t.must_change FROM sessions s
     JOIN teachers t ON t.id = s.teacher_id WHERE s.token_hash = ?`).get(sha256(tok));
-  if (!row || row.disabled || Date.now() - row.created_at > SESSION_MS) throw new HttpError(401, 'login');
+  if (!row || row.disabled || Date.now() - row.created_at > SESSION_MS || row.created_at > Date.now() + 60000) throw new HttpError(401, 'login');
   if (row.must_change && !opts.setup) throw new HttpError(403, 'must_change');
   // Signed in before the server restarted: their quiz key is gone from memory, so sign in again to unlock.
   if (!row.must_change && !V.keyFor(row.id)) throw new HttpError(401, 'login');

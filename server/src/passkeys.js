@@ -136,22 +136,31 @@ function verifySig(spki, data, sig) {
 
 // ---------- challenges: random, single use, 2 minutes, kept here ----------
 const CHALLENGE_MS = 2 * 60000;
-const challenges = new Map(); // challenge -> { kind, teacherId, at }
+// A challenge carries its own proof (nonce, time, and a MAC over them with what it's for), so nothing is
+// stored until it's used: a flood of sign-in requests can't push out a teacher's challenge mid sign-in.
+// Used ones are remembered until they expire, so each works once.
+const CH_KEY = crypto.randomBytes(32);
+const used = new Map(); // nonce -> when it stops mattering
+const chMac = (nonce, at, kind, teacherId) => crypto.createHmac('sha256', CH_KEY).update(Buffer.concat([nonce, at, Buffer.from(`:${kind}:${teacherId || ''}`)])).digest().subarray(0, 16);
 function newChallenge(kind, teacherId) {
-  const now = Date.now();
-  // Room for far more than sign-ins need (the routes are limited per address), so a flood can't push out a
-  // teacher's challenge mid sign-in.
-  if (challenges.size >= 50000) for (const [k, v] of challenges) if (now - v.at > CHALLENGE_MS) challenges.delete(k);
-  while (challenges.size >= 50000) challenges.delete(challenges.keys().next().value); // the oldest go first
-  const c = crypto.randomBytes(32).toString('base64url');
-  challenges.set(c, { kind, teacherId: teacherId || null, at: now });
-  return c;
+  const nonce = crypto.randomBytes(16);
+  const at = Buffer.alloc(6);
+  at.writeUIntBE(Date.now(), 0, 6);
+  return Buffer.concat([nonce, at, chMac(nonce, at, kind, teacherId)]).toString('base64url');
 }
 function takeChallenge(c, kind, teacherId) {
-  const e = typeof c === 'string' ? challenges.get(c) : null;
-  if (e) challenges.delete(c);
-  if (!e || e.kind !== kind || e.teacherId !== (teacherId || null)) throw bad();
-  if (Date.now() - e.at > CHALLENGE_MS) throw new HttpError(400, 'expired', 'That took too long. Try again.');
+  const b = typeof c === 'string' && /^[A-Za-z0-9_-]{51}$/.test(c) ? Buffer.from(c, 'base64url') : null;
+  if (!b || b.length !== 38) throw bad();
+  const nonce = b.subarray(0, 16);
+  const at = b.subarray(16, 22);
+  if (!crypto.timingSafeEqual(b.subarray(22), chMac(nonce, at, kind, teacherId))) throw bad();
+  const now = Date.now();
+  const when = at.readUIntBE(0, 6);
+  if (now - when > CHALLENGE_MS || when > now + 60000) throw new HttpError(400, 'expired', 'That took too long. Try again.');
+  const key = nonce.toString('base64url');
+  if (used.has(key)) throw bad();
+  if (used.size > 20000) for (const [k, t] of used) if (t < now) used.delete(k);
+  used.set(key, when + CHALLENGE_MS);
 }
 
 // ---------- what the browser sends ----------
@@ -213,9 +222,10 @@ function checkAssertion(body, clientRaw, spki, rpId) {
   if (!verifySig(spki, signed, sig)) throw bad();
   return ad.signCount;
 }
-// signCount only goes up, when the authenticator keeps one (synced passkeys stay at 0).
+// signCount only goes up, when the authenticator keeps one (synced passkeys stay at 0). Once it has counted,
+// a 0 or a number not above the last is a copied passkey (WebAuthn 7.2).
 function countOk(stored, next) {
-  return !(stored && next && next <= stored);
+  return (!stored && !next) || next > stored;
 }
 
 // What the PRF extension is given: the same for every passkey (each gives its own output from it), so

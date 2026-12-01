@@ -13,6 +13,22 @@ const { version } = require('../version');
 const { TDEV, acctFails, devMisses, devSig, knownDevice, loginBucket, startSession } = require('./library');
 const { quizDefaults } = require('./settings');
 
+// A wrong password (counted before it's checked: login refunds it when it was right): 5 lock the account
+// for browsers it wasn't signed in from, for 30 s, doubling up to 15 minutes.
+function noteMiss(uname) {
+  const now = Date.now();
+  const f = acctFails.get(uname) || { n: 0, until: 0, last: 0 };
+  f.n++;
+  f.last = now;
+  if (f.n >= 5) f.until = now + Math.min(15 * 60000, 30000 * 2 ** (f.n - 5));
+  acctFails.delete(uname);
+  acctFails.set(uname, f); // newest last, so the oldest go first when it's full
+  if (acctFails.size > 5000) {
+    for (const [k, v] of acctFails) if (v.until < now) acctFails.delete(k);
+    while (acctFails.size > 5000) acctFails.delete(acctFails.keys().next().value);
+  }
+}
+
 module.exports = function authRoutes(r) {
   // Username + password. No username means admin, the account from .env.
   r.post('/api/t/login', async (req, res) => {
@@ -26,31 +42,29 @@ module.exports = function authRoutes(r) {
     const known = !!teacher && knownDevice(req, teacher);
     const devRand = known ? String(cookies(req)[TDEV]).split('.')[1] : null;
     const mine = known ? loginBucket('dev:' + devRand, 10, 6000) : loginBucket('ip:' + addressKey(clientIp(req), 48), 10, 6000);
-    // the whole server: a backstop against guessing spread over many addresses (each account also locks)
-    const all = known ? mine : loginBucket('all', 300, 200);
-    if (mine.n < 1 || all.n < 1) throw new HttpError(429, 'too_many');
-    mine.n--;
-    if (all !== mine) all.n--;
-    await sleep(250);
-    const fail = acctFails.get(uname);
+    if (mine.n < 1) throw new HttpError(429, 'too_many');
+    // Wrong passwords for an account lock it for browsers it wasn't signed in from. Old misses fade (an
+    // hour without one starts over), so a lock someone keeps renewing ends once they stop.
+    let fail = acctFails.get(uname);
+    if (fail && Date.now() - fail.last > 3600000) { acctFails.delete(uname); fail = null; }
     if (fail && fail.until > Date.now() && !known) {
       throw new HttpError(429, 'locked', `Too many wrong passwords. Try again in ${Math.ceil((fail.until - Date.now()) / 1000)} seconds.`);
     }
+    // the whole server: a backstop against guessing spread over many addresses, for accounts that exist (a
+    // made-up name can't use it up for everyone)
+    const all = known || !teacher ? mine : loginBucket('all', 300, 200);
+    if (all.n < 1) throw new HttpError(429, 'too_many');
+    mine.n--;
+    if (all !== mine) all.n--;
+    // counted before the check, which takes a moment: guesses sent at once can't all get in before the lock
+    if (!known) noteMiss(uname);
+    await sleep(250);
     const ok = await A.checkPassword(String(body.password || ''), teacher ? teacher.pw_hash : null);
     // The right password for an account that's turned off: say so (only someone with the password learns it)
     if (ok && teacher.disabled) throw new HttpError(403, 'disabled', 'This account is turned off. Ask your admin to turn it back on.');
     if (!ok) {
       if (devRand) devMisses.set(devRand, (devMisses.get(devRand) || 0) + 1);
       if (devMisses.size > 5000) devMisses.delete(devMisses.keys().next().value);
-      const f = acctFails.get(uname) || { n: 0, until: 0 };
-      f.n++;
-      if (f.n >= 5) f.until = Date.now() + Math.min(15 * 60000, 30000 * 2 ** (f.n - 5));
-      acctFails.delete(uname);
-      acctFails.set(uname, f); // newest last, so the oldest go first when it's full
-      if (acctFails.size > 5000) {
-        for (const [k, v] of acctFails) if (v.until < Date.now()) acctFails.delete(k);
-        while (acctFails.size > 5000) acctFails.delete(acctFails.keys().next().value);
-      }
       await sleep(1000);
       throw new HttpError(401, 'bad_password');
     }
@@ -76,7 +90,9 @@ module.exports = function authRoutes(r) {
     const t = cookies(req)[TCH];
     if (t) q('DELETE FROM sessions WHERE token_hash = ?').run(sha256(t));
     setCookie(req, res, TCH, '', 0);
-    setCookie(req, res, TDEV, '', 0); // and this browser isn't "theirs" any more (a shared classroom computer)
+    // The browser stays "theirs": it only gives it a guessing budget of its own, which 5 wrong passwords
+    // take away (library.js knownDevice), so on a shared computer the next person gains little, while the
+    // teacher can't be locked out by someone guessing their password elsewhere.
     json(res, 200, { ok: true });
   });
 
@@ -137,8 +153,12 @@ module.exports = function authRoutes(r) {
       q('UPDATE teachers SET key_wrap = ? WHERE id = ?').run(await V.wrapKey(key, next), me.id);
       V.unlock(me.id, key);
     } else recoveryCode = await A.createKey(me.id, next);
-    // Signed out everywhere else.
+    // Signed out everywhere else, and every other browser is no longer theirs (devSig signs the password);
+    // this one still is.
     q('DELETE FROM sessions WHERE teacher_id = ? AND token_hash != ?').run(me.id, sha256(cookies(req)[TCH]));
+    const fresh = q('SELECT id, pw_hash FROM teachers WHERE id = ?').get(me.id);
+    const r2 = crypto.randomBytes(12).toString('base64url');
+    setCookie(req, res, TDEV, `${fresh.id}.${r2}.${devSig(fresh, r2)}`, 180 * 86400);
     audit(me, 'change-password', null, null);
     json(res, 200, { ok: true, recoveryCode });
   });
@@ -248,7 +268,7 @@ module.exports = function authRoutes(r) {
       if (!key) throw new HttpError(400, 'needs_password', "This passkey can't unlock your quizzes. Sign in with your password.");
       V.unlock(teacher.id, key);
     }
-    q('UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE id = ?').run(count, Date.now(), pk.id);
+    q('UPDATE passkeys SET sign_count = ?, last_used_at = ? WHERE id = ?').run(Math.max(count, pk.sign_count || 0), Date.now(), pk.id);
     mine.n = Math.min(mine.cap, mine.n + 1);
     if (all !== mine) all.n = Math.min(all.cap, all.n + 1);
     startSession(req, res, teacher.id, true);

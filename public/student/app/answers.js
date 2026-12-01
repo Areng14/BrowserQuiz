@@ -275,6 +275,12 @@ function clearUnsent() {
   unsentTimer = 0;
   try { localStorage.removeItem(unsentKey()); } catch (e) { /* nothing kept */ }
 }
+// For leaving the quiz: a function that removes the answers kept in this browser, to call once the server
+// has them (the state the key is made from is gone by then). Marks and the scratchpad stay, for Continue.
+function forgetKept() {
+  const key = unsentKey();
+  return () => { try { localStorage.removeItem(key); } catch (e) { /* nothing kept */ } };
+}
 // What a quiz leaves in this browser (unsent answers, marks, the scratchpad) goes once nothing has touched it
 // for a day: a laptop that died offline in a lab doesn't keep a student's answers for the next one. Ones from
 // before they carried a time get one now.
@@ -301,4 +307,4 @@ function takeUnsent(savedAt) {
   return null;
 }
 
-export { buildParts, clearUnsent, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };
+export { buildParts, clearUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };

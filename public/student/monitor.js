@@ -493,12 +493,13 @@
       const late = this.late.splice(0);
       if (late.length) payload.late = late.map(([type, detail, t]) => [type, detail, sentAt - t]);
       this.lateInFlight = late; // a turn-in meanwhile takes these too (takeLate)
-      Promise.resolve(this.api.beat(payload))
+      return Promise.resolve(this.api.beat(payload))
         .then((r) => {
           if (this.lateInFlight === late) this.lateInFlight = null;
           this.failures = 0;
           this.setBeat(r && r.beatMs);
           if (this.opts.onBeat) this.opts.onBeat(r, { answers: !!payload.answers });
+          return true;
         })
         .catch((err) => {
           this.failures++;
@@ -508,6 +509,7 @@
           if (late.length && this.lateInFlight === late) this.late.unshift(...late.slice(0, 100 - this.late.length));
           if (this.lateInFlight === late) this.lateInFlight = null;
           if (this.opts.onBeatError) this.opts.onBeatError(err, this.failures);
+          return false;
         });
     }
 
@@ -605,15 +607,17 @@
       this.report('answer-after-return', `${questionId}|${Math.round(after / 1000)}|${Math.round(this.backAway / 1000)}`);
     }
 
+    // The last heartbeat's promise: true once the server has it.
     disarm() {
-      if (!this.armed) return;
-      this.beat();
+      if (!this.armed) return Promise.resolve(false);
+      const last = this.beat();
       this.armed = false;
       clearInterval(this.beatTimer);
       this.timers.splice(0).forEach((t) => clearTimeout(t)); // clears the intervals too
       cancelAnimationFrame(this.raf);
       if (this.wake) { this.wake.release().catch(() => {}); this.wake = null; }
       this.bound.splice(0).forEach((off) => off());
+      return last;
     }
   }
 

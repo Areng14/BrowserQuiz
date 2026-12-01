@@ -76,8 +76,12 @@ async function showSetPassword(first) {
   const fresh = h('input', { type: 'checkbox', id: 'pw-fresh' });
   fresh.addEventListener('change', () => { code.disabled = fresh.checked; });
   const cur = h('input', { class: 'input', type: 'password', id: 'pw-cur', autocomplete: 'current-password' });
-  const known = first && dash.justTyped && Date.now() - dash.justTyped.at < 10 * 60000;
+  // Just signed in with it: not asked again, for a couple of minutes only and once (then it's forgotten, so
+  // someone at a computer left signed in has to know it)
+  const known = first && dash.justTyped && Date.now() - dash.justTyped.at < 2 * 60000;
   if (known) cur.value = dash.justTyped.pw;
+  dash.justTyped = null;
+  if (known) setTimeout(() => { if (cur.isConnected) { cur.value = ''; curField.hidden = false; } }, 2 * 60000);
   const curField = h('label', { class: 'field', for: 'pw-cur', hidden: known }, h('span', { class: 'field-label', text: first && !fromEnv ? 'Temporary password' : 'Current password' }), cur);
   const next = h('input', { class: 'input', type: 'password', id: 'pw-new', autocomplete: 'new-password', minlength: '10' });
   const again = h('input', { class: 'input', type: 'password', id: 'pw-again', autocomplete: 'new-password' });

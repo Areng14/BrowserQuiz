@@ -4,7 +4,7 @@ import { ERRORS, IN_SEB, S, api, resetState } from './state.js';
 import { enterFullscreen, exitFullscreen, h, mount } from './dom.js';
 import { loadMonaco } from './monaco.js';
 import { beginQuiz, entry, screenJoin } from './entry.js';
-import { clearUnsent, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
+import { clearUnsent, forgetKept, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
 import { closeDirections, disposeEditor } from './quiz.js';
 import { clearScratch } from './scratch.js';
 import { clearMarks, isMarked } from './marks.js';
@@ -119,7 +119,11 @@ async function exitQuiz() {
   hideFsOverlay();
   if (S.monitor && S.monitor.armed) await Promise.resolve(api.event('exit')).catch(() => {});
   disposeEditor();
-  if (S.monitor) S.monitor.disarm(); // last heartbeat carries the answers
+  // The last heartbeat carries the answers. Once the server has them, the copy this browser kept goes,
+  // so on a shared lab computer the next student can't read them.
+  const last = S.monitor ? S.monitor.disarm() : Promise.resolve(false);
+  const forget = forgetKept();
+  last.then((ok) => { if (ok) forget(); }).catch(() => {});
   exitFullscreen();
   const run = S.run;
   const me = S.me;

@@ -8,12 +8,22 @@ const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, '..', '..', 'data'
 fs.mkdirSync(DATA_DIR, { recursive: true });
 const MAIN = path.join(DATA_DIR, 'browserquiz.db');
 // A backup the admin restored (backups.js stage): it replaces the database before it's opened.
+let restored = false;
 if (fs.existsSync(path.join(DATA_DIR, 'restore.db'))) {
   for (const ext of ['', '-wal', '-shm']) fs.rmSync(MAIN + ext, { force: true });
   fs.renameSync(path.join(DATA_DIR, 'restore.db'), MAIN);
+  restored = true;
   console.log('Restored a backup.');
 }
 const db = new DatabaseSync(MAIN);
+// A restored file is the admin's upload: whoever it was signed in is signed out (a session can't come in
+// with it), and only the app's own tables count (no triggers or views of its own).
+if (restored) {
+  for (const r of db.prepare("SELECT type, name FROM sqlite_master WHERE type IN ('trigger', 'view')").all()) {
+    db.exec(`DROP ${r.type === 'view' ? 'VIEW' : 'TRIGGER'} IF EXISTS "${String(r.name).replace(/"/g, '""')}"`);
+  }
+  try { db.exec('DELETE FROM sessions'); } catch (e) { /* none */ }
+}
 
 db.exec(`
 PRAGMA journal_mode = WAL;
@@ -132,6 +142,7 @@ addColumn('roster_students', 'time_x', 'REAL NOT NULL DEFAULT 1');
 addColumn('roster_students', 'sid_seal', 'TEXT');
 // When the teacher paused the quiz (pause.js); null while it runs.
 addColumn('runs', 'paused_at', 'INTEGER');
+addColumn('runs', 'lock_host', 'TEXT'); // the site's name when the network lock went on (student.js openRun)
 // The quiz's newest version, on the versions before it (editing saves a new copy, teacher/library.js saveQuiz):
 // a fixed answer can then reach runs given with an older one (rekey.js).
 addColumn('quizzes', 'replaced_by', 'TEXT');

@@ -2,6 +2,7 @@
 // Student API. Every response looks the same whatever the integrity state: the server never tells
 // a student about strikes or invalidation.
 const crypto = require('node:crypto');
+const net = require('node:net');
 const { q, tx, txGroup } = require('./db');
 const store = require('./store');
 const P = require('./people');
@@ -14,6 +15,7 @@ const { fillTemplate } = require('./quizfile');
 const C = require('./corrections');
 const Parts = require('./parts');
 const Pause = require('./pause');
+const { storeEdits } = require('./edits');
 const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookies, setCookie, json, readJson, limiter, send, sha256, newToken, sleep } = require('./http');
 
 const PEPPER = process.env.ID_PEPPER || '';
@@ -65,6 +67,8 @@ function noteBadTry(key) {
   if (devBad.size > 20000) for (const [k, v] of devBad) if (now - v.t > 30 * 60000) devBad.delete(k);
 }
 
+// (a browser name can't pass for a sealed value: those start "v1:")
+const userAgent = (req) => String(req.headers['user-agent'] || '').slice(0, 300).replace(/^v1:/, 'v1 ');
 const hashSid = (sid) => crypto.createHmac('sha256', PEPPER).update(String(sid).trim()).digest('hex');
 // An ID as typed, then without spaces and dashes, then without leading zeros: a class made in Excel lost
 // the zeros (012345 became 12345), so the ID a student knows still matches. Still their own ID, just written
@@ -109,6 +113,13 @@ function requireSeb(req, run) {
 
 // The network lock: the teacher's network, plus (when it was turned on mid-quiz) the networks the class
 // was already on, comma-separated, so locking never shuts out students already taking it.
+const hostName = (h) => String(h || '').toLowerCase().replace(/:\d+$/, '').replace(/^\[|\]$/g, '');
+// (only known when the teacher used a name: from localhost or an address, any name goes)
+const sameSite = (host, locked) => {
+  const n = hostName(host);
+  const l = hostName(locked);
+  return l === 'localhost' || net.isIP(l) !== 0 || n === l || n === 'localhost' || net.isIP(n) !== 0;
+};
 const onLockedNetwork = (ip, lock) => String(lock).split(',').some((l) => sameNetwork(ip, l.trim()));
 
 function openRun(runId, req) {
@@ -116,6 +127,9 @@ function openRun(runId, req) {
   if (!run) throw new HttpError(404, 'bad_code');
   if (run.status !== 'open') throw new HttpError(403, 'run_closed');
   if (run.ip_lock && !onLockedNetwork(clientIp(req), run.ip_lock)) throw new HttpError(403, 'wrong_network');
+  // A page on another site can point its own name at this server (DNS rebinding) and drive a browser on the
+  // school network through the lock: locked, the site is reached by the name the teacher used, or an address.
+  if (run.ip_lock && run.lock_host && !sameSite(req.headers.host, run.lock_host)) throw new HttpError(403, 'wrong_network');
   requireSeb(req, run);
   return run;
 }
@@ -199,39 +213,6 @@ function eventDetail(a, quiz, type, detail) {
   return `Question ${i + 1}${list[i].name ? ` (${String(list[i].name).slice(0, 40)})` : ''}, ${n}s after ${away2} away`;
 }
 
-// The typing replay (teacher/attempts.js replay): whole edits only, so a big paste can't cut the JSON short.
-// Only edits of the shape the page sends are kept, and an attempt keeps at most EDIT_BYTES of them: a
-// whole exam's typing is far less, so a script can't fill the disk.
-const EDIT_BYTES = 4 * 1024 * 1024;
-const EDIT_TEXT = 64 * 1024; // one edit's text: a starting point (init) or a change
-const editBytes = new Map(); // attempt id -> bytes of edits stored so far
-function cleanEdit(e) {
-  if (!e || typeof e !== 'object' || typeof e.q !== 'string' || e.q.length > 64 || !Number.isFinite(e.t)) return null;
-  const out = { q: e.q, t: e.t };
-  if (typeof e.l === 'string') out.l = e.l.slice(0, 20);
-  if (typeof e.init === 'string') {
-    if (e.init.length > EDIT_TEXT) return null;
-    out.init = e.init;
-  } else if (Array.isArray(e.ch) && e.ch.length <= 200) {
-    out.ch = e.ch.filter((c) => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]) && typeof c[2] === 'string' && c[2].length <= EDIT_TEXT).map((c) => [c[0], c[1], c[2]]);
-  } else return null;
-  return out;
-}
-function storeEdits(a, list, now) {
-  if (!Array.isArray(list) || !list.length || a.edits >= 20000) return;
-  let used = editBytes.get(a.id);
-  if (used == null) used = (q('SELECT SUM(LENGTH(deltas)) AS n FROM code_edits WHERE attempt_id = ?').get(a.id).n || 0) * 3 / 4; // sealed is base64
-  if (used >= EDIT_BYTES) return;
-  const edits = list.slice(0, 300).map(cleanEdit).filter(Boolean);
-  let text = JSON.stringify(edits);
-  while (edits.length && (text.length > 400000 || used + text.length > EDIT_BYTES)) { edits.pop(); text = JSON.stringify(edits); }
-  if (!edits.length) return;
-  q('INSERT INTO code_edits (attempt_id, t, deltas) VALUES (?, ?, ?)').run(a.id, now, P.sealEdits(a.runId, a.id, text));
-  a.edits += edits.length;
-  editBytes.set(a.id, used + text.length);
-  if (editBytes.size > 20000) editBytes.delete(editBytes.keys().next().value);
-}
-
 function current(req, { mustBeOpen = true } = {}) {
   const a = store.attemptByToken(cookies(req)[ATT]);
   if (!a || a.archived) throw new HttpError(401, 'no_attempt');
@@ -256,7 +237,7 @@ function current(req, { mustBeOpen = true } = {}) {
     throw new HttpError(403, 'wrong_network');
   }
   checkPin(a, run, trustedIp(req));
-  const ua = String(req.headers['user-agent'] || '').slice(0, 300);
+  const ua = userAgent(req);
   if (a.status === 'active' && a.userAgent && ua !== a.userAgent && !a.flagged.has('ua')) {
     a.flagged.add('ua');
     store.record(a, 'other-device', ua.slice(0, 120), store.getQuiz(run.quiz_id));
@@ -433,6 +414,9 @@ module.exports = function studentRoutes(r) {
   r.post('/api/attempt', async (req, res) => {
     const body = await readJson(req, 4096);
     const run = openRun(body.runId, req);
+    // Its teacher's key has to be in memory first ("locked" otherwise, and the page waits): what's stored
+    // about a sign-in (network address, browser) is sealed with it, never written in the clear.
+    store.getQuiz(run.quiz_id);
     const student = q(`SELECT id, roster_id, sid_hash, time_x, bq_name(name, id, roster_id) AS name FROM roster_students WHERE id = ? AND roster_id = ? AND removed = 0`).get(String(body.rosterId || ''), run.roster_id);
     if (!student) throw new HttpError(400, 'bad_id');
     const now = Date.now();
@@ -444,7 +428,12 @@ module.exports = function studentRoutes(r) {
     // stays slow because new device cookies are rationed per address. The teacher sees the count on the
     // student's row and can clear it (Clear wrong PINs).
     if (ft && ft.until > now && (!dev || badTries(devKey) > 0)) throw new HttpError(429, 'name_locked');
-    if (!sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))) {
+    // A PIN written another way only counts when it isn't, as typed, a classmate's own PIN (a class could
+    // hold 012 for one student and 12 for another).
+    const typedHash = hashSid(sidVariants(body.studentId)[0]);
+    const exact = safeEqual(typedHash, student.sid_hash);
+    const someoneElses = !exact && !!q('SELECT 1 FROM roster_students WHERE roster_id = ? AND removed = 0 AND id != ? AND sid_hash = ?').get(run.roster_id, student.id, typedHash);
+    if (!(exact || (!someoneElses && sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))))) {
       noteBadTry(devKey);
       const n = (ft ? ft.n : 0) + 1;
       // every 5th wrong ID locks the name (in this browser) for longer: 30 s, 1 min, 2 min, ... up to 10 min
@@ -483,8 +472,8 @@ module.exports = function studentRoutes(r) {
       if (run.mode === 'practice' && existing.status === 'waiting') { existing.status = 'admitted'; store.save(existing); }
       existing.tokenHash = sha256(token);
       q('UPDATE attempts SET token_hash = ?, ip = ?, user_agent = ? WHERE id = ?').run(existing.tokenHash, P.sealField(run.id, existing.id, 'ip', clientIp(req)),
-        P.sealField(run.id, existing.id, 'user_agent', String(req.headers['user-agent'] || '').slice(0, 300)), existing.id);
-      existing.userAgent = String(req.headers['user-agent'] || '').slice(0, 300);
+        P.sealField(run.id, existing.id, 'user_agent', userAgent(req)), existing.id);
+      existing.userAgent = userAgent(req);
       store.logEvent(existing, 'join', 'info', 'signed in again');
       if (dev) { existing.device = deviceHash(dev); q('UPDATE attempts SET device = ? WHERE id = ?').run(existing.device, existing.id); }
       noteSameBrowser(existing, run, store.getQuiz(run.quiz_id), student.name);
@@ -494,7 +483,7 @@ module.exports = function studentRoutes(r) {
       // Practice runs skip the waiting room.
       q(`INSERT INTO attempts (id, run_id, student_id, token_hash, status, ip, user_agent, created_at, device, mark)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run(id, run.id, student.id, sha256(token), run.mode === 'practice' ? 'admitted' : 'waiting',
-        P.sealField(run.id, id, 'ip', clientIp(req)), P.sealField(run.id, id, 'user_agent', String(req.headers['user-agent'] || '').slice(0, 300)), now, dev ? deviceHash(dev) : null,
+        P.sealField(run.id, id, 'ip', clientIp(req)), P.sealField(run.id, id, 'user_agent', userAgent(req)), now, dev ? deviceHash(dev) : null,
         newMark(run, id));
       const fresh = store.getAttempt(id);
       store.logEvent(fresh, 'join', 'info', student.name);
@@ -734,7 +723,7 @@ module.exports = function studentRoutes(r) {
     const token = newToken();
     q(`INSERT INTO attempts (id, run_id, student_id, token_hash, status, ip, user_agent, created_at)
        VALUES (?, ?, ?, ?, 'admitted', ?, ?, ?)`).run(id, run.id, a.studentId, sha256(token), P.sealField(run.id, id, 'ip', clientIp(req)),
-      P.sealField(run.id, id, 'user_agent', String(req.headers['user-agent'] || '').slice(0, 300)), Date.now());
+      P.sealField(run.id, id, 'user_agent', userAgent(req)), Date.now());
     store.logEvent(store.getAttempt(id), 'join', 'info', 'practice again');
     setCookie(req, res, ATT, token, 12 * 3600);
     json(res, 200, { ok: true });
@@ -800,7 +789,11 @@ function seesAsset(a, run, quiz, rel) {
   shown = shown.text;
   if (shown.includes(rel)) return true;
   if (!a.practice || a.status !== 'submitted') return false;
-  return JSON.stringify([reportQuiz(quiz, run.quiz_id, a.layout), studentReport(quiz, a, '', { forStudent: true })]).includes(rel);
+  // The practice review adds the explanations and reference solutions of their questions: images there
+  // too (from the quiz's own text only: a student's answers could name any image).
+  const qz = store.quizFor(quiz, a.layout);
+  const extra = JSON.stringify([reportQuiz(quiz, run.quiz_id, a.layout), qz.questions.map((qq) => [qq.explanation, qq.reference])]);
+  return (extra.match(/assets\/[\w./-]+/g) || []).includes(rel);
 }
 module.exports.serveAsset = function serveAsset(req, res, rel) {
   const { a, run, quiz } = current(req, { mustBeOpen: false });

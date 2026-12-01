@@ -205,6 +205,10 @@ module.exports = function runRoutes(r) {
     if (exam.mode === 'practice' || exam.corrects) throw new HttpError(400, 'not_an_exam', 'Corrections are for a quiz given as an exam.');
     // students doing corrections see the right answers afterwards: never while anyone can still take the exam
     if (exam.status === 'open') throw new HttpError(409, 'quiz_open', 'Close the quiz first.');
+    // nor while another class (or a make-up) is taking the same quiz as an exam
+    if (q("SELECT 1 FROM runs WHERE quiz_id = ? AND owner_id = ? AND status = 'open' AND mode != 'practice' AND corrects IS NULL").get(exam.quiz_id, me.id)) {
+      throw new HttpError(409, 'quiz_open', 'Another class is taking this quiz. Close it first: corrections show the answers.');
+    }
     const body = await readJson(req, 4096);
     // the share of lost points a fixed answer earns back, 0 to 1, in whole percents
     const eb = Number(body.earnBack);
@@ -238,7 +242,8 @@ module.exports = function runRoutes(r) {
     if (p.action === 'close') {
       // one write to disk for the whole class, not a few for each student
       tx(() => {
-        q("UPDATE runs SET status = 'closed', closed_at = ?, paused_at = NULL WHERE id = ?").run(Date.now(), run.id);
+        // a network lock holds the class's network addresses, in the clear: it goes with the quiz closing
+        q("UPDATE runs SET status = 'closed', closed_at = ?, paused_at = NULL, ip_lock = NULL, lock_host = NULL WHERE id = ?").run(Date.now(), run.id);
         for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) {
           submit(store.getAttempt(row.id), quiz, null, 'quiz closed');
         }
@@ -274,9 +279,9 @@ module.exports = function runRoutes(r) {
       for (const row of q('SELECT id, ip, pin_ip FROM attempts WHERE run_id = ? AND archived = 0').all(run.id)) {
         for (const f of ['ip', 'pin_ip']) { const x = P.tryField(run.id, row.id, f, row[f]); if (x) nets.add(String(x)); }
       }
-      q('UPDATE runs SET ip_lock = ? WHERE id = ?').run([...nets].filter(Boolean).slice(0, 50).join(','), run.id);
+      q('UPDATE runs SET ip_lock = ?, lock_host = ? WHERE id = ?').run([...nets].filter(Boolean).slice(0, 50).join(','), String(req.headers.host || '').toLowerCase().slice(0, 200), run.id);
     } else if (p.action === 'unlock') {
-      q('UPDATE runs SET ip_lock = NULL WHERE id = ?').run(run.id);
+      q('UPDATE runs SET ip_lock = NULL, lock_host = NULL WHERE id = ?').run(run.id);
     } else if (p.action === 'pause' || p.action === 'resume') {
       // A fire drill, a question for the whole class: every clock stops, and the questions are hidden
       // (pause.js). Resumed, everyone has the time they had left.

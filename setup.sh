@@ -135,7 +135,8 @@ echo
 touch .env
 chmod 600 .env
 # Notepad saves Windows line endings; make them plain so values don't end in a stray \r.
-if grep -q $'\r' .env; then tr -d '\r' < .env > .env.tmp && cat .env.tmp > .env && rm -f .env.tmp; fi
+# (in place through a private temporary file: mktemp makes it readable only by you, like .env)
+if grep -q $'\r' .env; then tmp=$(mktemp) && tr -d '\r' < .env > "$tmp" && cat "$tmp" > .env && rm -f "$tmp"; fi
 [ -s .env ] && [ -n "$(tail -c1 .env)" ] && echo >> .env
 get() { grep -E "^$1=" .env | tail -n1 | cut -d= -f2- || true; }
 put() {

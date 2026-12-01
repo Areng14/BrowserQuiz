@@ -153,7 +153,7 @@ module.exports = function attemptRoutes(r) {
     if (p.action === 'message') { // pops up on this student's screen at their next heartbeat
       const text = String(body.text || '').trim().slice(0, 500);
       if (text) store.notes.set(a.id, { id: Date.now(), text });
-      audit(me, 'message', a.id, text.slice(0, 100));
+      audit(me, 'message', a.id, null); // what was said stays only in the student's sealed events
     } else if (p.action === 'admit') {
       if (a.status === 'waiting') { a.status = 'admitted'; a.admittedAt = Date.now(); store.logEvent(a, 'admit', 'info', null); store.save(a); }
     } else if (p.action === 'restore') {
@@ -203,7 +203,7 @@ module.exports = function attemptRoutes(r) {
       store.logEvent(a, 'grade', 'info', `${store.qNumber(quiz, qq)}: ${override != null ? override + ' pts (override)' : `${ticked} rubric item${ticked === 1 ? '' : 's'}`}`);
       store.save(a);
     } else throw new HttpError(404, 'not_found');
-    audit(me, p.action, a.id, note);
+    audit(me, p.action, a.id, null); // a note is kept sealed with the attempt's events (store.logEvent), not here
     json(res, 200, { ok: true });
   });
 };
