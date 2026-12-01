@@ -3,22 +3,22 @@
 import { BQ, S, cfg } from './state.js';
 import { h, plural, toast } from './dom.js';
 import { icon } from './theme.js';
-import { isAnswered, mmss, nextPartRow, partNow, partTimeUp, rangeOf, serverNow, timedNav, timedParts } from './answers.js';
-import { go, lockOn, lockedAt, openReview, reviewButtons } from './quiz.js';
+import { isAnswered, lockIcon, mmss, nextPartRow, partNow, partTimeUp, rangeOf, serverNow, timedNav, timedParts } from './answers.js';
+import { go, lockOn, lockedAt, openReview, partToFinish, reviewButtons, reviewPart } from './quiz.js';
 import { isMarked } from './marks.js';
 import { holdFocus, submitNow, timedExam } from './overlays.js';
 
-// One question's number: answered, marked for review, current.
-function sheetDot(q, i, onPick) {
+// One question's number: answered, marked for review, current, locked (a part that's finished: a lock in its corner).
+function sheetDot(q, i, onPick, locked) {
   const done = isAnswered(q);
   const marked = isMarked(q);
   const here = i === S.idx && !S.reviewOpen; // the review page isn't on any one question
   return h('button', {
-    type: 'button', class: 'sheet-dot' + (done ? ' answered' : '') + (here ? ' current' : '') + (marked ? ' marked' : ''),
-    'aria-label': `Question ${i + 1}${q.name ? `, ${q.name}` : ''}${done ? ', answered' : ''}${marked ? ', marked for review' : ''}`, 'aria-current': here ? 'step' : null,
-    title: q.name ? `${i + 1}. ${q.name}` : null,
-    text: String(i + 1), onclick: () => onPick(i), disabled: lockedAt(i) || null,
-  });
+    type: 'button', class: 'sheet-dot' + (done ? ' answered' : '') + (here ? ' current' : '') + (marked ? ' marked' : '') + (locked ? ' locked' : ''),
+    'aria-label': `Question ${i + 1}${q.name ? `, ${q.name}` : ''}${done ? ', answered' : ''}${marked ? ', marked for review' : ''}${locked ? ', locked' : ''}`, 'aria-current': here ? 'step' : null,
+    title: locked ? `Question ${i + 1}, locked` : q.name ? `${i + 1}. ${q.name}` : null,
+    onclick: () => onPick(i), disabled: locked || lockedAt(i) || null,
+  }, locked ? lockIcon(11) : null, String(i + 1));
 }
 function renderSheet() {
   if (!S.el || !S.quiz) return;
@@ -26,28 +26,41 @@ function renderSheet() {
   S.el.jump.replaceChildren(h('span', {}, h('span', { class: 'q-jump-word', text: 'Question ' }), `${S.idx + 1} of ${n}`), chevronUp());
   S.el.jump.setAttribute('aria-label', `Question ${S.idx + 1} of ${n}. Show all questions`);
 }
-// The key and every question by part, numbered: for the panel and the review page.
+// The key and every question by part, numbered: for the panel and the review page. With locked parts, the
+// parts up to the one under way: the ones before it locked, and the next opens from its review.
 function questionGrid(onPick) {
+  const part = reviewPart();
+  const parts = part ? S.parts.slice(0, part.n) : S.parts && S.parts.length ? S.parts : [{ title: 'Questions', start: 0, end: S.quiz.questions.length - 1 }];
   const legend = h('p', { class: 'nav-legend', 'aria-hidden': 'true' },
     h('span', {}, h('span', { class: 'sheet-dot mini answered' }), 'Answered'),
     h('span', {}, h('span', { class: 'sheet-dot mini marked' }), 'For review'),
-    S.reviewOpen ? null : h('span', {}, h('span', { class: 'sheet-dot mini current' }), 'Current'));
-  const parts = timedNav() ? [S.parts[partNow() - 1]] : S.parts && S.parts.length ? S.parts : [{ title: 'Questions', start: 0, end: S.quiz.questions.length - 1 }];
+    S.reviewOpen ? null : h('span', {}, h('span', { class: 'sheet-dot mini current' }), 'Current'),
+    part && part.n > 1 ? h('span', {}, h('span', { class: 'sheet-dot mini locked' }, lockIcon(11)), 'Locked') : null);
   return [legend, ...parts.map((p) => {
     const range = rangeOf(p);
-    return h('section', { class: 'nav-part', 'aria-label': `${p.title}, ${range}` },
+    const locked = !!part && p.n < part.n;
+    return h('section', { class: 'nav-part', 'aria-label': `${p.title}, ${range}${locked ? ', locked' : ''}` },
       h('h3', {}, p.title, h('span', { class: 'nav-range', text: ` ${range}` })),
-      h('div', { class: 'nav-grid' }, S.quiz.questions.slice(p.start, p.end + 1).map((q, k) => sheetDot(q, p.start + k, onPick))));
-  }), nextPartRow(S.reviewOpen)];
+      h('div', { class: 'nav-grid' }, S.quiz.questions.slice(p.start, p.end + 1).map((q, k) => sheetDot(q, p.start + k, onPick, locked))));
+  }), timedNav() ? nextPartRow(S.reviewOpen) : S.reviewOpen ? null : laterPartRow()];
+}
+// Untimed locked parts, in the question list: the part after this one (its review's button names it there).
+// No lock: that means a part that's finished.
+function laterPartRow() {
+  const p = partToFinish();
+  const next = p && S.parts[p.n];
+  if (!next) return null;
+  return h('div', { class: 'next-part' }, h('span', { class: 'np-text' }, h('b', { text: next.title }), ` ${rangeOf(next)}`),
+    h('span', { class: 'np-when', text: 'Opens after this part' }));
 }
 function reviewView() {
-  const now = timedNav() ? S.parts[partNow() - 1] : null; // timed parts: this part's questions
+  const now = reviewPart(); // locked parts: this part's questions (the grid shows the locked ones before it)
   const qs = now ? S.quiz.questions.slice(now.start, now.end + 1) : S.quiz.questions;
   const done = qs.filter(isAnswered).length;
   const marked = qs.filter(isMarked).length;
   return h('div', { class: 'qview review' },
     h('h1', { id: 'q-heading', tabindex: '-1', text: 'Check your work' }),
-    h('p', { class: 'muted', text: `${done} of ${plural(qs.length, 'question')} answered${marked ? `, ${marked} for review` : ''}.` }),
+    h('p', { class: 'muted', text: `${done} of ${plural(qs.length, 'question')} answered${now && now.n > 1 ? ` in ${now.title}` : ''}${marked ? `, ${marked} for review` : ''}.` }),
     ...questionGrid(go));
 }
 // Play snake's icon

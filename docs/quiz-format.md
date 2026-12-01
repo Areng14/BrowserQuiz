@@ -63,7 +63,7 @@ object (or the other way round) is an error.
 | `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"`, `"pseudocode"` ([AP CSP](#ap-csp-pseudocode)) or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math); blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
 | `shuffleQuestions` | `true` | Shuffle order per student, within each part (see below) |
 | `shuffleChoices` | `true` | Shuffle multiple choice options per student |
-| `lockParts` | `false` | Once a student moves on to a later part, the parts before it are final: they can't go back to them. The page asks first. Not in corrections |
+| `lockParts` | `false` | Each part ends with its own review, and going on from it makes the part final: students can't go back to it. The page asks first. Not in corrections |
 | `turnInEarly` | `false` | A timed exam turns in when time is up. `true` lets students turn it in before that. Students with extra time can always turn in once the normal time is up |
 | `calculator` | `"none"` | `"scientific"` or `"graphing"`: a calculator students can open from the top bar during the quiz. `"graphing"` adds a Graph screen. Off unless set. A section or a question can have its own (below) |
 | `integrity.graceStrikes` | | No longer used: the first time a student leaves the window invalidates the attempt. Older quizzes may still have it. |

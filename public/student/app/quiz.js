@@ -5,7 +5,7 @@ import { BQ, S, cfg, root } from './state.js';
 import { h, mount, toast } from './dom.js';
 import { icon, themeButton } from './theme.js';
 import { colorize } from './syntax.js';
-import { buildParts, isAnswered, lockIcon, mmss, partLeft, partNow, partOf, pausedView, timedNav } from './answers.js';
+import { buildParts, isAnswered, lockIcon, mmss, partLeft, partNow, partOf, pausedView, timedNav, timedParts } from './answers.js';
 import { directionsView, renderScratch, scratchGrip, toggleScratch } from './scratch.js';
 import { highlightBar, sharedBlock } from './marks.js';
 import { basicView, essayView, fillView, outputView, traceView, whyBox } from './views.js';
@@ -27,6 +27,7 @@ function screenQuiz() {
   // back after a reload, or Exit then Continue, in this tab: the question they were on, if they still can
   const back = placeKept();
   if (back) { S.idx = back.idx; for (const n of back.seen) S.partsSeen.add(n); S.introOpen = false; S.dirOpen = !S.partsSeen.has(partOf(S.idx).n); }
+  if (back && back.review && lockOn()) { S.reviewOpen = true; S.dirOpen = false; } // on their part's review
   const timer = h('span', { class: 'timer', role: 'timer', 'aria-label': 'Time left' });
   const save = h('span', { class: 'save-state' }); // not a live region: it flips with every keystroke
   const live = h('div', { class: 'sr-only', 'aria-live': 'polite', 'aria-atomic': 'true' });
@@ -38,12 +39,12 @@ function screenQuiz() {
   // On a timed exam's review page, where there's nothing to turn in yet: snake, while they wait
   const gameBtn = h('button', { class: 'btn game-btn', type: 'button', hidden: true, onclick: () => openGame() }, gameIcon(), 'Play snake');
   const mid = h('div', { class: 'qnav-mid' }, jump, gameBtn);
-  const prev = h('button', { class: 'btn', type: 'button', text: 'Back', onclick: () => go(S.reviewOpen ? (timedNav() ? S.parts[partNow() - 1].end : S.quiz.questions.length - 1) : S.idx - 1) });
+  const prev = h('button', { class: 'btn', type: 'button', text: 'Back', onclick: () => go(S.reviewOpen ? (reviewPart() || { end: S.quiz.questions.length - 1 }).end : S.idx - 1) });
   const next = h('button', { class: 'btn', type: 'button' });
   next.addEventListener('click', () => {
-    if (S.reviewOpen) return openSubmit();
+    if (S.reviewOpen) return partToFinish() ? finishPart() : openSubmit();
     if (S.dirOpen) return closeDirections();
-    if (S.idx === S.quiz.questions.length - 1 || (timedNav() && S.idx === partOf(S.idx).end)) return openReview();
+    if (S.idx === S.quiz.questions.length - 1 || (lockOn() && S.idx === partOf(S.idx).end)) return openReview();
     go(S.idx + 1);
   });
   const hlBar = highlightBar();
@@ -87,15 +88,30 @@ function screenQuiz() {
   startMarks();
 }
 
-// Locked parts (quiz.lockParts): going on to a later part finishes every part before it, for good, once
-// they say so. The server keeps those answers as they were. Not while a teacher watches.
+// Locked parts (quiz.lockParts): each part ends with its own review, and going on from there finishes it
+// for good, once they say so. The server keeps those answers as they were. Not while a teacher watches.
 function lockOn() { return !!(S.quiz && S.quiz.lockParts && !cfg.watch); }
 function lockedAt(i) { return lockOn() && S.locked > 0 && !!partOf(i) && partOf(i).n <= S.locked; }
+// The part a review page is for, with locked parts: the one under way (by its clock, or the one after the
+// last finished). null: the whole quiz. A teacher watching sees the student's.
+function reviewPart() {
+  if (!S.quiz || !S.quiz.lockParts || !S.parts || S.parts.length < 2) return null;
+  return S.parts[(timedParts() ? partNow() : Math.min((S.locked || 0) + 1, S.parts.length)) - 1];
+}
+// Untimed locked parts, before the last: the review goes on to the next part instead of turning in.
+function partToFinish() {
+  const p = reviewPart();
+  return p && !timedParts() && p.n < S.parts.length ? p : null;
+}
+function finishPart() {
+  const p = partToFinish();
+  if (p) confirmFinishParts(p.n, () => goNow(S.parts[p.n].start)); // a teacher watching: theirs, to look at
+}
 function go(i) {
   if (i < 0 || i >= S.quiz.questions.length || lockedAt(i)) return;
+  if (lockOn() && reviewPart() && partOf(i).n < reviewPart().n) return; // a part before the one under way is locked
   if (timedNav() && partOf(i).n > partNow()) return; // a timed part opens when the one before runs out
-  const done = lockOn() ? partOf(i).n - 1 : 0;
-  if (done > S.locked) return confirmFinishParts(done, () => goNow(i));
+  if (lockOn() && partOf(i).n > (S.locked || 0) + 1) return openReview(); // the next part opens from this one's review
   goNow(i);
 }
 function goNow(i) {
@@ -145,9 +161,21 @@ function disposeEditor() {
 
 // A timed exam turns in by itself when time is up: no turning in early (extra time can, after the normal time)
 function reviewButtons() {
+  const part = reviewPart();
+  // untimed locked parts, before the last one: on to the next part
+  if (partToFinish()) {
+    const next = S.parts[part.n];
+    S.el.next.replaceChildren(h('span', { class: 'next-label', text: `Continue to ${next.title}` }));
+    S.el.next.title = `Continue to ${next.title}`;
+    S.el.next.className = 'btn primary';
+    S.el.next.disabled = false;
+    S.el.gameBtn.hidden = true;
+    return;
+  }
+  S.el.next.title = '';
   // timed parts, before the last one: the next part opens when this one's time is up
-  if (timedNav() && partNow() < S.parts.length) {
-    const n = partNow();
+  if (part && timedParts() && part.n < S.parts.length) {
+    const n = part.n;
     S.el.next.replaceChildren(`Part ${n + 1} in`, h('span', { class: 'np-left', text: mmss(partLeft(n)) }));
     S.el.next.className = 'btn primary';
     S.el.next.disabled = true;
@@ -179,7 +207,7 @@ function snakeLock() {
 const placeKey = () => 'bq-place:' + (S.tag || '');
 function keepPlace() {
   if (cfg.preview || cfg.watch || !S.tag) return;
-  try { sessionStorage.setItem(placeKey(), JSON.stringify({ idx: S.idx, seen: [...S.partsSeen] })); } catch (e) { /* this page only */ }
+  try { sessionStorage.setItem(placeKey(), JSON.stringify({ idx: S.idx, seen: [...S.partsSeen], review: !!S.reviewOpen || undefined })); } catch (e) { /* this page only */ }
 }
 function placeKept() {
   if (cfg.preview || cfg.watch || !S.tag) return null;
@@ -189,7 +217,7 @@ function placeKept() {
   const n = partOf(v.idx).n;
   if (lockOn() && n <= (S.locked || 0)) return null;
   if (timedNav() && n !== partNow()) return null;
-  return { idx: v.idx, seen: v.seen.filter(Number.isInteger) };
+  return { idx: v.idx, seen: v.seen.filter(Number.isInteger), review: v.review === true };
 }
 function renderQuestion() {
   keepPlace();
@@ -226,8 +254,9 @@ function renderQuestion() {
   S.el.jump.hidden = false;
   S.el.gameBtn.hidden = true;
   S.el.prev.disabled = S.idx === 0 || lockedAt(S.idx - 1);
-  const last = S.idx === total - 1 || (timedNav() && S.idx === partOf(S.idx).end); // timed parts: each has its own review
+  const last = S.idx === total - 1 || (!!reviewPart() && S.idx === partOf(S.idx).end); // locked parts: each has its own review
   S.el.next.disabled = false;
+  S.el.next.title = '';
   S.el.next.textContent = S.dirOpen ? 'Continue' : last ? 'Review' : 'Next';
   S.el.next.className = 'btn' + (last && !S.dirOpen ? ' primary' : '');
   const views = { code: codeView, output: outputView, trace: traceView, fill: fillView, essay: essayView, math: mathView, graph: graphView };
@@ -254,4 +283,4 @@ function renderQuestion() {
   renderScratch();
 }
 
-export { closeDirections, disposeEditor, go, lockOn, lockedAt, openDirections, openReview, renderQuestion, reviewButtons, screenQuiz, toTop };
+export { closeDirections, disposeEditor, finishPart, go, lockOn, lockedAt, openDirections, openReview, partToFinish, renderQuestion, reviewButtons, reviewPart, screenQuiz, toTop };
