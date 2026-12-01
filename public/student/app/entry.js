@@ -55,10 +55,17 @@ function screenJoin(err, code) {
       input.focus();
     }
   });
+  if (IN_SEB) form.append(sebQuit());
   mount(entry(form, IN_SEB ? null : gh)); // not in Safe Exam Browser, where it's a way out to the web
   input.focus();
   code = String(code || '').toUpperCase().replace(CODE_ALPHABET, '');
   if (code.length === 6 && !err) { input.value = code; btn.click(); }
+}
+
+// Safe Exam Browser, before the quiz starts: a way out for a student who opened the wrong quiz or is
+// stuck (nothing of the quiz has been shown yet). Once it starts, only the teacher's quit password gets out.
+function sebQuit() {
+  return IN_SEB ? h('div', { class: 'seb-quit' }, h('a', { class: 'btn', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })) : null;
 }
 
 // A quiz that needs Safe Exam Browser: the seb:// (sebs:// on https) link starts SEB with the quiz's settings.
@@ -205,6 +212,7 @@ function screenWho(err) {
       sid.select();
     }
   });
+  if (IN_SEB) form.append(sebQuit());
   mount(entry(form));
   name.focus();
 }
@@ -224,7 +232,7 @@ function screenWait() {
       h('h1', { text: 'Waiting for your teacher to start the quiz' }),
       whoCard(),
       demoHint('Demo: click ', h('b', { text: 'Start' }), ' in the teacher view.')),
-    BQ.snake ? BQ.snake() : null));
+    BQ.snake ? BQ.snake() : null, sebQuit()));
   mount(screen);
   S.el = { wrap: screen, fsOverlay: null }; // where the lockdown's warnings go until the quiz is on screen
   if (S.monitor && S.monitor.opts.fullscreen && !document.fullscreenElement && !cfg.demo) showFsOverlay();
@@ -414,6 +422,7 @@ function screenRules(err) {
     cfg.demo && prechecks().some((c) => !c.ok) ? demoHint('Demo: checks are shown but not enforced here.') : null);
 
   btn.addEventListener('click', () => { clearInterval(S.poll); agreeAndWait(btn, msg); });
+  if (IN_SEB) panel.append(sebQuit());
   mount(entry(panel));
   btn.focus();
   // While they read: notice the quiz closing (or them being signed out) without waiting for the click

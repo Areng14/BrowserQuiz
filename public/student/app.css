@@ -571,7 +571,9 @@ h1[tabindex="-1"]:focus { outline: none; }
 .seb-launch a.btn { justify-content: center; }
 .seb-get { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); }
 .seb-get a { color: var(--accent); }
-.seb-launch a.btn, .done-panel a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+.seb-launch a.btn, .done-panel a.btn, .seb-quit a.btn { display: inline-flex; align-items: center; text-decoration: none; }
+/* Safe Exam Browser, before the quiz starts: the way out, set apart below the main step */
+.seb-quit { margin-top: 16px; }
 
 /* Big screens: scale the text up. Not the code editor itself: CSS zoom throws off where its cursor lands,
    so its font size grows through its own setting instead (see editorFontSize in app/code.js). */
