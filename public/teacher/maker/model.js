@@ -65,6 +65,7 @@ function withUi(q) {
     const given = new Set((q.given || []).map((g) => g.join(',')));
     u.cols = (q.columns || []).map(String);
     u.cells = (q.rows || []).map((row, r) => row.map((v, c) => ({ v: String(v), given: given.has(`${r},${c}`) })));
+    if (q.language === 'pseudocode' && u.cells.length) u.auto = JSON.stringify(u.cells.map((row) => row.map((c) => c.v))); // the server's, worked out from the code
   }
   if (q.type === 'code' || q.type === 'fill' || q.type === 'output' || q.type === 'trace') q._ui = u;
   return q;
@@ -86,6 +87,12 @@ function realign(oldCode, newCode, old) {
 // A trace table as it will be saved: empty rows left out.
 function readTrace(q) {
   const u = q._ui;
+  // An empty table, to be filled in from pseudocode: the cells marked given keep their places
+  if (u.cells.every((row) => row.every((c) => !c.v.trim()))) {
+    const given = [];
+    u.cells.forEach((row, r) => row.forEach((c, k) => { if (c.given) given.push([r, k]); }));
+    return { columns: u.cols.map((c) => c.trim()), rows: [], given };
+  }
   const rows = u.cells.filter((row) => row.some((c) => c.v.trim()));
   const given = [];
   rows.forEach((row, r) => row.forEach((c, k) => { if (c.given) given.push([r, k]); }));

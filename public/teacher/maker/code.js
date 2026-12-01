@@ -13,8 +13,11 @@ import { renderPane } from './pane.js';
 // ---------- the code students read: output, trace and fill questions ----------
 const codeAttrs = (rows, more) => Object.assign({ rows, class: 'input qe-area qe-mono qe-code', autocomplete: 'off' }, more || {});
 const langOf = (q) => () => q.language || (ed.quiz.language === 'none' ? 'java' : ed.quiz.language);
+// The code students read can also be AP CSP pseudocode, which the server runs itself (server/src/pseudo)
+const READ_LANGS = Object.assign({}, LANGS, { pseudocode: 'AP CSP pseudocode' });
+const isPseudo = (q) => langOf(q)() === 'pseudocode';
 function langSelect(q, onChange) {
-  const sel = h('select', { class: 'input qe-narrow', 'aria-label': 'Language' }, Object.entries(LANGS).map(([v, t]) => h('option', { value: v, text: t, selected: (q.language || (ed.quiz.language === 'none' ? 'java' : ed.quiz.language)) === v })));
+  const sel = h('select', { class: 'input qe-narrow', 'aria-label': 'Language' }, Object.entries(READ_LANGS).map(([v, t]) => h('option', { value: v, text: t, selected: langOf(q)() === v })));
   sel.addEventListener('change', () => { q.language = sel.value; if (onChange) onChange(); touch(q); recolor(ed.pane); });
   return sel;
 }
@@ -27,19 +30,41 @@ function outputEditor(q) {
     codeAttrs(2, { 'data-out': '', placeholder: 'Leave empty. Saving runs the code and fills this in' }));
   // An output the server worked out goes stale when the code changes; one typed here stays, as a check.
   const stale = () => { if (q.answer != null && q.answer === u.auto) { delete q.answer; out.value = ''; grow(out); } };
-  const code = area(q, q.code, (v) => { q.code = v; stale(); }, codeAttrs(5, { id: 'qe-code', placeholder: OUTPUT_HINT[q.language || ed.quiz.language] || OUTPUT_HINT.java }));
+  const inputs = inputField(q);
+  const code = area(q, q.code, (v) => { q.code = v; stale(); inputs.sync(); }, codeAttrs(5, { id: 'qe-code', placeholder: OUTPUT_HINT[langOf(q)()] || OUTPUT_HINT.java }));
   codeKeys(code);
-  return [h('div', { class: 'field' }, codeHead(q, 'Code', stale), colored(code, langOf(q))), field('Output', out)];
+  return [h('div', { class: 'field' }, codeHead(q, 'Code', () => { stale(); renderPane(); }), colored(code, langOf(q))), inputs.node, field('Output', out)];
+}
+// Pseudocode that calls INPUT(): the values it gets, one per line (numbers stay numbers). Shown once the
+// code asks for input.
+function inputField(q) {
+  const box = area(q, (q.input || []).join('\n'), (v) => {
+    const list = v.split('\n').map((x) => x.trim()).filter(Boolean).map((x) => (/^-?\d+(\.\d+)?$/.test(x) ? Number(x) : x));
+    if (list.length) q.input = list; else delete q.input;
+  }, { rows: 2, class: 'input qe-area qe-mono', autocomplete: 'off', placeholder: '5\nAnn' });
+  const node = tip(field('What INPUT() returns, one per line', box), box, 'Each time the code calls INPUT(), it gets the next of these values.');
+  const sync = () => { node.hidden = !(isPseudo(q) && (/\bINPUT\s*\(/.test(q.code || '') || (q.input || []).length)); };
+  sync();
+  return { node, sync };
 }
 
 const OUTPUT_HINT = {
   java: 'int x = 7;\nSystem.out.println(x / 2);', python: 'x = 7\nprint(x // 2)', javascript: 'const x = 7;\nconsole.log(Math.floor(x / 2));',
-  typescript: 'const x: number = 7;\nconsole.log(Math.floor(x / 2));', c: 'int x = 7;\nprintf("%d\\n", x / 2);', cpp: 'int x = 7;\ncout << x / 2 << endl;',
+  typescript: 'const x: number = 7;\nconsole.log(Math.floor(x / 2));', pseudocode: 'x ← 7\nDISPLAY(x MOD 2)', c: 'int x = 7;\nprintf("%d\\n", x / 2);', cpp: 'int x = 7;\ncout << x / 2 << endl;',
   go: 'x := 7\nfmt.Println(x / 2)', rust: 'let x = 7;\nprintln!("{}", x / 2);', csharp: 'int x = 7;\nConsole.WriteLine(x / 2);',
 };
 function traceEditor(q) {
   const u = q._ui;
-  const code = area(q, q.code, (v) => { q.code = v; }, codeAttrs(4, { id: 'qe-code' }));
+  const pseudo = isPseudo(q);
+  const inputs = inputField(q);
+  // Pseudocode fills in an empty table when saved (u.auto: the rows it filled in); they go when the code changes.
+  const stale = () => {
+    if (!isPseudo(q) || !u.auto || JSON.stringify(u.cells.map((row) => row.map((c) => c.v))) !== u.auto) return;
+    u.cells.forEach((row) => row.forEach((c) => { c.v = ''; }));
+    u.auto = null;
+    ed.pane.querySelectorAll('.qe-grid input.qe-gridcell[data-r]:not([data-r="-1"])').forEach((el) => { el.value = ''; });
+  };
+  const code = area(q, q.code, (v) => { q.code = v; stale(); inputs.sync(); }, codeAttrs(4, { id: 'qe-code' }));
   codeKeys(code);
   const cell = (r, c) => ed.pane.querySelector(`.qe-grid input[data-r="${r}"][data-c="${c}"]`);
   const edit = (fn, r, c) => { fn(); touch(q); renderPane(); const el = cell(r, c); if (el) el.focus(); };
@@ -80,8 +105,12 @@ function traceEditor(q) {
     return td;
   }), h('td', { class: 'qe-grid-side' }, h('button', { class: 'qe-tool', type: 'button', title: 'Remove row', 'aria-label': `Remove row ${r + 1}`, disabled: u.cells.length <= 1,
     onclick: () => edit(() => u.cells.splice(r, 1)) }, icon(ICONS.x, 14)))));
-  return [h('div', { class: 'field' }, codeHead(q, 'Code (optional)'), colored(code, langOf(q))),
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: 'Table, with the correct values' }),
+  const line = input(q, q.traceLine || '', (v) => { const n = Number(v); if (Number.isInteger(n) && n > 0) q.traceLine = n; else delete q.traceLine; stale(); },
+    { type: 'number', min: '1', step: '1', class: 'input t-points', placeholder: 'First loop' });
+  return [h('div', { class: 'field' }, codeHead(q, 'Code (optional)', () => renderPane()), colored(code, langOf(q))),
+    inputs.node,
+    pseudo ? h('div', { class: 'qe-line qe-fields' }, tip(field('A row after line', line), line, 'The table gets a row each time this line has run. On a loop\'s line, a row at the end of each pass. Empty: each pass of the first loop.')) : null,
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: pseudo ? 'Table, with the correct values (saving fills in an empty one from the code)' : 'Table, with the correct values' }),
       h('div', { class: 'qe-grid-wrap' }, h('table', { class: 'qe-grid' }, h('thead', {}, head), h('tbody', {}, body))),
       h('div', { class: 'qe-line' },
         h('button', { class: 'btn small', type: 'button', text: 'Add row', disabled: tall, onclick: () => addRow(u.cells.length, 0) })))];
@@ -115,12 +144,13 @@ function fillEditor(q, hooks) {
     insert(code, '___');
     if (text && u.blanks[k] === '') { u.blanks[k] = text; renderBlanks(); touch(q); changed(); }
   };
-  const run = check(q, u.run, 'Grade by running tests', (v) => { u.run = v; if (v && !q.mode) q.mode = 'method'; renderPane(); });
+  if (isPseudo(q)) u.run = false; // pseudocode is read, never run against tests
+  const run = isPseudo(q) ? null : check(q, u.run, 'Grade by running tests', (v) => { u.run = v; if (v && !q.mode) q.mode = 'method'; renderPane(); });
   return {
     after: renderBlanks,
     compile,
     nodes: [
-      h('div', { class: 'field' }, codeHead(q, 'Code', () => { if (u.run) renderPane(); }, h('button', { class: 'qe-tool', type: 'button', text: 'Blank', title: 'Turn the selected code into a blank', onclick: makeBlank })), colored(code, langOf(q), { blanks: true }), compile),
+      h('div', { class: 'field' }, codeHead(q, 'Code', () => { if (u.run || isPseudo(q)) renderPane(); }, h('button', { class: 'qe-tool', type: 'button', text: 'Blank', title: 'Turn the selected code into a blank', onclick: makeBlank })), colored(code, langOf(q), { blanks: true }), compile),
       h('div', { class: 'field' }, label, list),
       run,
       u.run ? h('p', { class: 't-small t-muted', text: 'The code has to be the whole class.' }) : null],
