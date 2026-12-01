@@ -4,7 +4,7 @@ import { S } from './state.js';
 import { h } from './dom.js';
 import { isDark, onThemeChange } from './theme.js';
 import { partOf, restoreAnswers } from './answers.js';
-import { disposeEditor, renderQuestion } from './quiz.js';
+import { disposeEditor, finishPart, renderQuestion } from './quiz.js';
 import { renderScratch } from './scratch.js';
 import { addHighlight, marksIn, rangeAt } from './marks.js';
 import { openNavigator } from './nav.js';
@@ -75,6 +75,7 @@ function watchView(v, answers, extra) {
     S.pausedAt = v.paused || 0;
   }
   if (v && v.partEnds) S.partEnds = v.partEnds;
+  if (v && Number.isInteger(v.locked) && v.locked !== (S.locked || 0)) { S.locked = v.locked; redraw = true; } // the parts they've finished
   if (v && typeof v.phone === 'boolean' && v.phone !== !!S.watchPhone) { S.watchPhone = v.phone; redraw = true; } // their plain code box
   if (v && S.scratch && typeof v.tool === 'string' && v.tool !== S.scratch.tool) { S.scratch.tool = v.tool; padDraw = true; }
   if (v && S.el.scratch && S.el.scratch.hidden === !!v.pad) { // the scratchpad opened or closed
@@ -144,7 +145,7 @@ function watchEditor(ed) {
 }
 // The dialog they have open, if it's one of these
 function watchModal(id) {
-  const show = { 'submit-title': openSubmit, 'turnin-title': submittingOverlay, 'exit-title': openExit, 'left-title': showLeftWarning };
+  const show = { 'submit-title': openSubmit, 'turnin-title': submittingOverlay, 'exit-title': openExit, 'left-title': showLeftWarning, 'lock-title': finishPart };
   const want = typeof id === 'string' && show[id] ? id : null;
   const open = S.el.wrap.querySelector('.modal-backdrop:not(.nav-pop)');
   const title = open && open.querySelector('[aria-labelledby]');

@@ -226,6 +226,9 @@ select.input:not([multiple]), select.select {
 .qnav > :first-child { justify-self: start; }
 .qnav > :last-child { justify-self: end; white-space: nowrap; }
 .qnav > .qnav-mid { min-width: 0; display: flex; justify-content: center; max-width: max(160px, calc(100vw - 440px)); }
+/* a part's review: "Continue to" the next part's title, cut short with … when it's long */
+.qnav > .btn:has(.next-label) { max-width: min(32em, calc(100vw - 140px)); }
+.qnav .next-label { display: block; overflow: hidden; text-overflow: ellipsis; }
 /* "Question x of y": opens every question (openNavigator in app/nav.js) */
 .q-jump { display: inline-flex; align-items: center; gap: 6px; }
 .q-jump[hidden] { display: none; }
@@ -669,6 +672,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .nav-grid .sheet-dot.marked::before, .nav-legend .sheet-dot.marked::before { content: ''; position: absolute; top: -1px; right: 6px; width: 8px; height: 11px; background: var(--q-review-ink); clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 70%, 0 100%); }
 .nav-legend .sheet-dot.mini.answered::after { right: 2px; bottom: 1px; font-size: 9px; }
 .nav-legend .sheet-dot.mini.marked::before { top: -1px; right: 3px; width: 6px; height: 8px; }
+/* a locked part's question: a small lock in the corner the check and the ribbon leave free */
+.sheet-dot.locked { cursor: default; }
+.sheet-dot.locked > svg { position: absolute; left: 4px; top: 4px; opacity: 0.8; }
+.nav-legend .sheet-dot.mini.locked { position: relative; }
+.nav-legend .sheet-dot.mini.locked > svg { left: 2px; top: 2px; width: 10px; height: 10px; }
 
 /* Scratchpad style, under one button: colors (pen and notes), pen size, note text style */
 .scratch-style { position: absolute; left: 12px; z-index: 20; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; max-width: calc(100% - 24px); padding: 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }

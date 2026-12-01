@@ -5,7 +5,7 @@ import { enterFullscreen, exitFullscreen, h, mount } from './dom.js';
 import { loadMonaco } from './monaco.js';
 import { beginQuiz, entry, screenJoin } from './entry.js';
 import { clearUnsent, forgetKept, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
-import { closeDirections, disposeEditor } from './quiz.js';
+import { closeDirections, disposeEditor, lockOn, lockedAt, partToFinish } from './quiz.js';
 import { clearScratch } from './scratch.js';
 import { clearMarks, isMarked } from './marks.js';
 import { startTimer } from './nav.js';
@@ -176,9 +176,10 @@ function quizKeys(e) {
 const timedExam = () => !!(S.run && !S.run.practice && S.deadline && !(S.quiz && S.quiz.turnInEarly)
   && !(S.turnInAt && S.turnInAt < S.deadline && serverNow() >= S.turnInAt));
 function openSubmit() {
-  if (timedExam() || (timedNav() && partNow() < S.parts.length)) return;
-  const missing = S.quiz.questions.map((q, i) => (isAnswered(q) ? null : i + 1)).filter(Boolean);
-  const marked = S.quiz.questions.map((q, i) => (isMarked(q) ? i + 1 : null)).filter(Boolean);
+  if (timedExam() || (timedNav() && partNow() < S.parts.length) || (lockOn() && partToFinish())) return;
+  // the questions they can still change: not those in locked parts
+  const missing = S.quiz.questions.map((q, i) => (isAnswered(q) || lockedAt(i) ? null : i + 1)).filter(Boolean);
+  const marked = S.quiz.questions.map((q, i) => (isMarked(q) && !lockedAt(i) ? i + 1 : null)).filter(Boolean);
   if (S.done || !S.el || S.el.wrap.querySelector('.modal-backdrop')) return;
   let backdrop;
   let release = null;

@@ -145,18 +145,16 @@ function confirmReset(q, ans, host, opener) {
   release = holdFocus(backdrop, close);
   keep.focus();
 }
-// Moving on from part `n` (and any before it) in a quiz with locked parts.
+// Going on from part `n` to the next in a quiz with locked parts (its review's Continue): part `n` is final.
 function confirmFinishParts(n, then) {
-  if (!S.el || S.el.wrap.querySelector('.modal-backdrop')) return;
+  if (!S.el || S.el.wrap.querySelector('.modal-backdrop') || !S.parts[n]) return;
   const opener = document.activeElement;
   let backdrop;
   let release = null;
   const close = () => { backdrop.remove(); release(false); if (opener && opener.isConnected) opener.focus(); };
-  const parts = S.parts.filter((p) => p.n > S.locked && p.n <= n);
-  const what = parts.length === 1 ? parts[0].title : `${parts.length} parts`;
-  const msg = h('p', { class: 'error', role: 'alert' });
-  const stay = h('button', { class: 'btn', type: 'button', text: 'Keep working', onclick: close });
-  const move = h('button', { class: 'btn primary', type: 'button', text: 'Move on', onclick: async () => {
+  const msg = h('p', { class: 'error', role: 'alert', hidden: true });
+  const stay = h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: close });
+  const move = h('button', { class: 'btn primary', type: 'button', text: 'Continue', onclick: async () => {
     move.disabled = true;
     try {
       if (cfg.preview) S.locked = n;
@@ -165,6 +163,7 @@ function confirmFinishParts(n, then) {
     } catch (e) {
       if (e.code === 'other_tab') { backdrop.remove(); release(false); return otherTab(); }
       msg.textContent = errorText(e);
+      msg.hidden = false;
       move.disabled = false;
       return;
     }
@@ -174,8 +173,8 @@ function confirmFinishParts(n, then) {
   } });
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lock-title' },
-      h('h2', { id: 'lock-title', text: `Done with ${what}?` }),
-      h('p', { text: "You can't come back to change these answers." }),
+      h('h2', { id: 'lock-title', text: `Continue to ${S.parts[n].title}?` }),
+      h('p', { text: `You can't come back to ${S.parts[n - 1].title} after this.` }),
       msg,
       h('div', { class: 'modal-actions' }, stay, move)));
   S.el.wrap.append(backdrop);
