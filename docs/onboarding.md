@@ -107,6 +107,7 @@ Most questions grade themselves as soon as a student turns in. Only written answ
 - **Corrections.** Click **Corrections** to open a corrections quiz. Students join it and redo what they missed. It doesn't lock their computer, so they can search online or ask friends.
 - **Reports.** A class report (averages, the hardest questions, copied code, same wrong answers), a printable report per student, and **Download grades**, a spreadsheet for your gradebook.
 - **Grades.** Every quiz a class took, side by side: each student's percent, their average, and the class's. Practice and open quizzes aren't in it, and corrections are counted in the exam's score. **Download grades** there gives the whole table as a spreadsheet. Every quiz you've given, practice and open ones too, is on **Recent**.
+- **Old results are deleted.** Your server keeps a quiz's results for a set time after it closes, 1 year unless your admin changed it. **Recent** shows the date for each quiz. A month before, your dashboard says which ones are going: download their grades first. Network addresses, activity logs and typing replays go sooner, after 90 days. Scores stay.
 
 ## Troubleshooting
 

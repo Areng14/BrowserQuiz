@@ -143,6 +143,7 @@ Optional, for locked-down exams. SEB has to be installed on the student devices,
 - Everything lives in one SQLite database in the `bq-data` volume. It backs itself up every night and keeps the last 7 there. Download one between terms, or let your VM backups cover it.
 - Keep a copy of `.env` somewhere safe. Without its `ID_PEPPER`, no student can sign in again.
 - Quizzes and student data are encrypted with each teacher's key, so a backup doesn't expose them.
+- Student results are deleted 1 year after each quiz closes, and monitoring data (network addresses, browsers, activity logs, typing replays) after 90 days. Backups older than that are deleted too. The admin can change both on **Settings**. A backup you copy off the server keeps what was in it, so delete those on the same schedule ([what is kept](security.md#how-long-data-is-kept)).
 
 ## Test the setup
 

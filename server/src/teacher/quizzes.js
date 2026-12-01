@@ -13,6 +13,7 @@ const { publicQuiz } = require('../student');
 const { runSamples, gradeCode, checkSolutions, runJob, runnerConfigured, runnerLanguages } = require('../coderun');
 const { findGaps } = require('../mutants');
 const { audit, requireTeacher } = require('./common');
+const Retention = require('../retention');
 const { checkQuiz, getQuizRow, imagePaths, parseQuizJson, previewLayout, questionPrompt, quizError, quizPrompt, quizSource, retireQuiz, saveQuiz, staleRuns } = require('./library');
 
 module.exports = function quizRoutes(r) {
@@ -27,11 +28,18 @@ module.exports = function quizRoutes(r) {
     });
     const rosters = q('SELECT r.id, r.name, r.created_at, COUNT(s.id) AS n FROM rosters r LEFT JOIN roster_students s ON s.roster_id = r.id AND s.removed = 0 WHERE r.archived = 0 AND r.owner_id = ? GROUP BY r.id ORDER BY r.created_at DESC').all(me.id)
       .map((x) => ({ id: x.id, name: x.name, students: x.n, createdAt: x.created_at }));
+    // when each run's results are deleted (retention.js), and the ones that go within the month, for the notice
+    const dates = Retention.runDates(me.id);
+    const deletes = new Map(dates.map((x) => [x.id, x.deletesAt]));
     const runs = q(`SELECT runs.*, quizzes.title AS quiz_title, rosters.name AS roster_name,
         (SELECT COUNT(*) FROM attempts WHERE attempts.run_id = runs.id AND archived = 0) AS joined
       FROM runs JOIN quizzes ON quizzes.id = runs.quiz_id JOIN rosters ON rosters.id = runs.roster_id WHERE runs.owner_id = ? ORDER BY runs.created_at DESC LIMIT 50`).all(me.id)
-      .map((x) => ({ id: x.id, code: x.code, status: x.status, quiz: x.quiz_title, roster: x.roster_name, rosterId: x.roster_id, joined: x.joined, ipLock: !!x.ip_lock, practice: x.mode === 'practice', corrections: !!x.corrects, seb: !!x.seb_key, createdAt: x.created_at }));
-    json(res, 200, { quizzes, rosters, runs });
+      .map((x) => ({ id: x.id, code: x.code, status: x.status, quiz: x.quiz_title, roster: x.roster_name, rosterId: x.roster_id, joined: x.joined, ipLock: !!x.ip_lock, practice: x.mode === 'practice', corrections: !!x.corrects, seb: !!x.seb_key, createdAt: x.created_at, deletesAt: deletes.get(x.id) || null }));
+    const expiring = Retention.expiring(me.id, dates).map((x) => {
+      const names = q('SELECT z.title, r.name FROM quizzes z, rosters r WHERE z.id = ? AND r.id = ?').get(x.quiz_id, x.roster_id) || {};
+      return { id: x.id, code: x.code, status: x.status, quiz: names.title || '', roster: names.name || '', deletesAt: x.deletesAt };
+    });
+    json(res, 200, { quizzes, rosters, runs, expiring });
   });
 
   r.post('/api/t/quizzes', async (req, res) => {

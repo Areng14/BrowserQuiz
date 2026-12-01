@@ -170,7 +170,11 @@ function resume(ownerId) {
   }
 }
 resume(null);
-require('./backups').nightly();
+// Retention (retention.js): what's past its time is deleted before every nightly backup, and at every start
+// (a missed night, or a restored backup with data in it that's since gone).
+const retain = () => require('./retention').sweep();
+require('./backups').nightly(retain);
+retain().catch((e) => console.error('Retention failed:', e));
 // A teacher signing in: whatever of theirs is still in the clear gets sealed, and their quizzes carry on.
 V.onUnlock((id) => {
   P.sealPeople(id);

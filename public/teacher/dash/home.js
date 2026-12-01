@@ -2,7 +2,7 @@
 
 import { showQuizEditor } from '../maker/main.js';
 import { dash } from './state.js';
-import { ICONS, accountMenu, actionsHead, api, ask, date, forgetCode, h, heads, icon, iconButton, mount, pendingCode, plural, post, labeled, siteFoot, sortableTable, themeButton, tip } from './core.js';
+import { ICONS, accountMenu, actionsHead, api, ask, date, day, forgetCode, h, heads, icon, iconButton, mount, pendingCode, plural, post, labeled, siteFoot, sortableTable, themeButton, tip } from './core.js';
 import { showRecoveryCode, teachersSection } from './account.js';
 import { settingsTab } from './settings.js';
 import { showRoster } from './roster.js';
@@ -14,6 +14,7 @@ import { picker } from './picker.js';
 import { gradesTab } from './grades.js';
 import { toolsTab } from './tools.js';
 import { serverTab } from './server.js';
+import { expiringNotice, gradesHref } from './keep.js';
 
 // ---------- dashboard: a sidebar of tabs, each with its own address (#give, #run/<id>, ...) ----------
 const TABS = [
@@ -114,21 +115,33 @@ async function showHome(next) {
   if (dash.tab === 'open' && dash.live < 2) { if (dash.live) { history.replaceState(null, '', '#run/' + encodeURIComponent(dash.openRuns[0].id)); showRun(dash.openRuns[0].id); } else showHome('give'); return; }
   const page = { open: openTab, give: giveTab, grades: gradesTab, recent: recentTab, quizzes: quizzesTab, classes: classesTab, tools: toolsTab, teachers: teachersSection, server: serverTab, settings: settingsTab }[dash.tab](data, me);
   const y = same ? window.scrollY : 0;
-  mount(shell(dash.tab, page));
+  // results deleted within the month (keep.js), above the pages a teacher looks at results from
+  const notice = ['give', 'grades', 'recent'].includes(dash.tab) ? expiringNotice(data.expiring) : null;
+  mount(shell(dash.tab, notice, page));
   window.scrollTo(0, y);
 }
 
-const runsTable = (runs) => h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
-  h('thead', {}, h('tr', {}, heads(['Code', 'Quiz', 'Class', 'Status', 'Joined', 'Started'], ['Joined']), actionsHead())),
+// kept: a column for when each one's results are deleted (keep.js), when they ever are
+const SOON = 30 * 86400e3;
+const keptCell = (r) => {
+  const soon = r.deletesAt && r.deletesAt - Date.now() <= SOON;
+  // an open quiz's date moves while it's used: shown only once it's close
+  const show = r.deletesAt && (r.status !== 'open' || soon);
+  return h('td', { class: soon ? 'st-waiting' : 't-muted', 'data-label': 'Kept until', 'data-sort': show ? String(r.deletesAt) : '', text: show ? day(r.deletesAt) : '' });
+};
+const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
+  h('thead', {}, h('tr', {}, heads(['Code', 'Quiz', 'Class', 'Status', 'Joined', 'Started', ...(kept ? ['Kept until'] : [])], ['Joined']), actionsHead())),
   h('tbody', {}, runs.map((r) => h('tr', {},
     h('td', {}, h('button', { class: 't-link t-mono', type: 'button', text: r.code, onclick: () => showRun(r.id) })),
     // the quiz's name opens its results too, as the code does (where a teacher looks for it)
     h('td', {}, h('button', { class: 't-link', type: 'button', text: r.quiz, onclick: () => showRun(r.id) })), h('td', { text: r.roster }),
     h('td', { class: r.status === 'open' ? 'st-good' : 't-muted', text: `${r.status === 'open' ? 'Open' : 'Closed'}${r.corrections ? ' (corrections)' : r.practice ? ' (practice)' : r.seb ? ' (SEB)' : ''}` }),
     h('td', { class: 'num', 'data-label': 'Joined', text: String(r.joined) }), h('td', { 'data-label': 'Started', 'data-sort': String(r.createdAt), text: date(r.createdAt) }),
+    kept ? keptCell(r) : null,
     // like every list: the rest, and Delete in red, under ⋯
     h('td', { class: 't-actions' }, moreMenu(`More for ${r.code}`, `run:${r.id}`, [
       h('a', { href: `/teacher/report.html?run=${encodeURIComponent(r.id)}`, target: '_blank', rel: 'noopener', text: 'Class report' }),
+      r.status === 'open' ? null : h('a', { href: gradesHref(r.id), download: true, text: 'Download grades' }),
       { text: 'Delete', danger: true, onclick: () => remove(`/api/t/runs/${r.id}/delete`, `Delete ${r.code} and all its results?`, r.status === 'open' ? "It's still open: anyone taking it gets signed out." : null) }])))))), ['Joined'], { by: 'Started', dir: -1 }));
 
 // Start a quiz: what, who, and how it's locked down. (Open ones are under the Open tab.)
@@ -179,7 +192,7 @@ function openTab(data) {
 function recentTab(data) {
   const runs = [...data.runs.filter((r) => r.status === 'open'), ...data.runs.filter((r) => r.status !== 'open')];
   if (!runs.length) return h('section', { class: 't-section' }, h('h1', { text: 'Recent' }), h('p', { class: 't-muted', text: 'None yet.' }));
-  const table = runsTable(runs);
+  const table = runsTable(runs, runs.some((r) => r.deletesAt));
   const rows = [...table.querySelectorAll('tbody tr')];
   rows.forEach((tr, i) => { const r = runs[i]; tr.dataset.find = `${r.code} ${r.quiz} ${r.roster}`.toLowerCase(); });
   const none = h('p', { class: 't-muted', text: 'None found.', hidden: true });

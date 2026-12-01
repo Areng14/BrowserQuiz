@@ -151,6 +151,7 @@ Everything (quizzes, classes and results) is stored in one database in the `bq-d
 - The nightly backups sit on the same disk as the data. Download one now and then and keep it somewhere else. To copy them all off without signing in: `docker compose cp app:/data/backups ./backups`
 - **Never change `ID_PEPPER`** in `.env` once classes are added. Student IDs are scrambled with it, so changing it means no student can sign in.
 - Backups made before quiz encryption was added still have readable copies of quizzes.
+- **How long data is kept.** Results go 1 year after a quiz closes and monitoring data after 90 days, backups older than the shorter of the two with them. Change both on **Settings**, under **Keeping student data**. Restoring an old backup brings its data back, and the next start deletes again whatever is past its time ([details](security.md#how-long-data-is-kept)).
 
 **Where students join.** A quiz's live page (and its projector view, which you get by clicking the join code) shows the address students type. If you opened the dashboard at `localhost`, it shows this computer's network address instead, which the setup script finds. If you started it without the setup script, or the server is on two networks, put `STUDENT_URL=http://192.168.1.20:8080` in `.env`.
 

@@ -178,6 +178,9 @@ db.exec('CREATE INDEX IF NOT EXISTS code_edits_attempt ON code_edits(attempt_id)
 // A quiz's runs: the home page asks of each quiz whether it was practiced (teacher/quizzes.js overview),
 // which without this read the whole attempts table once per quiz, everyone's.
 db.exec('CREATE INDEX IF NOT EXISTS runs_quiz ON runs(quiz_id)');
+// When retention.js last cleared an attempt's monitoring data (network addresses, browser, events, mouse,
+// typing replay): it's cleared again only if the attempt has been used since.
+addColumn('attempts', 'watch_cleared', 'INTEGER');
 
 const cache = new Map();
 function q(sql) {
