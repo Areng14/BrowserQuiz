@@ -18,6 +18,7 @@ import { testGrid } from './testgrid.js';
 import { checker, names } from './checks.js';
 import { rulesPart } from './code.js';
 import { renderPane } from './pane.js';
+import { formatTool } from './formatter.js';
 
 // ---------- the shape, read from the solutions ----------
 const known = (t) => t || '?';
@@ -177,15 +178,18 @@ function solutionEditor(q) {
   const panels = {};
   const compile = h('div', { class: 'qe-compile', role: 'alert', hidden: true });
   const starterBtn = h('button', { class: 'btn small', type: 'button', text: 'Insert the starter code', hidden: true });
+  const fmt = formatTool(() => panels[u.refTab] && panels[u.refTab].ta, () => u.refTab);
   for (const l of langs) {
     const ta = area(q, q.reference[l], (v) => { q.reference[l] = v; parts.sync(); }, { rows: 8, class: 'input qe-area qe-mono qe-code', 'aria-label': `Solution (${LANGS[l]})` });
     codeKeys(ta);
+    fmt.bind(ta);
     panels[l] = { ta, el: h('div', { class: 'qe-ref', id: `qe-ref-${l}`, role: 'tabpanel', hidden: l !== u.refTab }, colored(ta, () => l)) };
   }
   const parts = testsParts(q, src, compile, (shape) => { starterBtn.hidden = !shape || !!(q.reference[u.refTab] || '').trim(); });
   starterBtn.addEventListener('click', () => { const sh = readCode(q).shape; const ta = panels[u.refTab].ta; if (!sh) return; ta.select(); insert(ta, starterCode(sh, u.refTab, false)); });
   const pick = (l) => {
     u.refTab = l;
+    fmt.clear();
     for (const [k, p] of Object.entries(panels)) p.el.hidden = k !== l;
     grow(panels[l].ta); // a hidden box has no height to read, so it's sized when it shows
     drawTabs();
@@ -231,8 +235,8 @@ function solutionEditor(q) {
   parts.drawSummary();
   const node = h('div', { class: 'qe-stack qe-codeq' },
     h('section', { class: 'qe-card' },
-      h('div', { class: 'qe-tools' }, h('h2', { class: 'qe-card-title', text: 'Solution' }), h('span', { class: 'qe-grow' }), q.languagesAny ? h('span', { class: 't-small t-muted', text: 'Any language' }) : null, tabs),
-      ...langs.map((l) => panels[l].el), compile, h('div', {}, starterBtn), parts.summary, parts.formBox),
+      h('div', { class: 'qe-tools' }, h('h2', { class: 'qe-card-title', text: 'Solution' }), h('span', { class: 'qe-grow' }), q.languagesAny ? h('span', { class: 't-small t-muted', text: 'Any language' }) : null, fmt.btn, tabs),
+      ...langs.map((l) => panels[l].el), fmt.note, compile, h('div', {}, starterBtn), parts.summary, parts.formBox),
     parts.testsCard(),
     parts.rules.node);
   return { node, tick: () => parts.rules.tick(readCode(q).rubric) };

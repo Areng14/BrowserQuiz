@@ -9,6 +9,7 @@ import { area, check, field, input, touch } from './core.js';
 import { BAN_HINT, rubricEditor } from './prompt.js';
 import { colored, recolor } from './colors.js';
 import { renderPane } from './pane.js';
+import { formatTool } from './formatter.js';
 
 // ---------- the code students read: output, trace and fill questions ----------
 const codeAttrs = (rows, more) => Object.assign({ rows, class: 'input qe-area qe-mono qe-code', autocomplete: 'off' }, more || {});
@@ -33,7 +34,9 @@ function outputEditor(q) {
   const inputs = inputField(q);
   const code = area(q, q.code, (v) => { q.code = v; stale(); inputs.sync(); }, codeAttrs(5, { id: 'qe-code', placeholder: OUTPUT_HINT[langOf(q)()] || OUTPUT_HINT.java }));
   codeKeys(code);
-  return [h('div', { class: 'field' }, codeHead(q, 'Code', () => { stale(); renderPane(); }), colored(code, langOf(q))), inputs.node, field('Output', out)];
+  const fmt = formatTool(() => code, langOf(q));
+  fmt.bind(code);
+  return [h('div', { class: 'field' }, codeHead(q, 'Code', () => { stale(); renderPane(); }, fmt.btn), colored(code, langOf(q)), fmt.note), inputs.node, field('Output', out)];
 }
 // Pseudocode that calls INPUT(): the values it gets, one per line (numbers stay numbers). Shown once the
 // code asks for input.
@@ -66,6 +69,8 @@ function traceEditor(q) {
   };
   const code = area(q, q.code, (v) => { q.code = v; stale(); inputs.sync(); }, codeAttrs(4, { id: 'qe-code' }));
   codeKeys(code);
+  const fmt = formatTool(() => code, langOf(q));
+  fmt.bind(code);
   const cell = (r, c) => ed.pane.querySelector(`.qe-grid input[data-r="${r}"][data-c="${c}"]`);
   const edit = (fn, r, c) => { fn(); touch(q); renderPane(); const el = cell(r, c); if (el) el.focus(); };
   const addRow = (r, c) => edit(() => u.cells.push(u.cols.map(() => ({ v: '', given: false }))), r, c);
@@ -107,7 +112,7 @@ function traceEditor(q) {
     onclick: () => edit(() => u.cells.splice(r, 1)) }, icon(ICONS.x, 14)))));
   const line = input(q, q.traceLine || '', (v) => { const n = Number(v); if (Number.isInteger(n) && n > 0) q.traceLine = n; else delete q.traceLine; stale(); },
     { type: 'number', min: '1', step: '1', class: 'input t-points', placeholder: 'First loop' });
-  return [h('div', { class: 'field' }, codeHead(q, 'Code (optional)', () => renderPane()), colored(code, langOf(q))),
+  return [h('div', { class: 'field' }, codeHead(q, 'Code (optional)', () => renderPane(), fmt.btn), colored(code, langOf(q)), fmt.note),
     inputs.node,
     pseudo ? h('div', { class: 'qe-line qe-fields' }, tip(field('A row after line', line), line, 'The table gets a row each time this line has run. On a loop\'s line, a row at the end of each pass. Empty: each pass of the first loop.')) : null,
     h('div', { class: 'field' }, h('span', { class: 'field-label', text: pseudo ? 'Table, with the correct values (saving fills in an empty one from the code)' : 'Table, with the correct values' }),
@@ -136,6 +141,8 @@ function fillEditor(q, hooks) {
   const code = area(q, q.code, (v) => { u.blanks = realign(q.code || '', v, u.blanks); q.code = v; renderBlanks(); changed(); },
     codeAttrs(6, { id: 'qe-code', placeholder: 'int total = ___;\nfor (int n : nums) {\n    total ___ n;\n}' }));
   codeKeys(code);
+  const fmt = formatTool(() => code, langOf(q));
+  fmt.bind(code);
   // Write working code, then turn pieces of it into blanks: the piece becomes the blank's answer.
   const makeBlank = () => {
     const start = code.selectionStart;
@@ -150,7 +157,7 @@ function fillEditor(q, hooks) {
     after: renderBlanks,
     compile,
     nodes: [
-      h('div', { class: 'field' }, codeHead(q, 'Code', () => { if (u.run || isPseudo(q)) renderPane(); }, h('button', { class: 'qe-tool', type: 'button', text: 'Blank', title: 'Turn the selected code into a blank', onclick: makeBlank })), colored(code, langOf(q), { blanks: true }), compile),
+      h('div', { class: 'field' }, codeHead(q, 'Code', () => { if (u.run || isPseudo(q)) renderPane(); }, h('button', { class: 'qe-tool', type: 'button', text: 'Blank', title: 'Turn the selected code into a blank', onclick: makeBlank }), fmt.btn), colored(code, langOf(q), { blanks: true }), fmt.note, compile),
       h('div', { class: 'field' }, label, list),
       run,
       u.run ? h('p', { class: 't-small t-muted', text: 'The code has to be the whole class.' }) : null],

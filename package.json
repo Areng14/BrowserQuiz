@@ -16,6 +16,7 @@
     "lucide": "1.70.0",
     "mathjs": "15.2.0",
     "mathlive": "0.110.0",
-    "monaco-editor": "0.45.0"
+    "monaco-editor": "0.45.0",
+    "prettier": "3.10.1"
   }
 }
