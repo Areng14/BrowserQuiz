@@ -1,5 +1,6 @@
 // Bundles Monaco into public/vendor/monaco: monaco.js, monaco.css, codicon.ttf, editor.worker.js.
-// Also copies KaTeX (math in prompts) into public/vendor/katex: the script, the CSS and its woff2 fonts.
+// Also copies KaTeX (math in prompts) into public/vendor/katex: the script, the CSS and its woff2 fonts,
+// builds the calculator, and copies Prettier (the quiz maker's Format) into public/vendor/prettier.
 import * as esbuild from 'esbuild';
 import { mkdirSync, copyFileSync, readdirSync } from 'node:fs';
 
@@ -60,3 +61,12 @@ for (const f of readdirSync('node_modules/mathlive/fonts').filter((x) => x.endsW
   copyFileSync('node_modules/mathlive/fonts/' + f, `${mathliveDir}/fonts/${f}`);
 }
 console.log('calculator bundled -> public/vendor/calc, mathlive copied ->', mathliveDir);
+
+// Prettier formats JavaScript and TypeScript for the quiz maker's Format button (maker/tidy.js), loaded
+// the first time it's pressed. Its license and the notices of what it bundles go with it.
+const prettierDir = 'public/vendor/prettier';
+mkdirSync(prettierDir + '/plugins', { recursive: true });
+for (const f of ['standalone.js', 'plugins/babel.js', 'plugins/estree.js', 'LICENSE', 'THIRD-PARTY-NOTICES.md']) {
+  copyFileSync('node_modules/prettier/' + f, `${prettierDir}/${f}`);
+}
+console.log('prettier copied ->', prettierDir);

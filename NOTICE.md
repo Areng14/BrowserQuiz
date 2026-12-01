@@ -9,6 +9,8 @@ BrowserQuiz is MIT licensed ([LICENSE](LICENSE)). It includes or bundles:
 - **Math input:** [MathLive](https://cortexjs.io/mathlive/), MIT License.
 - **Calculator math:** [math.js](https://mathjs.org), Apache License 2.0.
 - **Code editor:** [Monaco Editor](https://microsoft.github.io/monaco-editor/), MIT License.
+- **Code formatting:** [Prettier](https://prettier.io) (JavaScript and TypeScript in the quiz maker), MIT
+  License. Its license and the notices of what it bundles are copied next to it in `public/vendor/prettier/`.
 
-The last four come from their npm packages (`package.json`) and are built into `public/vendor/` when the app
+The last five come from their npm packages (`package.json`) and are built into `public/vendor/` when the app
 is built.
