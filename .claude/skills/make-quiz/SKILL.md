@@ -95,6 +95,11 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
 - **Shared material:** when several questions use the same case, passage or code, write it
   once in top-level `shared` and give each question `"shared": "<id>"`. Keep the set's
   questions next to each other.
+- **Pools of cases:** when the source has cases (a scenario with 2 to 4 questions about it) and
+  pools are on, give each case's questions the same `"group"` and `"pool"`, and `"pools": { "cases": 2 }`
+  picks 2 whole cases per student (write one more case than each gets). Every case in the pool needs
+  the same number of questions and the same total points. Put the pool in a section of its own. See
+  "Groups in a pool" in `docs/quiz-format.md` and `examples/case-study-exam`.
 - **Multiple choice:** one clearly correct answer. Wrong choices come from real mistakes in the
   quiz's language or topic:
   - Java: integer division, off-by-one errors, `==` vs `.equals`, aliasing, short-circuiting,

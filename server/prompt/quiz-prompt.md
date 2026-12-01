@@ -31,7 +31,8 @@ Before writing, send me one short message and wait for my answer. In it:
     - **Random values:** the numbers in a question change per student, each with its own answer. For
       questions with numbers to change (calculations, output, tracing, math), not ones about a concept.
     - **Question pools:** each student gets a random few questions from a bigger set, so neighbors'
-      screens don't match. Means writing extra questions. Not for a quiz under 5 questions.
+      screens don't match. Means writing extra questions. Not for a quiz under 5 questions. With
+      cases (a scenario and a few questions about it), the pool picks whole cases.
     - **Locked parts:** once a student moves on to the next part, they can't go back. Only for a quiz
       with parts, and not when a later part needs an earlier one.
   - **The rest**, off unless I ask:
@@ -126,6 +127,11 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
 - Question pools, unless I said no (Extras): put the multiple choice questions in one pool, with
   about half again as many as each student gets (write 9 for 6 each), all worth the same and about
   as hard as each other. Not for a quiz under 5 questions.
+- Cases: when my source has cases (a scenario, table, code listing or diagram with 2 to 4 questions
+  about it), keep each one whole: its scenario in `shared`, its questions next to each other. With
+  pools on and 3 or more cases, put them in a pool of groups (Groups in a pool) and write one more
+  case than each student gets, every case with the same number of questions and the same total
+  points, in a section of its own.
 - Add `sections` only if I ask for named parts. When there are sections, set `"lockParts": true`
   unless I said no or a later part needs an earlier one.
 - Set `"turnInEarly": true` only if I ask that students can turn in before time is up.
