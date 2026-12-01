@@ -58,7 +58,8 @@
     let data = null;
     try { data = await res.json(); } catch (e) { /* empty body */ }
     const back = performance.now();
-    if (res.ok && data && Number.isFinite(data.now) && back - sent < 10000) sync = { s: data.now, p: Math.round((sent + back) / 2) };
+    // (off by up to half the round trip: a slow one is used only until a quick one comes)
+    if (res.ok && data && Number.isFinite(data.now) && back - sent < (sync ? 2000 : 10000)) sync = { s: data.now, p: Math.round((sent + back) / 2) };
     if (!res.ok) {
       const err = new Error((data && data.error) || 'network');
       err.code = (data && data.error) || 'network';

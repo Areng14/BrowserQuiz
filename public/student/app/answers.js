@@ -22,7 +22,7 @@ function onBeat(res, info) {
   }
   if (res && res.partEnds) S.partEnds = res.partEnds; // added time moves the parts along too
   if (res && res.parts) takeParts(res.parts);
-  if (res && res.done && !S.submitting) return endQuiz('mine'); // the teacher ended this student's quiz
+  if (res && res.done && !S.submitting) { sendLast(); return endQuiz('mine'); } // the teacher ended this student's quiz (or time ran out offline)
   if (res && (res.paused || 0) !== (S.pausedAt || 0)) setPaused(res.paused || 0);
   if (res && res.held && S.monitor) S.monitor.answersDirty = true; // not taken while paused: they go after
   if (res && res.notice && res.notice.id !== S.noticeId) { S.noticeId = res.notice.id; showNotice(res.notice.text); }
@@ -291,11 +291,14 @@ function dropUnsent() {
 // out (back from offline) count only if they changed before (server: late.js). Done with once saved.
 const changedAt = new Map();
 const changesOut = () => Object.fromEntries(changedAt);
-// The quiz ended while this page was offline (the teacher closed it): its last answers go once more, for
-// what was typed before then. The page goes to the end screen either way.
+// The quiz ended while this page was offline or between heartbeats (the teacher closed it, time ran out):
+// its last answers, typing and events go once more, for what was done before then. The page goes to the end
+// screen either way.
 function sendLast() {
-  if (!S.monitor || !changedAt.size || cfg.preview || cfg.watch || cfg.demo) return;
-  api.submit(serializeAnswers(), S.monitor.takeEdits(), S.monitor.takeLate(), changesOut()).catch(() => {});
+  if (!S.monitor || cfg.preview || cfg.watch || cfg.demo) return;
+  const edits = S.monitor.takeEdits();
+  const late = S.monitor.takeLate();
+  if (changedAt.size || edits.length || late.length) api.submit(serializeAnswers(), edits, late, changesOut()).catch(() => {});
 }
 function clearUnsent() {
   changedAt.clear();
