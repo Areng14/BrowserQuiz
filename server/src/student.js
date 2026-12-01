@@ -114,13 +114,13 @@ function openRun(runId, req) {
   return run;
 }
 
-// Pinned to the network they started on: no carrying on from home or a phone's hotspot, even in the
-// same browser, until the teacher lets them back in (which moves the pin to where they sign in).
-// ip: trustedIp, null when the address can't be told (then there's no pin to check).
+// The network they started on: carrying on from somewhere else (home, a phone's hotspot) is flagged for
+// the teacher, not refused. Refusing sent students back to the join page in class: a school's web filter
+// can show the same laptop as its inside address one minute and the school's public one the next.
+// ip: trustedIp, null when the address can't be told (then there's nothing to compare).
 function checkPin(a, run, ip) {
   if (a.status !== 'active' || run.mode === 'practice' || !a.pinIp || !ip || sameNetwork(ip, a.pinIp)) return;
   if (!a.flagged.has('pin')) { a.flagged.add('pin'); store.record(a, 'left-network', ip, store.getQuiz(run.quiz_id)); }
-  throw new HttpError(403, 'other_network');
 }
 
 // The attempt behind this browser's cookie, plus its run and quiz.

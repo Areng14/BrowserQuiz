@@ -232,7 +232,7 @@ async function showRun(runId) {
     howTo.textContent = run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
     joinLink = run.joinUrl ? `${run.joinUrl}/?code=${encodeURIComponent(run.code)}` : '';
     copyLink.hidden = !joinLink || run.status !== 'open';
-    quitPw.hidden = !run.sebQuit || run.status !== 'open';
+    quitPw.hidden = !run.sebQuit; // kept after it closes: a student still in SEB (or a stuck laptop) may need it
     if (run.sebQuit && !quitPw.childNodes.length) quitPw.append('SEB quit password: ', h('code', { class: 't-temp t-reveal', tabindex: '0', title: 'Hover to show', text: run.sebQuit }));
     if (run.sebFile && !sebParts) sebParts = sebButtons(run.code, run.joinUrl);
     labeled(toggle, run.status === 'open' ? 'stop' : 'reopen', run.status === 'open' ? 'Close quiz' : 'Reopen quiz');
