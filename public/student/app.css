@@ -378,6 +378,10 @@ select.input:not([multiple]), select.select {
 @media (min-width: 1100px) {
   .shared-split { max-width: 1480px; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 32px; align-items: start; }
   .shared-split > .shared, .shared-split > .shared-stack { position: sticky; top: 0; max-height: calc(100vh - var(--quiz-chrome, 200px)); overflow: auto; }
+  /* a line down the middle of the gap, between the material and its question (with screen marks, their
+     line is drawn there instead) */
+  .shared-split { position: relative; }
+  .quiz:not(.marked) .shared-split::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 1px); border-left: 2px solid var(--line); pointer-events: none; }
 }
 /* Side by side: the page stays put and each side scrolls on its own */
 @media (min-width: 1100px) and (min-height: 481px) {
