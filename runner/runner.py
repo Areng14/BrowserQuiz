@@ -146,7 +146,7 @@ def _real(name):
     return os.path.realpath(p) if p else ""
 
 
-def build_rules(job, tools=(), run_file=None):
+def build_rules(job, tools=(), run_file=None, rw=()):
     java = _real("java")
     java_home = os.path.dirname(os.path.dirname(java)) if java else ""
     # (the job's own /proc/self is added in the child, where it names the job and not this process)
@@ -161,8 +161,9 @@ def build_rules(job, tools=(), run_file=None):
     exec_files = sorted(set(p for p in (_real(t) for t in tools) if p))
     if run_file:
         exec_files.append(run_file)
+    # rw: more folders like the job's (Java's classes: what the job may change there, file permissions say)
     return dict(read_dirs=read_dirs, read_files=read_files, exec_dirs=exec_dirs, exec_files=exec_files,
-                rw_dirs=[job], rw_files=["/dev/null"])
+                rw_dirs=[job, *rw], rw_files=["/dev/null"])
 
 
 def prepare_landlock(rules):
@@ -329,13 +330,13 @@ def _drain(fd, keep, limit, box):
     box["data"] = bytes(data)
 
 
-def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP):
+def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP, rw=()):
     # Output goes through pipes the runner reads, never a file the job holds. The harness writes its result
     # lines (and in Java and Python the ban check's facts) before any student code runs, tagged with the run's
     # marker: in a file, the code could read the marker back, write over those lines, or cut the file short
     # and write its own. A pipe can only be written to the end of. The limit on how much it may print is
     # counted here, as RLIMIT_FSIZE only counts files.
-    ruleset = prepare_landlock(build_rules(job, tools, run_file))
+    ruleset = prepare_landlock(build_rules(job, tools, run_file, rw))
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
     got = ({}, {})
@@ -484,12 +485,44 @@ def run_scan(lang, scan, sources, objs, include, files, uid, job, env):
         outs.append(out)
     try:
         if lang == "c":
-            return "\n".join(sorted(set("ref " + m.group(1) for m in re.finditer(r"^\s*[Uwv] (\S+)$", outs[0], re.M))))
+            refs = set(m.group(1) for m in re.finditer(r"^\s*[Uwv] (\S+)$", outs[0], re.M))
+            return "\n".join(sorted(set("ref " + a for r in refs for a in [r, *c_aliases(r)])))
         if lang == "cpp":
             return cpp_facts(outs[0], outs[1], [files[n] for n in scan[1:]])
         return outs[-1]
     except Exception:  # a shape we don't know: say nothing for the code
         return None
+
+
+# ---- C and C++: the C library's other names for the same function
+_ALIASES = None
+_ALIASES_LOCK = threading.Lock()
+
+
+def c_aliases(name):
+    """Every other name the C library (libc, libm) exports for the function this name is: sqrtf64 and sqrtf32x
+    for sqrt, __strdup for strdup, index for strchr. Names at the same address in the same library are the same
+    code, so a ban on one is a ban on them all."""
+    global _ALIASES
+    with _ALIASES_LOCK:
+        if _ALIASES is None:
+            _ALIASES = {}
+            try:
+                ctypes.CDLL(ctypes.util.find_library("m"))
+                with open("/proc/self/maps") as f:
+                    libs = sorted(set(ln.split()[-1] for ln in f if re.search(r"/lib(c|m)\.so\.6$", ln.strip())))
+                nm = shutil.which("nm")
+                for lib in libs if nm else []:
+                    out = subprocess.run([nm, "-D", "--defined-only", lib], capture_output=True, text=True, timeout=30).stdout
+                    at = {}
+                    for m in re.finditer(r"^([0-9a-f]+) [TtWwiI] ([^\s@]+)", out, re.M):
+                        at.setdefault(m.group(1), set()).add(m.group(2))
+                    for group in at.values():
+                        for n in group:
+                            _ALIASES.setdefault(n, set()).update(group - {n})
+            except Exception:  # without the list, the server's own normalizing is what's left (bans.js cName)
+                pass
+    return sorted(_ALIASES.get(name.split("@")[0], ()))
 
 
 # ---- C++: who calls what, from the object's relocations
@@ -604,6 +637,8 @@ def cpp_facts(elf, pre, raw):
             targets = [(cpp_path(n), "D") for i in names_of_section[target] for v, z, n in in_section.get(i, [])]
         else:
             targets = [(cpp_path(target), "D" if by_name.get(target) else "U")]
+            if not by_name.get(target):
+                targets += [(a, "U") for a in c_aliases(target)]  # sqrtf64 is sqrt
         for t, kind in targets:
             if t:
                 for o in owners:
@@ -916,8 +951,16 @@ def run_job(slot, req):
             if st != "ok" or code != 0:
                 return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
                         "exitCode": code, "ms": ms}
-            argv = [shutil.which("java"), f"-Xmx{mem_mb}m"] + JAVA_RUN_FLAGS + ["-cp", ".", req.get("main") or "BQMain"]
-            step = lambda d, e, more: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1536, 256, e, tools=["java"])  # noqa: E731
+            store = each.java_store(job, files)
+            java = [shutil.which("java"), f"-Xmx{mem_mb}m"] + JAVA_RUN_FLAGS
+
+            def step(d, e, more):
+                cp = each.java_classes(store, d, uid)
+                try:
+                    return run_step(java + ["-cp", cp, req.get("main") or "BQMain"] + more, uid, d, cpu_s, wall_s, mem_mb + 1536, 256, e,
+                                    tools=["java"], rw=[cp])
+                finally:
+                    shutil.rmtree(cp, ignore_errors=True)
         elif lang in ("c", "cpp"):
             # Each source to its own object, then linked: the ban check reads the student's object.
             cc = shutil.which("g++" if lang == "cpp" else "gcc")
@@ -984,6 +1027,7 @@ def run_job(slot, req):
     finally:
         kill_uid(uid)
         shutil.rmtree(job, ignore_errors=True)
+        shutil.rmtree(job + ".classes", ignore_errors=True)
 
 
 SLOT_Q = queue.Queue()

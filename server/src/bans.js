@@ -29,11 +29,13 @@
 // function its float and long double versions. Go and C# names match whatever their case.
 // A question with any ban also bans the usual ways around one: reflection and friends in Java and C#
 // (and dynamic, expression trees, DllImport, a class made from its name), eval, exec, getattr, __import__,
-// importlib, pickle and friends in Python, dlsym and friends in C and C++ (and #define, and gcc's __builtin_
-// names for banned functions; in C++ inline asm, reopening namespace std, #line and unusual #includes),
+// importlib, pickle and friends in Python, dlsym and friends in C and C++ (and #define, inline asm, and gcc's
+// __builtin_ names for banned functions; in C++ reopening namespace std, #line and unusual #includes),
 // vm, workers, child_process, the inspector and process.binding in JavaScript, reflect, unsafe, templates
 // and go:linkname in Go, unsafe, include!, #[path], file modules and functions or macros named like a type
-// in Rust (sourceUse has the ones only the source shows).
+// in Rust (sourceUse has the ones only the source shows); and in every language, starting another program,
+// whose code isn't checked (ProcessBuilder, subprocess and webbrowser, child_process, posix_spawn, fork, exec
+// and system, os/exec, Process.Start, std::process::Command).
 
 const T = require('../../public/teacher/types.js');
 
@@ -88,20 +90,24 @@ function javaEscape(owner, name) {
 
 function javaHits(entries, facts) {
   const own = new Map((facts.classes || []).map((c) => [c.n, c]));
-  // The library classes a reference really lands on: a call to their own method is theirs; one they
-  // inherit (sort() in a class extending ArrayList) goes up to the library class it comes from.
-  const landsOn = (owner, name, seen = new Set()) => {
+  // The library classes a reference really lands on: a call to their own method (the same name and
+  // descriptor) or a read of their own field is theirs; one they inherit (sort(Comparator) in a class extending
+  // ArrayList, however many other sorts or fields called sort it has) goes up to the library class it comes from.
+  // A method is "name(descriptor)" in a class's m, a field just its name in f (harness/BQJ.java scan).
+  const landsOn = (owner, name, desc, seen = new Set()) => {
     const c = own.get(owner);
     if (!c) return [owner];
-    if (seen.has(owner) || (c.m || []).includes(name) || (c.f || []).includes(name)) return [];
+    if (seen.has(owner) || (desc === null ? (c.f || []).includes(name) : (c.m || []).includes(name + desc))) return [];
     seen.add(owner);
-    return [c.s, ...(c.i || [])].filter(Boolean).flatMap((o) => landsOn(o, name, seen));
+    return [c.s, ...(c.i || [])].filter(Boolean).flatMap((o) => landsOn(o, name, desc, seen));
   };
   const refs = [];
   for (const r of facts.refs || []) {
-    const k = r.lastIndexOf('.');
-    const name = r.slice(k + 1);
-    for (const owner of landsOn(r.slice(0, k), name)) refs.push({ owner, name });
+    const p = r.indexOf('(');
+    const head = p < 0 ? r : r.slice(0, p);
+    const k = head.lastIndexOf('.');
+    const name = head.slice(k + 1);
+    for (const owner of landsOn(head.slice(0, k), name, p < 0 ? null : r.slice(p))) refs.push({ owner, name });
   }
   const types = (facts.types || []).filter((t) => !own.has(t));
   const hits = [];
@@ -128,25 +134,33 @@ function javaHits(entries, facts) {
 const PY_KIN = { sort: ['sort', 'sorted'], sorted: ['sort', 'sorted'] };
 const PY_KIN_MODULES = { sort: ['heapq', 'bisect'], sorted: ['heapq', 'bisect'] };
 const MODULE_KIN = { math: ['math', 'cmath'] };
-const PY_ESCAPE_NAMES = ['eval', 'exec', 'compile', 'getattr', 'delattr', '__import__', 'globals', 'locals', 'vars', 'breakpoint', '__builtins__'];
+// (setattr: an attribute set by a name in a string, like getattr's, so __class__ or __annotations__ too)
+const PY_ESCAPE_NAMES = ['eval', 'exec', 'compile', 'getattr', 'setattr', 'delattr', '__import__', 'globals', 'locals', 'vars', 'breakpoint', '__builtins__'];
 const PY_ESCAPE_MODULES = ['builtins', 'importlib', 'pickle', '_pickle', 'marshal', 'shelve', 'copyreg', 'ctypes', 'types', 'inspect', 'gc', '__main__', 'solution',
   // Run a code string, or look a name up from one: the same ways around a ban as eval/exec/getattr, just by
   // a different door. None has a use in a solution, so banning the module is enough (like importlib above).
-  'timeit', 'cProfile', 'profile', 'code', 'codeop', 'runpy', 'pdb', 'bdb', 'pydoc', 'pkgutil', 'xmlrpc',
-  // Start another Python, whose code is a string the scan can't read, or run a .pth file's lines.
-  'subprocess', 'pty', 'site',
+  'timeit', 'cProfile', 'profile', 'code', 'codeop', 'runpy', 'pdb', 'bdb', 'pydoc', 'pkgutil', 'xmlrpc', 'trace', 'doctest', 'rlcompleter', 'turtle',
+  '_interpreters', '_interpqueues', '_interpchannels', '_pyrepl',
+  // Start another program (another Python, whose code is a string or a file the scan can't read), or run a .pth
+  // file's lines: webbrowser runs the one $BROWSER names, multiprocessing and concurrent's pools start Pythons.
+  'subprocess', '_posixsubprocess', 'pty', 'site', 'webbrowser', 'multiprocessing', 'concurrent', 'imaplib', 'venv', 'ensurepip',
   // Work out a type hint written as a string, which can be any code (def f(x: "sorted(a)")).
   'annotationlib'];
 // Parts of modules with honest uses that do the same: logging.config looks a dotted name up from a string.
-const PY_ESCAPE_SUBMODULES = ['logging.config'];
+const PY_ESCAPE_SUBMODULES = ['logging.config', 'asyncio.subprocess'];
+// (__match_args__: what a class pattern by position reads, case P(x); __annotations__: the names a dataclass
+// makes code from)
 const PY_ESCAPE_ATTRS = ['__dict__', '__getattribute__', '__getattr__', '__globals__', '__builtins__', '__self__', '__subclasses__', '__code__', '__closure__',
   '__class__', '__bases__', '__base__', '__mro__', '__func__', '__reduce__', '__reduce_ex__', '_getframe', 'f_locals', 'f_globals', 'f_back', 'f_builtins',
-  'tb_frame', 'gi_frame', 'cr_frame', 'modules'];
-// operator's, which call a method by its name; typing's that work out a type hint written as a string, and
-// string.Formatter's get_field, which looks an attribute up from one; and os's that start another program
-// (another Python, with its code in a string)
-const PY_ESCAPE_HELPERS = ['methodcaller', 'attrgetter', 'get_type_hints', 'ForwardRef', 'evaluate_forward_ref', 'get_field', 'system', 'popen', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp', 'execvpe',
-  'execl', 'execle', 'execlp', 'execlpe', 'spawnv', 'spawnve', 'spawnvp', 'spawnvpe', 'spawnl', 'spawnle', 'spawnlp', 'spawnlpe'];
+  'tb_frame', 'gi_frame', 'cr_frame', 'modules', '__match_args__', '__annotations__', '__annotate__'];
+// operator's, which call a method by its name; typing's that work out a type hint written as a string (and
+// functools' singledispatch, which does that to each function registered), and string.Formatter's get_field,
+// which looks an attribute up from one; and os's and asyncio's that start another program (another Python,
+// with its code in a string)
+const PY_ESCAPE_HELPERS = ['methodcaller', 'attrgetter', 'get_type_hints', 'ForwardRef', 'evaluate_forward_ref', '_eval_type', 'singledispatch', 'singledispatchmethod',
+  'get_field', 'system', 'popen', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp', 'execvpe', 'execl', 'execle', 'execlp', 'execlpe',
+  'spawnv', 'spawnve', 'spawnvp', 'spawnvpe', 'spawnl', 'spawnle', 'spawnlp', 'spawnlpe', 'fork_exec',
+  'create_subprocess_exec', 'create_subprocess_shell', 'subprocess_exec', 'subprocess_shell'];
 const topModule = (i) => i.split('.')[0];
 
 function pythonHits(entries, facts, D) {
@@ -174,7 +188,8 @@ function pythonHits(entries, facts, D) {
   for (const m of PY_ESCAPE_SUBMODULES) if (imports.some((i) => i === m || i.startsWith(m + '.'))) hits.push(m);
   for (const t of PY_ESCAPE_ATTRS) if (attrs.has(t)) hits.push(t);
   for (const t of PY_ESCAPE_HELPERS) if (attrs.has(t) || imports.some((i) => i.endsWith('.' + t))) hits.push(t);
-  // A module that isn't Python's own can only be one the code wrote while it ran: what it does isn't checked.
+  // A module that isn't an installed one (or one the job brought) can only be one the code wrote while it
+  // ran: what it does isn't checked.
   for (const m of facts.local || []) hits.push(`import ${m}`);
   return [...new Set(hits)];
 }
@@ -357,23 +372,33 @@ function rustHits(entries, facts) {
     return facts.uses.some((u) => nameIs(a)(u.name) || u.quals.includes(a));
   });
   hits.push(...facts.escapes);
+  // starting another program, whose code isn't checked (std::process::Command, and CommandExt's exec)
+  if (facts.uses.some((u) => u.quals.includes('process') && [...u.quals, u.name].some((x) => x === 'Command' || x === 'CommandExt'))) hits.push('std::process::Command');
   return hits;
 }
 const lower = (x) => String(x).toLowerCase();
 const fl = (names) => names.flatMap((n) => [n, n + 'f', n + 'l']); // C's sqrt, sqrtf, sqrtl
 const isSort = (n) => /sort/i.test(n) && !/^_*is_sorted/i.test(n);
 const DL = ['dlopen', 'dlsym', 'dlvsym', 'dlmopen', 'dladdr', 'dlinfo', 'dl_iterate_phdr'];
+// Starting another program (another compiler's or Python's code, which isn't checked), or any system call by
+// its number (syscall(SYS_execve, ...)).
+const C_PROC = ['fork', 'vfork', 'clone', 'clone3', 'execv', 'execve', 'execvp', 'execvpe', 'execl', 'execle', 'execlp', 'fexecve', 'execveat',
+  'posix_spawn', 'posix_spawnp', 'system', 'popen', 'syscall'];
+// glibc's other names for a C function: __isoc99_scanf, __printf_chk, __strdup, and the _FloatN ones of the
+// math functions (sqrtf64 is sqrt, fmaxf32x fmax). (The runner also lists every name the library has for the
+// same code: runner.py c_aliases.)
+const cName = (n) => n.replace(/@.*$/, '').replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1').replace(/^_+(?:libc_)?/, '')
+  .replace(/^(\w+?)f(?:16|32|64|128)x?$/, '$1');
 
 // C: the library functions the student's own compiled file refers to (nm -u).
 const C_KIN = { sort: ['qsort', 'qsort_r'], qsort: ['qsort', 'qsort_r'], abs: ['abs', 'labs', 'llabs', 'fabs', 'imaxabs'], max: ['fmax'], min: ['fmin'] };
 function cHits(entries, facts) {
-  // glibc's other names for the same function: __isoc99_scanf, __printf_chk
-  const refs = new Set(facts.lines.filter((l) => l.startsWith('ref ')).map((l) => l.slice(4).replace(/@.*$/, '').replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1')));
+  const refs = new Set(facts.lines.filter((l) => l.startsWith('ref ')).flatMap((l) => [l.slice(4).replace(/@.*$/, ''), cName(l.slice(4))]));
   const hits = entries.filter((entry) => {
     const name = entry.split('.').pop();
     return fl(C_KIN[name] || [name]).some((n) => refs.has(n));
   });
-  hits.push(...DL.filter((n) => refs.has(n)));
+  hits.push(...DL.filter((n) => refs.has(n)), ...C_PROC.filter((n) => refs.has(n)));
   return hits;
 }
 
@@ -392,9 +417,9 @@ function cppHits(entries, facts, D) {
     const o = owner.split('::');
     if ((o[0] === 'bq' && o.length > 1) || owner === 'main' || given.has(o[0])) continue; // the tests' code, the given classes'
     const t = target.split('::');
-    // glibc's other names for a C function, as in C (cHits): __strcpy_chk, __isoc23_strtol
-    if (t.length === 1) t[0] = t[0].replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1');
     if (kind === 'U' || CPP_LIB.includes(t[0])) uses.push(t);
+    // glibc's other names for a C function, as in C (cHits): __strcpy_chk, __isoc23_strtol, sqrtf64
+    if (t.length === 1 && kind === 'U' && cName(t[0]) !== t[0]) uses.push([cName(t[0])]);
   }
   const nameIs = (a) => {
     if (lower(a) === 'sort') return (n) => isSort(n);
@@ -413,7 +438,7 @@ function cppHits(entries, facts, D) {
     const cls = classIs(a);
     return uses.some((p) => name(p[p.length - 1], p) || p.slice(0, -1).some((c) => cls.includes(c)));
   });
-  hits.push(...DL.filter((n) => uses.some((p) => p.length === 1 && p[0] === n)));
+  hits.push(...[...DL, ...C_PROC].filter((n) => uses.some((p) => p.length === 1 && p[0] === n)));
   for (const l of facts.lines) {
     if (l === 'asm') hits.push('asm');
     else if (l === 'linemarker') hits.push('#line');
@@ -424,7 +449,8 @@ function cppHits(entries, facts, D) {
 }
 
 // Go: what the student's file uses from other packages, by Go's type checker.
-const GO_ESCAPES = ['reflect', 'unsafe', 'text/template', 'html/template', 'plugin'];
+// (os/exec and syscall start another program, whose code isn't checked; so does os.StartProcess)
+const GO_ESCAPES = ['reflect', 'unsafe', 'text/template', 'html/template', 'plugin', 'os/exec', 'syscall'];
 const GO_HARNESS = ['bqh.go', 'bqmain.go'];
 function goHits(entries, facts) {
   const uses = [];
@@ -447,6 +473,7 @@ function goHits(entries, facts) {
     return uses.some((u) => u.pkg === lower(a) || u.parts.some(name)) || builtins.some(name);
   });
   hits.push(...GO_ESCAPES.filter((p) => imports.includes(p)));
+  if (uses.some((u) => u.path === 'os' && u.parts[0] === 'startprocess')) hits.push('os.StartProcess');
   if (facts.lines.includes('linkname')) hits.push('go:linkname');
   if (facts.lines.some((l) => GO_HARNESS.includes(l.split(' ')[1]) && l.startsWith('local '))) hits.push('the test code');
   return hits;
@@ -463,6 +490,7 @@ const CS_ESCAPE_TYPES = ['System.Runtime.InteropServices.NativeLibrary', 'System
   'System.Runtime.CompilerServices.UnsafeAccessorTypeAttribute', 'System.Runtime.Remoting.ObjectHandle'];
 const CS_ESCAPE_MEMBERS = /^(System\.Type::(GetType|GetMethods?|GetMembers?|InvokeMember|GetPropert(y|ies)|GetFields?|GetConstructors?|GetInterfaces?|GetNestedTypes?|MakeGenericType|GetEvents?|FindMembers|GetDefaultMembers)|System\.Delegate::CreateDelegate|System\.Runtime\.InteropServices\.Marshal::GetDelegateForFunctionPointer|System\.AppDomain::CreateInstance\w*)$/;
 const CS_COMPILER = ['System.Reflection.DefaultMemberAttribute']; // what the compiler itself puts there (an indexer's)
+const CS_PROCESS = /^System\.Diagnostics\.Process\w*([+.]|$)/; // Process, ProcessStartInfo, ...
 function csHits(entries, facts) {
   const split = (full) => {
     const name = full.split(/[.+]/).pop().replace(/`\d+$/, '');
@@ -492,6 +520,8 @@ function csHits(entries, facts) {
     || members.find((m) => CS_ESCAPE_MEMBERS.test(m.text));
   if (escape) hits.push('reflection');
   if (facts.lines.includes('pinvoke')) hits.push('DllImport');
+  // starting another program, whose code isn't checked
+  if (all.some((t) => CS_PROCESS.test(t.full))) hits.push('System.Diagnostics.Process');
   return hits;
 }
 
@@ -537,21 +567,23 @@ const shown = (entry, lang) => (lang === 'cpp' ? entry.replace('.', '::') : entr
 
 // Speed tests time the code from inside its own process, so in Python they only count when the code keeps
 // out of the harness: no frames, closures or code objects, no swapping module attributes (time.perf_counter,
-// sys.stdout), no harness modules. Returns what it used, or [].
+// sys.stdout), no harness modules, and none of the ways around a ban (code in a string, or in a module it
+// wrote, could do any of those unseen). Returns what it used, or [].
 const PY_INTRUDE_ATTRS = ['_getframe', 'f_back', 'f_locals', 'f_globals', 'f_code', 'f_builtins', 'tb_frame', 'tb_next', 'gi_frame', 'cr_frame', 'ag_frame',
   '__traceback__', 'co_consts', '__code__', '__closure__', 'cell_contents', '__globals__', '__dict__', '__builtins__', '__subclasses__', 'settrace', 'setprofile',
-  'monitoring', 'modules', 'dup', 'dup2', 'fdopen'];
-const PY_INTRUDE_MODULES = ['inspect', 'gc', 'ctypes', '__main__', 'solution', 'bqh', 'bqscan', 'builtins', 'importlib', 'dis', 'faulthandler', 'traceback'];
-const PY_INTRUDE_NAMES = ['eval', 'exec', 'compile', 'globals', 'locals', 'vars', 'getattr', '__import__', 'breakpoint', '__builtins__'];
+  'monitoring', 'modules', 'dup', 'dup2', 'fdopen', ...PY_ESCAPE_ATTRS, ...PY_ESCAPE_HELPERS];
+const PY_INTRUDE_MODULES = ['inspect', 'gc', 'ctypes', '__main__', 'solution', 'bqh', 'bqscan', 'builtins', 'importlib', 'dis', 'faulthandler', 'traceback', ...PY_ESCAPE_MODULES];
+const PY_INTRUDE_NAMES = ['eval', 'exec', 'compile', 'globals', 'locals', 'vars', 'getattr', '__import__', 'breakpoint', '__builtins__', ...PY_ESCAPE_NAMES];
 function timingIntrusions(lang, facts) {
   if (lang !== 'python') return [];
   if (!facts || facts.fail) return ['code the check could not read'];
   if (facts.syntax) return [];
   const used = [];
-  for (const t of PY_INTRUDE_ATTRS) if ((facts.attrs || []).includes(t)) used.push(t);
+  for (const t of PY_INTRUDE_ATTRS) if ((facts.attrs || []).includes(t) || (PY_ESCAPE_HELPERS.includes(t) && (facts.imports || []).some((i) => i.endsWith('.' + t)))) used.push(t);
   for (const m of PY_INTRUDE_MODULES) if ((facts.imports || []).some((i) => topModule(i) === m)) used.push(m);
+  for (const m of PY_ESCAPE_SUBMODULES) if ((facts.imports || []).some((i) => i === m || i.startsWith(m + '.'))) used.push(m);
   for (const n of PY_INTRUDE_NAMES) if ((facts.names || []).includes(n)) used.push(n);
-  used.push(...(facts.stores || []));
+  used.push(...(facts.stores || []), ...(facts.local || []).map((m) => `import ${m}`));
   return [...new Set(used)];
 }
 
@@ -581,6 +613,9 @@ function sourceUse(ban, lang, code) {
   const src = ccCodeOnly(code, lang);
   const hits = [];
   if (/^[ \t\f\v]*(?:#|%:)[ \t\f\v]*(?:define|undef)\b/m.test(src)) hits.push('#define');
+  // inline asm can make any system call (start another program), and calls nothing the object shows (C++'s is
+  // the runner's: cpp_source_facts)
+  if (lang === 'c' && /\b(?:asm|__asm|__asm__)\b/.test(src)) hits.push('asm');
   const kin = lang === 'c' ? C_KIN : CPP_KIN;
   const builtins = [...src.matchAll(/\b__builtin_(\w+)/g)].map((m) => m[1].replace(/^__(\w+)_chk$/, '$1'));
   for (const entry of entries) {

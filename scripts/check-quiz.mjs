@@ -201,7 +201,8 @@ function runJob(job) {
 const TOKEN = randomBytes(24).toString('base64url');
 const server = http.createServer((req, res) => {
   res.setHeader('content-type', 'application/json');
-  if (req.method === 'GET' && req.url === '/health') return res.end('{}'); // (every language)
+  // (the server asks what languages the runner has: this one runs what this computer has, so: nothing to say)
+  if (req.method === 'GET') return res.end('{}');
   const host = String(req.headers.host || '');
   if (req.headers.authorization !== 'Bearer ' + TOKEN || host !== `127.0.0.1:${server.address().port}` || req.headers.origin) {
     res.statusCode = 403;

@@ -104,8 +104,16 @@ function enc(t, v, d) {
   return quote(text(v));
 }
 
+// The ban tripwires that have gone off (guard), as JSON strings joined by commas: a string, so code that patches
+// Array.prototype can't lose one. Every record carries it, so getting a result out takes the hits with it
+// (the tripwire's own record could be lost: written while the code had fd 1 pointing somewhere else).
+let HITS = '';
+
 function writer(marker) {
-  return function out(s) { writeSync(1, marker + s + '\n'); };
+  return function out(s) {
+    if (HITS) s = '{"bans":[' + HITS + '],' + apply(substring, s, [1]);
+    writeSync(1, marker + s + '\n');
+  };
 }
 
 function ok(out, i, t, v) { out('{"i":' + i + ',"ok":true,"v":' + enc(t, v) + '}'); }
@@ -252,6 +260,7 @@ function guard(entries, out, file, ts) {
   const hit = (label) => {
     if (!armed || apply(setHas, said, [label])) return;
     apply(setAdd, said, [label]);
+    HITS += (HITS ? ',' : '') + quote(label);
     out('{"ban":' + quote(label) + '}');
   };
   const G = globalThis;

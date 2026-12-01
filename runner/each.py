@@ -66,3 +66,39 @@ def run_each(n, started, one):
         else:
             runs.append(one(k))
     return runs
+
+
+# Java: the classes javac made are loaded from a folder beside the job's that only the runner can change, and
+# from nowhere else. The ban check reads them before any student code runs (harness/BQJ.java scan); code that
+# could write to the class path could change one of them before it's loaded, or add a class of its own (with a
+# META-INF/services line, a ServiceLoader, a ResourceBundle or a charset lookup loads it) that was never read.
+def java_store(job, files):
+    """Moves what javac made (everything in the job's folder that the job didn't bring) to the runner's own."""
+    store = job + ".classes"
+    os.mkdir(store, 0o700)
+    for name in os.listdir(job):
+        if name not in files:
+            os.rename(os.path.join(job, name), os.path.join(store, name))
+    return store
+
+
+def java_classes(store, d, uid):
+    """A run's class path: a copy of the store beside its folder d, the runner's and read-only to the run. Only
+    BQMain.class, which holds the marker, is the run's, so the harness can empty it (BQJ.begin)."""
+    cp = d + ".cp"
+    stack = [(store, cp)]
+    while stack:
+        src, dst = stack.pop()
+        os.mkdir(dst, 0o755)
+        for e in os.scandir(src):
+            st = e.stat(follow_symlinks=False)
+            target = os.path.join(dst, e.name)
+            if stat.S_ISDIR(st.st_mode):
+                stack.append((e.path, target))
+            elif stat.S_ISREG(st.st_mode):
+                mine = dst == cp and (e.name == "BQMain.class" or e.name.startswith("BQMain$"))
+                with open(e.path, "rb") as fi, os.fdopen(os.open(target, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600 if mine else 0o644), "wb") as fo:
+                    shutil.copyfileobj(fi, fo)
+                    if mine:
+                        os.fchown(fo.fileno(), uid, uid)
+    return cp

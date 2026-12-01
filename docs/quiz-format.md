@@ -703,14 +703,18 @@ A few entries also cover close relatives:
 | `"max"` (Rust) | `max_by`, `max_by_key` |
 
 A question with any ban also bans the ways around one: reflection in Java; `eval`, `exec`,
-`getattr`, `__import__`, `importlib`, `pickle` and friends in Python; `dlsym` and friends in C and C++,
-gcc's own name for a banned function (`__builtin_abs`), and in C++ inline `asm`, adding to
+`getattr`, `setattr`, `__import__`, `importlib`, `pickle` and friends in Python; `dlsym` and friends in C
+and C++, gcc's own name for a banned function (`__builtin_abs`), inline `asm`, and in C++ adding to
 `namespace std`, `#line` and `#include` of anything but a standard header; `vm`, workers,
 `child_process`, the inspector and `process.binding` in JavaScript (each would give the code a fresh set
 of builtins); `reflect`, `unsafe`, templates and `go:linkname` in Go; reflection, `dynamic`, expression
 trees, `DllImport` and making a class from its name (`Activator`, `AppDomain`) in C#; `unsafe`,
 `include!`, `#[path]`, a module from another file, and a function, constant, static or macro named like a
-type (`fn Ord`) in Rust. In C, C++, C#, JavaScript and
+type (`fn Ord`) in Rust. In every language it also bans starting another program, whose code isn't
+checked (`ProcessBuilder`, `subprocess`, `webbrowser`, `child_process`, `fork`, `exec` and
+`posix_spawn`, `os/exec`, `Process.Start`, `std::process::Command`). In Python, a class pattern that
+matches by position (`case Point(x, y)`, except `case int(x)` and the like) counts too: it reads the
+attributes `__match_args__` names. In C, C++, C#, JavaScript and
 TypeScript, `support` code counts as the student's, so keep banned names out of it. The reference solutions must keep to the bans, or the upload is refused.
 In C and C++, a question with bans doesn't allow `#define` or `#undef` in answers: a macro could carry a
 banned call into the code that tests theirs.
