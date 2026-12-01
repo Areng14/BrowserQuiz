@@ -57,7 +57,7 @@ function normalizeCode(where, q) {
     const seen = new Set();
     out.class = {
       name,
-      constructor: checkParams(`${where}.class.constructor`, c.constructor || [], D),
+      constructor: checkParams(`${where}.class.constructor`, Array.isArray(c.constructor) ? c.constructor : [], D),
       methods: methods.map((m, i) => {
         const mn = checkIdent(`${where}.class.methods[${i}].name`, m && m.name);
         const params = checkParams(`${where}.class.methods[${i}]`, m.params || [], D);
@@ -144,6 +144,7 @@ function normalizeCode(where, q) {
   out.rubric = [];
   if (Array.isArray(q.rubric)) {
     out.rubric = q.rubric.slice(0, 20).map((r, i) => {
+      if (!r || typeof r !== 'object') fail(`${where}, rubric item ${i + 1}: should be an object with text and points.`);
       const item = { id: String(r.id || `r${i + 1}`).slice(0, 40), text: String(r.text || '').slice(0, 500), points: Math.max(0, Number(r.points) || 0) };
       try {
         const require = R.normalizePattern(r.require, languages, 'require');

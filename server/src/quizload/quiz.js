@@ -102,7 +102,7 @@ function normalizeQuiz(raw, assetNames) {
   let patternsInQuiz = 0; // text answers like /this/: see the text type below
   raw.questions.forEach((q, i) => {
     const where = `Question ${i + 1}`;
-    let counted = false; // its patterns, counted once (build runs again for each row of random values)
+    let counted = 0; // its patterns, counted once: the most any row of random values has (build runs again for each row)
     if (!q || typeof q !== 'object') fail(`${where} must be an object.`);
     const id = q.id == null ? `q${i + 1}` : String(q.id);
     if (!QID.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) fail(`${where}: id "${id}" can only use letters, digits, - and _.`);
@@ -151,7 +151,7 @@ function normalizeQuiz(raw, assetNames) {
         // one runs on every student's answer, so a question has at most 5 (with a time limit: rubric.js).
         const patterns = out.answer.filter((a) => /^\/.+\/$/s.test(a.trim()));
         if (patterns.length > 5) fail(`${where}: up to 5 patterns (/like this/) per question.`);
-        if (!counted) { patternsInQuiz += patterns.length; counted = true; }
+        if (patterns.length > counted) { patternsInQuiz += patterns.length - counted; counted = patterns.length; }
         if (patternsInQuiz > 60) fail(`${where}: up to 60 patterns (/like this/) in a quiz.`);
         for (const a of patterns) {
           const t = a.trim();

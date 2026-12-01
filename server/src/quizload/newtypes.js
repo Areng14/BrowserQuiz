@@ -83,7 +83,8 @@ function normalizeNewType(where, type, q, quizLang, points) {
     // Graded by the teacher. With a language, students get a code box instead of a text box.
     out.language = LANGS.includes(q.language) ? q.language : null;
     out.rubric = (Array.isArray(q.rubric) ? q.rubric : []).slice(0, 20).map((r, i) => {
-      if (r && (r.require || r.forbid)) fail(`${where}, rubric item ${i + 1}: "require" and "forbid" only work on code questions. The teacher grades written answers.`);
+      if (!r || typeof r !== 'object') fail(`${where}, rubric item ${i + 1}: should be an object with text and points.`);
+      if (r.require || r.forbid) fail(`${where}, rubric item ${i + 1}: "require" and "forbid" only work on code questions. The teacher grades written answers.`);
       return { id: String(r.id || `r${i + 1}`).slice(0, 40), text: String(r.text || '').slice(0, 500), points: Math.max(0, Number(r.points) || 0) };
     });
     if (out.rubric.reduce((s, r) => s + r.points, 0) > points) fail(`${where}: rubric points add up to more than the question is worth.`);
