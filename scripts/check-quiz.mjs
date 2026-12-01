@@ -181,6 +181,8 @@ const server = http.createServer((req, res) => {
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
     res.setHeader('content-type', 'application/json');
+    // (the app asks a runner's /health now and then: this stand-in has what this computer has)
+    if (req.method !== 'POST') return res.end(JSON.stringify({ ok: true }));
     res.end(JSON.stringify(runJob(JSON.parse(body))));
   });
 });
