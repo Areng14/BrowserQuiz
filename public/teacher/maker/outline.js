@@ -8,7 +8,7 @@ import { blank, readCode, readTrace } from './model.js';
 import { FORM_WORDS, M, answersOf, graphShapes, nextId, problemsOf, touch } from './core.js';
 import { assetSrc } from './choices.js';
 import { renderPane } from './pane.js';
-import { crossEdge, rowNote, settle } from './groups.js';
+import { crossEdge, groupOf, rowNote, settle } from './groups.js';
 
 // ---------- a question's row ----------
 const md = () => window.BQ && window.BQ.md;
@@ -96,7 +96,7 @@ function rowBody(i) {
       second),
     thumbOf(q),
     h('span', { class: 'qe-row-end' }, rowNote(q),
-      q.pool ? null : h('span', { class: 'qe-row-pts', text: plural(Number(q.points) || 0, 'pt') })), // a pool's box says its points
+      q.pool && !q.group ? null : h('span', { class: 'qe-row-pts', text: plural(Number(q.points) || 0, 'pt') })), // a pool's box says its points (not a pool of groups')
   ];
 }
 // Everything a row's insides are drawn from, so a row is only drawn again when one of them changed: each
@@ -128,15 +128,18 @@ function renderOutline() {
   }
   for (const p of ed.parts || []) p.pts.textContent = plural(Math.round(ed.quiz.questions.slice(p.from, p.to).reduce((s, x) => s + (Number(x.points) || 0), 0) * 100) / 100, 'point');
   // What each student gets: with pools, that's fewer questions than are written
+  // (a pool of groups gives whole groups: as many as each student gets of its first group's questions and points)
   const each = { n: 0, pts: 0 };
-  const pooled = new Map();
-  for (const x of ed.quiz.questions) {
-    if (!x.pool) { each.n++; each.pts += Number(x.points) || 0; continue; }
-    const p = pooled.get(x.pool) || { n: 0, pts: Number(x.points) || 0 };
-    p.n++;
-    pooled.set(x.pool, p);
-  }
-  for (const [name, p] of pooled) { const k = Math.min(p.n, (ed.quiz.pools || {})[name] || 1); each.n += k; each.pts += k * p.pts; }
+  const pooled = new Map(); // pool -> its units (groups, or questions): [{ group, n, pts }]
+  ed.quiz.questions.forEach((x, i) => {
+    if (!x.pool) { each.n++; each.pts += Number(x.points) || 0; return; }
+    const units = pooled.get(x.pool) || [];
+    const last = units[units.length - 1];
+    const prev = ed.quiz.questions[i - 1];
+    if (x.group && last && prev && prev.pool === x.pool && prev.group === x.group) { last.n++; last.pts += Number(x.points) || 0; } else units.push({ n: 1, pts: Number(x.points) || 0 });
+    pooled.set(x.pool, units);
+  });
+  for (const [name, units] of pooled) { const k = Math.min(units.length, (ed.quiz.pools || {})[name] || 1); each.n += k * units[0].n; each.pts += k * units[0].pts; }
   const pts = Math.round(each.pts * 100) / 100;
   ed.total.textContent = !ed.quiz.questions.length ? '' : pooled.size
     ? `${plural(ed.quiz.questions.length, 'question')}, ${each.n} each, ${plural(pts, 'point')}`
@@ -204,9 +207,12 @@ function insertAt(q, at) {
 function addQuestion(type) {
   const cur = ed.quiz.questions[ed.sel];
   const like = cur && cur.type === type ? cur : null;
-  const at = placeFor(type);
+  // with a group's question open, the new one goes at the end of that group, whatever its type
+  const group = cur && cur.group ? groupOf(cur) : null;
+  const at = group ? ed.quiz.questions.indexOf(group[group.length - 1]) + 1 : placeFor(type);
   const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId() });
   if (like && like.shuffleChoices === false) q.shuffleChoices = false;
+  if (group) Object.assign(q, { pool: cur.pool, group: cur.group }, cur.shared ? { shared: JSON.parse(JSON.stringify(cur.shared)) } : {});
   insertAt(q, at);
   ed.removed = null;
   touch();
