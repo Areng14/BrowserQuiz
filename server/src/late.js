@@ -150,12 +150,12 @@ function take(a, quiz, body, quietFrom, now) {
       ends = ends || e.kind;
     }
   }
-  // The typing replay, past a question's end: what was typed by then. (Typing from before the last word can
-  // still be on its way: a heartbeat carries 300 edits at most.)
+  // The typing replay, past a question's end: what was typed by then. (Not held to the server's last word:
+  // a heartbeat carries 300 edits at most, so typing from before it can still be on its way.)
   const keptEdits = edits && edits.filter((x) => {
     const e = x && typeof x.q === 'string' ? endOf(x.q) : null;
     if (!e || clk <= e.end) return true;
-    if (clk > e.end + LATE_MS || quietFrom >= e.end || isShown()) return false;
+    if (clk > e.end + LATE_MS || isShown()) return false;
     const t = when ? when(x.p) : null;
     return t != null && t <= e.end + SLACK_MS;
   });
