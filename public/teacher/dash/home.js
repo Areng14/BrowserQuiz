@@ -228,7 +228,7 @@ function quizzesTab(data) {
     const json = jsonIn(pasteJson.value);
     if (!json) { pasteMsg.textContent = "That isn't a quiz.json."; return; }
     pasteBtn.disabled = true; pasteBtn.textContent = 'Checking…'; pasteMsg.textContent = '';
-    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: json }); if (pasteBtn.isConnected) showHome(); } catch (e) { pasteMsg.textContent = e.message; pasteBtn.disabled = false; pasteBtn.textContent = 'Upload pasted quiz'; }
+    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: json }); if (pasteBtn.isConnected) showHome(); } catch (e) { if (e.message !== 'login') pasteMsg.textContent = `Couldn't upload this quiz: ${e.message}`; pasteBtn.disabled = false; pasteBtn.textContent = 'Upload pasted quiz'; }
   });
   // Upload quiz opens the file picker, and the quiz goes up as soon as one is picked. An upload takes a few
   // seconds (its code is run): the list is redrawn when it's done only if the teacher is still here, not over
@@ -244,7 +244,7 @@ function quizzesTab(data) {
     quizMsg.textContent = '';
     if (f.size > 25 * 1024 * 1024) { quizMsg.textContent = `${f.name} is bigger than 25 MB.`; return; } // the server's limit, before reading it all in
     quizBtn.disabled = true; quizWords.nodeValue = 'Checking…';
-    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); if (quizBtn.isConnected) showHome(); } catch (e) { quizMsg.textContent = e.message; quizBtn.disabled = false; quizWords.nodeValue = 'Upload quiz'; }
+    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); if (quizBtn.isConnected) showHome(); } catch (e) { if (e.message !== 'login') quizMsg.textContent = `Couldn't upload this quiz: ${e.message}`; quizBtn.disabled = false; quizWords.nodeValue = 'Upload quiz'; }
   });
   // Search by title, once the list is long enough to need it; kept while the tab redraws.
   const none = h('p', { class: 't-muted', text: 'None found.', hidden: true });

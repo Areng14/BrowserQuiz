@@ -80,7 +80,12 @@ function normalizeQuiz(raw, assetNames) {
   };
   // Shared material: a passage, case or code listing that several questions use, written once.
   if (raw.shared != null) {
-    if (!Array.isArray(raw.shared)) fail('"shared" must be a list.');
+    // Written as an object keyed by id ({ "caseA": { ... } } or { "caseA": "text" }), as AI chats often
+    // do: the same materials, so take them as the list they mean.
+    if (raw.shared && typeof raw.shared === 'object' && !Array.isArray(raw.shared)) {
+      raw = { ...raw, shared: Object.entries(raw.shared).map(([id, m]) => (typeof m === 'string' ? { id, text: m } : m && typeof m === 'object' ? { id, ...m } : m)) };
+    }
+    if (!Array.isArray(raw.shared)) fail('"shared" must be a list, like [{ "id": "caseA", "text": "..." }].');
     if (raw.shared.length > 50) fail('A quiz can have at most 50 shared materials.');
     const sids = new Set();
     quiz.shared = raw.shared.map((m, i) => {
