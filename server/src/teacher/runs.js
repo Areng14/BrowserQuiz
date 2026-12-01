@@ -219,6 +219,18 @@ module.exports = function runRoutes(r) {
     json(res, 200, { id, code });
   });
 
+  // Wrong PINs typed for a student's name: clears the count and the lock, so the real student can sign in.
+  r.post('/api/t/runs/:id/clear-pins', async (req, res, p) => {
+    const me = requireTeacher(req);
+    const run = getRun(me, p.id);
+    const body = await readJson(req, 4096);
+    const s = q('SELECT id FROM roster_students WHERE id = ? AND roster_id = ?').get(String(body.studentId || ''), run.roster_id);
+    if (!s) throw new HttpError(404, 'not_found');
+    q('DELETE FROM failed_ids WHERE run_id = ? AND student_id = ?').run(run.id, s.id);
+    audit(me, 'clear-pins', run.id, null);
+    json(res, 200, { ok: true });
+  });
+
   r.post('/api/t/runs/:id/:action', async (req, res, p) => {
     const me = requireTeacher(req);
     const run = getRun(me, p.id);

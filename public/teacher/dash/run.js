@@ -277,9 +277,14 @@ async function showRun(runId) {
       if (sec && a && (a.status === 'active' || a.status === 'admitted') && !a.letIn) more.push({ text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${a.id}/let-in`) });
       if (a && (a.status === 'active' || a.status === 'admitted') && a.letIn) actions.append(h('span', { class: 't-muted t-small', text: 'Can sign in again' }));
       if (a) more.push({ text: 'Kick', danger: true, onclick: () => resetAttempt(a.id, s.name) });
+      if (s.wrongIds) {
+        const clear = () => act(`/api/t/runs/${runId}/clear-pins`, { studentId: s.rosterId });
+        if (a) more.push({ text: 'Clear wrong PINs', onclick: clear });
+        else actions.append(h('button', { class: 'btn small', type: 'button', text: 'Clear wrong PINs', onclick: clear, 'data-key': `${s.rosterId}:pins`, 'aria-label': `Clear wrong PINs for ${s.name}` }));
+      }
       if (more.length) actions.append(...moreMenu(`More for ${s.name}`, `${a.id}:more`, more, () => refresh()));
       // On a phone a row shows only what needs doing now (Admit, End quiz); the rest is one tap away, on the student.
-      for (const b of actions.children) if (!/:(admit|end)$/.test(b.dataset.key || '')) b.classList.add('t-row-extra');
+      for (const b of actions.children) if (!/:(admit|end|pins)$/.test(b.dataset.key || '')) b.classList.add('t-row-extra');
       if (![...actions.children].some((b) => !b.classList.contains('t-row-extra'))) actions.classList.add('t-only-extra');
       let score = '';
       if (a && a.score != null) {

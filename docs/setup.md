@@ -106,7 +106,7 @@ The quiz's page also has the SEB link and the `.seb` file, if you want to post o
 **Things to know.**
 
 - **Sound.** SEB mutes the computer while the quiz is open. If a student uses a screen reader, turn off **Mute the computer's sound** when you start the quiz.
-- **Leaving the window.** There is nothing else to switch to in SEB, so the quiz losing focus (SEB's own toolbar, a notification) never counts against a student, and there is no **Exit** button. Time away still shows on the live page.
+- **Leaving the window.** There is nothing else to switch to in SEB, so the quiz losing focus for a moment (SEB's own toolbar, a notification) doesn't count against a student, and there is no **Exit** button. Time away still shows on the live page, and more than a minute away at once invalidates the attempt, like leaving a normal exam.
 - **Quitting.** After turning in, **Quit Safe Exam Browser** closes it. A stuck student can quit with the **SEB quit password** on the quiz's page (hover over it to see it). This counts as leaving the quiz.
 - **iPads.** Install **SafeExamBrowser** from the App Store (iPadOS 12 or later). Students join in Safari and tap **Open Safe Exam Browser**. The iPad stays locked until they turn in.
 - **Phones.** Phones can take practice quizzes, but not exams.

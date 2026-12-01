@@ -51,8 +51,8 @@ Your quizzes and your students' data are encrypted with your key. Whoever hosts 
     - Session cookies cannot be read by scripts or sent by other sites (HttpOnly, SameSite=Strict), and requests from other sites are refused.
     - Pages only run the app's own scripts (CSP).
     - Over plain HTTP, the teacher password and student IDs are sent unencrypted. Use HTTPS for a real class ([HTTPS](setup.md#https-and-where-to-host-it)).
-- **Wrong student IDs** lock a name for a moment, but only in the browser that typed them, so a classmate's typo does not lock someone out. After many wrong IDs the name is locked everywhere for a while, and the live page shows how many wrong IDs were typed for it.
-- **Class list.** The name box only finds a name from its first letters, so someone with the join code cannot list the whole class.
+- **Wrong PINs** lock a name for a moment, but only in the browser that typed them, so a classmate typing wrong PINs on purpose can't lock someone out. The live page shows how many wrong PINs were typed for a name, and **Clear wrong PINs** resets it. Give PINs of at least 5 digits: guessing is slowed down, not impossible.
+- **Class list.** The name box only finds a name from its first letters, and each browser is only shown a handful of names, so someone with the join code cannot list the whole class.
 
 ## Exam lockdown
 

@@ -86,7 +86,10 @@ module.exports = function attemptRoutes(r) {
     const { a, run } = getAttemptRun(me, p.id);
     notWhileOpen(run);
     const out = {};
-    for (const row of q('SELECT deltas FROM code_edits WHERE attempt_id = ? ORDER BY rowid').all(a.id)) {
+    let bytes = 0; // stored edits are capped (student.js storeEdits); older attempts get the same limit here
+    for (const row of q('SELECT deltas FROM code_edits WHERE attempt_id = ? ORDER BY rowid').iterate(a.id)) {
+      bytes += row.deltas ? row.deltas.length : 0;
+      if (bytes > 8 * 1024 * 1024) break;
       let list;
       try { list = JSON.parse(P.openEdits(a.runId, a.id, row.deltas)); } catch (e) { continue; }
       if (!Array.isArray(list)) continue;

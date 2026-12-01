@@ -69,15 +69,16 @@ const SERVER_EVENTS = {
   'restore': 'info', 'invalidate': 'info', 'let-in': 'info', 'extend': 'info', 'grade': 'info', 'pause': 'info', 'unpause': 'info',
 };
 // In Safe Exam Browser with BrowserQuiz's own settings, SEB blocks every other app, so the page losing focus
-// is SEB's own doing (its toolbar, a system dialog, an iPad's notifications): only logged, no strike, and it
-// never invalidates (back()). The SEB check can be faked from a normal browser, though, so losing focus still
-// runs the away clock: the teacher sees the time and can invalidate by hand. SEB isn't full screen through
+// is SEB's own doing (its toolbar, a system dialog, an iPad's notifications): only logged, no strike. The SEB
+// check can be faked from a normal browser, though, so losing focus still runs the away clock: the teacher
+// sees the time, and gone longer than any of SEB's own dialogs takes (SEB_AWAY_LIMIT_MS) invalidates (back()). SEB isn't full screen through
 // the browser, and its window can't be left with the mouse or resized, so those are only logged too.
 // Quitting SEB to leave still counts, as the reload after.
 const SEB_QUIET = new Set(['fullscreen-exit', 'mouse-left', 'resize']);
 const SEB_SOFT = new Set(['blur', 'hidden', 'unfocused-beat']);
 const MERGE_MS = 2000;
 const AWAY_LIMIT_MS = 10000; // away longer than this invalidates the attempt
+const SEB_AWAY_LIMIT_MS = 60000; // in Safe Exam Browser, where losing focus is usually SEB's own doing
 // A message from the teacher to everyone in a run: run id -> { id, text }. Kept in memory, so a restart drops it.
 const notices = new Map();
 // A message to one student: attempt id -> { id, text }. In memory, like notices.
@@ -195,12 +196,12 @@ function back(a, t) {
     a.awayMs = (a.awayMs || 0) + ms;
     a.awayMax = Math.max(a.awayMax || 0, ms);
     // Gone longer than a stray popup takes: cheating, whatever the grace strikes. Quietly, like any invalidation.
-    // Not in Safe Exam Browser with our settings, where there's nothing to go to (SEB_QUIET above).
-    if (ms > AWAY_LIMIT_MS && !a.practice && !a.lockedSeb && a.integrity === 'clean' && watched(a)) {
+    // In Safe Exam Browser with our settings, only after longer (SEB_SOFT above).
+    if (ms > (a.lockedSeb ? SEB_AWAY_LIMIT_MS : AWAY_LIMIT_MS) && !a.practice && a.integrity === 'clean' && watched(a)) {
       a.integrity = 'invalidated';
       a.reason = 'away-long';
       a.invalidatedAt = t;
-      logEvent(a, 'away-long', 'violation', Math.round(ms / 1000) + 's away');
+      logEvent(a, 'away-long', 'violation', Math.round(ms / 1000) + 's away' + (a.lockedSeb ? ' in Safe Exam Browser' : ''));
     }
   }
   a.away = false;

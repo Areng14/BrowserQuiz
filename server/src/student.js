@@ -18,16 +18,22 @@ const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookie
 
 const PEPPER = process.env.ID_PEPPER || '';
 const joinFails = limiter(20, 60000); // wrong join codes, per address (an IPv6 /48)
-const nameLookups = limiter(400, 5 * 60000); // per run and address: a whole class can share one school IP
+// Name lookups: per browser (its device cookie), so one student can't use up the class's share; browsers
+// without one share a budget per run and address (a whole class can share one school IP).
+const nameLookups = limiter(60, 5 * 60000);
+const nameLookupsAnon = limiter(400, 5 * 60000);
+const namesSeen = new Map(); // "run device" -> Set of roster ids this browser was shown, at most NAMES_SEEN
+const NAMES_SEEN = 20;
 const runLimit = limiter(1, 3000);
+const violations = limiter(30, 60000); // per attempt: leaving events while already away, written to disk
 const runsGoing = new Set(); // students with a Run in progress: one at a time, so nobody can hog the runner
 const practiceAgain = limiter(5, 10 * 60000); // practice tries per student: each one grades every hidden test
 const ATT = 'att';
 
-// Wrong student IDs lock a name for 30s after 5 tries, to slow down guessing. The lock only holds back
-// browsers that typed a wrong ID for that name (or have no device cookie), so a classmate can't lock
-// someone out of their own sign-in. A new browser gets one try past a lock, and new device cookies are
-// rationed per address, which keeps guessing about as slow as before.
+// Wrong PINs lock a name for 30s after 5 tries, to slow down guessing. The lock only holds back browsers
+// that typed a wrong PIN for that name (or have no device cookie), so a classmate can't lock someone out
+// of their own sign-in. A new browser gets one try past a lock, and new device cookies are rationed per
+// address, which keeps guessing slow.
 const DEV = 'dev';
 const devIssues = limiter(60, 10 * 60000); // per address: a class behind one school IP, plus some retries
 const devBad = new Map(); // "run student device" -> { n, t }: wrong IDs this browser typed for this name
@@ -194,14 +200,36 @@ function eventDetail(a, quiz, type, detail) {
 }
 
 // The typing replay (teacher/attempts.js replay): whole edits only, so a big paste can't cut the JSON short.
+// Only edits of the shape the page sends are kept, and an attempt keeps at most EDIT_BYTES of them: a
+// whole exam's typing is far less, so a script can't fill the disk.
+const EDIT_BYTES = 4 * 1024 * 1024;
+const EDIT_TEXT = 64 * 1024; // one edit's text: a starting point (init) or a change
+const editBytes = new Map(); // attempt id -> bytes of edits stored so far
+function cleanEdit(e) {
+  if (!e || typeof e !== 'object' || typeof e.q !== 'string' || e.q.length > 64 || !Number.isFinite(e.t)) return null;
+  const out = { q: e.q, t: e.t };
+  if (typeof e.l === 'string') out.l = e.l.slice(0, 20);
+  if (typeof e.init === 'string') {
+    if (e.init.length > EDIT_TEXT) return null;
+    out.init = e.init;
+  } else if (Array.isArray(e.ch) && e.ch.length <= 200) {
+    out.ch = e.ch.filter((c) => Array.isArray(c) && Number.isInteger(c[0]) && Number.isInteger(c[1]) && typeof c[2] === 'string' && c[2].length <= EDIT_TEXT).map((c) => [c[0], c[1], c[2]]);
+  } else return null;
+  return out;
+}
 function storeEdits(a, list, now) {
   if (!Array.isArray(list) || !list.length || a.edits >= 20000) return;
-  const edits = list.slice(0, 300);
+  let used = editBytes.get(a.id);
+  if (used == null) used = (q('SELECT SUM(LENGTH(deltas)) AS n FROM code_edits WHERE attempt_id = ?').get(a.id).n || 0) * 3 / 4; // sealed is base64
+  if (used >= EDIT_BYTES) return;
+  const edits = list.slice(0, 300).map(cleanEdit).filter(Boolean);
   let text = JSON.stringify(edits);
-  while (text.length > 400000 && edits.length > 1) { edits.pop(); text = JSON.stringify(edits); }
-  if (text.length > 400000) return;
+  while (edits.length && (text.length > 400000 || used + text.length > EDIT_BYTES)) { edits.pop(); text = JSON.stringify(edits); }
+  if (!edits.length) return;
   q('INSERT INTO code_edits (attempt_id, t, deltas) VALUES (?, ?, ?)').run(a.id, now, P.sealEdits(a.runId, a.id, text));
   a.edits += edits.length;
+  editBytes.set(a.id, used + text.length);
+  if (editBytes.size > 20000) editBytes.delete(editBytes.keys().next().value);
 }
 
 function current(req, { mustBeOpen = true } = {}) {
@@ -378,7 +406,8 @@ module.exports = function studentRoutes(r) {
   r.post('/api/names', async (req, res) => {
     const body = await readJson(req, 4096);
     const run = openRun(body.runId, req);
-    if (!nameLookups(run.id + ' ' + addressKey(clientIp(req)))) throw new HttpError(429, 'too_many');
+    const dev = deviceOf(req);
+    if (!(dev ? nameLookups(run.id + ' ' + dev) : nameLookupsAnon(run.id + ' ' + addressKey(clientIp(req), 48)))) throw new HttpError(429, 'too_many');
     // The start of a first or last name, 3 letters or more (or a whole short one, like "Bo"): enough to find
     // your own name, while someone with the code can't list the class two letters at a time.
     const term = P.foldName(String(body.q || '').slice(0, 60)).trim();
@@ -387,7 +416,17 @@ module.exports = function studentRoutes(r) {
       const n = ' ' + P.foldName(name) + ' ';
       return term.length >= 3 ? n.includes(' ' + term) : n.includes(' ' + term + ' ');
     };
-    const rows = q('SELECT id, bq_name(name, id, roster_id) AS name FROM roster_students WHERE roster_id = ? AND removed = 0 ORDER BY name').all(run.roster_id).filter((x) => fits(x.name)).slice(0, 5);
+    let rows = q('SELECT id, bq_name(name, id, roster_id) AS name FROM roster_students WHERE roster_id = ? AND removed = 0 ORDER BY name').all(run.roster_id).filter((x) => fits(x.name)).slice(0, 5);
+    // One browser is shown a handful of names, not the class: a student finds their own name in a few.
+    // Browsers without a device cookie share a bigger allowance per address.
+    {
+      const key = run.id + ' ' + (dev || 'addr ' + addressKey(clientIp(req), 48));
+      const cap = dev ? NAMES_SEEN : 3 * NAMES_SEEN;
+      const seen = namesSeen.get(key) || new Set();
+      rows = rows.filter((x) => seen.has(x.id) || (seen.size < cap && seen.add(x.id)));
+      namesSeen.set(key, seen);
+      if (namesSeen.size > 20000) namesSeen.delete(namesSeen.keys().next().value);
+    }
     json(res, 200, { matches: rows.map((x) => ({ id: x.id, name: x.name })) });
   });
 
@@ -400,13 +439,11 @@ module.exports = function studentRoutes(r) {
     const ft = q('SELECT * FROM failed_ids WHERE run_id = ? AND student_id = ?').get(run.id, student.id);
     const dev = deviceOf(req);
     const devKey = dev && `${run.id} ${student.id} ${dev}`;
+    // A lock only holds back browsers that typed a wrong PIN for this name (or have no device cookie). A
+    // browser that hasn't gets its try, so a classmate guessing can't keep the real student out: guessing
+    // stays slow because new device cookies are rationed per address. The teacher sees the count on the
+    // student's row and can clear it (Clear wrong PINs).
     if (ft && ft.until > now && (!dev || badTries(devKey) > 0)) throw new HttpError(429, 'name_locked');
-    // 15 wrong IDs for one name, from anywhere: then a lock holds every browser back (someone is guessing),
-    // except the one already taking this student's quiz. The teacher sees the count on the student's row.
-    if (ft && ft.until > now && ft.n >= 15) {
-      const mineNow = q('SELECT device FROM attempts WHERE run_id = ? AND student_id = ? AND archived = 0').get(run.id, student.id);
-      if (!(dev && mineNow && mineNow.device === deviceHash(dev))) throw new HttpError(429, 'name_locked');
-    }
     if (!sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))) {
       noteBadTry(devKey);
       const n = (ft ? ft.n : 0) + 1;
@@ -476,7 +513,8 @@ module.exports = function studentRoutes(r) {
     const { a, run, quiz } = current(req);
     if (a.status === 'submitted') throw new HttpError(403, 'run_closed');
     if (a.status === 'active') return json(res, 200, { admitted: true });
-    if (run.mode !== 'practice' && !run.corrects) tx(() => { // one write to disk
+    // a reload counts against the budget: a script calling this over and over writes to disk only so often
+    if (run.mode !== 'practice' && !run.corrects && (!a.readyAt || allow(a.id, Date.now()))) tx(() => { // one write to disk
       const now = Date.now();
       if (a.readyAt) store.record(a, 'reload', 'reopened the waiting screen', quiz);
       else store.logEvent(a, 'ready', 'info', null);
@@ -562,11 +600,14 @@ module.exports = function studentRoutes(r) {
     // event and sends it once the quiz unlocks, instead of it being dropped.
     try { ctx = current(req); } catch (e) { if (e.code === 'locked') throw e; return json(res, 200, { ok: true }); }
     const { a, quiz } = ctx;
-    // Violations always count (spending the budget first mustn't hide one); the rest draw on it.
+    // Violations always count (spending the budget first mustn't hide one); the rest draw on it. A flood of
+    // violations while already away adds nothing (it's the same strike), so past a few a minute those are
+    // dropped instead of each being written to disk.
+    const violation = store.CLIENT_EVENTS[body.type] === 'violation';
     if (store.watched(a) && Object.hasOwn(store.CLIENT_EVENTS, body.type)
-      && (store.CLIENT_EVENTS[body.type] === 'violation' || allow(a.id, Date.now()))) {
+      && (violation ? !a.away || violations(a.id) : allow(a.id, Date.now()))) {
       const detail = eventDetail(a, quiz, body.type, body.detail);
-      if (detail !== null) tx(() => store.record(a, body.type, detail, quiz)); // the event and the attempt: one write to disk
+      if (detail !== null) await txGroup(() => store.record(a, body.type, detail, quiz)); // with the others that came in together: one write to disk
     }
     json(res, 200, { ok: true });
   });
