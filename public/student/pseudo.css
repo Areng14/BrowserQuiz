@@ -1,0 +1,60 @@
+/* AP CSP pseudocode (pseudo.js, pseudoview.js): ← drawn larger in the text, the Text / Blocks switch, and
+   the block form, after the exam reference sheet's: a box per statement, and IF, REPEAT, FOR EACH and
+   PROCEDURE holding theirs in a box inside. Colors come from the page's tokens, so they follow the theme. */
+.pc-ar { display: inline-block; transform: scale(1.5); transform-origin: 50% 55%; }
+
+.pc { display: grid; gap: 8px; min-width: 0; }
+.pc-seg { justify-self: end; display: inline-flex; gap: 2px; padding: 2px; background: var(--soft, #f4f5f7); border: 1px solid var(--line, #d9dde2); border-radius: 8px; } /* like the calculator's (app.css .calc-seg) */
+.pc-seg button { min-height: 28px; padding: 0 12px; font: 600 13px system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--ink-2, #5b6470); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.pc-seg button::before { content: attr(data-label); }
+.pc-seg button:hover { color: var(--ink, #16191d); }
+.pc-seg button[aria-pressed="true"] { color: var(--ink, #16191d); background: var(--bg, #fff); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.pc-seg button:focus-visible { outline: 2px solid var(--accent, #2257d6); outline-offset: 1px; }
+/* a choice is shown the way the teacher wrote it (clicking in it picks it), and so is the maker's read view of a prompt */
+:is(.choice, .r-choice, .r-choices li, .qe-pview) .pc-seg { display: none; }
+.pc > .md-code, .pc > .pc-blocks { min-width: 0; }
+.pc > [hidden] { display: none !important; } /* the view not shown, on pages whose pre and div styles would show it */
+
+.pc-blocks {
+  --pc-cmp: color-mix(in srgb, var(--accent, #2257d6) 10%, var(--bg, #fff));
+  --pc-cmp-edge: color-mix(in srgb, var(--accent, #2257d6) 18%, var(--line, #d9dde2));
+  --pc-in: color-mix(in srgb, var(--accent, #2257d6) 4%, var(--bg, #fff));
+  --pc-edge: color-mix(in srgb, var(--accent, #2257d6) 12%, var(--line, #d9dde2));
+  --pc-bx: color-mix(in srgb, var(--accent, #2257d6) 7%, var(--soft, #f4f5f7));
+  --pc-arrow: color-mix(in srgb, var(--accent, #2257d6) 25%, var(--ink, #16191d));
+  position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 12px; overflow-x: auto;
+  background: var(--soft, #f4f5f7); border-radius: 6px; color: var(--ink, #16191d);
+  font: 14px/24px var(--mono, ui-monospace, 'Cascadia Mono', Consolas, monospace);
+}
+/* long lines scroll inside the box, as the text does */
+.pc-st, .pc-hd, .pc-ex { white-space: pre; }
+.pc-st { display: flex; align-items: center; gap: 8px; padding: 4px 12px; background: var(--bg, #fff); border: 1px solid var(--pc-edge); border-radius: 10px; }
+.pc-cmp { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px 12px; background: var(--pc-cmp); border: 1px solid var(--pc-cmp-edge); border-radius: 14px; }
+.pc-hd { display: flex; align-items: center; gap: 8px; }
+.pc-in { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; min-height: 40px; min-width: 48px; margin-left: 16px; padding: 8px; background: var(--pc-in); border-radius: 10px; }
+.pc-ex { display: flex; align-items: center; gap: 8px; }
+.pc-w { font-weight: 650; }
+.pc-bx { display: inline-block; padding: 0 6px; background: var(--pc-bx); border-radius: 4px; }
+.pc-hd .pc-bx, .pc-pl { background: var(--bg, #fff); }
+.pc-bx .pc-bx { background: var(--bg, #fff); border: 1px solid var(--pc-edge); }
+.pc-pl { display: inline-block; padding: 0 10px; border-radius: 999px; }
+.pc-pl .pc-bx { background: var(--pc-bx); }
+.pc-arrow { display: inline-block; position: relative; flex: none; width: 18px; height: 2px; margin: 0 2px 0 8px; background: var(--pc-arrow); border-radius: 1px; vertical-align: middle; }
+.pc-arrow::before { content: ""; position: absolute; left: -7px; top: -4px; border-top: 5px solid transparent; border-bottom: 5px solid transparent; border-right: 8px solid var(--pc-arrow); }
+/* the code colors where the page has them (app.css), else the report's (report-view.css) */
+.pc-blocks .sy-k { color: var(--sy-k, var(--tk-keyword, #0033b3)); }
+.pc-blocks .sy-c { color: var(--sy-c, var(--tk-control, #0033b3)); }
+.pc-blocks .sy-s { color: var(--sy-s, var(--tk-string, #067d17)); }
+.pc-blocks .sy-n { color: var(--sy-n, var(--tk-number, #1750eb)); }
+.pc-blocks .sy-f { color: var(--sy-f, var(--tk-fn, #00627a)); }
+.pc-blocks .sy-i { color: var(--sy-i, var(--tk-ident, inherit)); }
+.pc-blocks .sy-m { color: var(--sy-m, var(--tk-comment, #6a6f76)); font-style: italic; }
+/* a phone: smaller, and less room taken by each level of nesting */
+@media (max-width: 520px) {
+  .pc-blocks { gap: 6px; padding: 8px; font-size: 13px; line-height: 22px; }
+  .pc-st { gap: 6px; padding: 3px 8px; }
+  .pc-cmp { gap: 6px; padding: 6px 8px 8px; }
+  .pc-hd { gap: 6px; }
+  .pc-in { gap: 6px; margin-left: 8px; padding: 6px; }
+  .pc-arrow { width: 14px; }
+}

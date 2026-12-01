@@ -56,6 +56,7 @@ function rules(lang, l) {
 const cache = new Map();
 
 function tokens(src, name) {
+  if (window.BQPseudo && window.BQPseudo.isName(name)) return window.BQPseudo.colors(src); // AP CSP pseudocode (pseudo.js)
   const lang = ALIAS[name] || name;
   const l = LANGS[lang];
   if (!l) return [[null, src]];

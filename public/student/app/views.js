@@ -82,7 +82,9 @@ function basicView(q) {
 }
 
 // ---------- predict the output, trace tables, fill in the blanks, written answers ----------
-const codeBlock = (code, lang) => h('pre', { class: 'md-code' }, h('code', { 'data-lang': lang || (S.quiz.language !== 'none' ? S.quiz.language : null), text: code }));
+// Pseudocode gets the Text / Blocks switch (pseudoview.js), kept so the student's pick stays when they come back.
+const codeBlock = (code, lang, id) => (lang === 'pseudocode' && window.BQPseudo && window.BQPseudo.view ? kept(`code:${id}`, () => window.BQPseudo.view(code))
+  : h('pre', { class: 'md-code' }, h('code', { 'data-lang': lang || (S.quiz.language !== 'none' ? S.quiz.language : null), text: code })));
 // A textarea that grows with what's typed; Tab indents when it holds code.
 // The next (dir 1) or previous (dir -1) thing Tab would reach outside box.
 function focusBeyond(box, dir) {
@@ -149,7 +151,7 @@ function growArea(attrs, value, onChange, codeLike) {
 
 function outputView(q) {
   const ta = growArea({ id: q.id + '-out', rows: 4, maxlength: '5000' }, S.answers[q.id], (v) => setAnswer(q.id, v.trim() ? v : undefined), true);
-  return h('div', { class: 'qview' }, metaRow(q, KIND.output), prompt(q), codeBlock(q.code, q.codeLang),
+  return h('div', { class: 'qview' }, metaRow(q, KIND.output), prompt(q), codeBlock(q.code, q.codeLang, q.id),
     h('label', { class: 'field', for: q.id + '-out' }, h('span', { class: 'field-label', text: 'Output' }), ta));
 }
 
@@ -176,7 +178,7 @@ function traceView(q) {
       });
       return h('td', {}, input);
     })))));
-  return h('div', { class: 'qview' }, metaRow(q, KIND.trace), prompt(q), q.code ? codeBlock(q.code, q.codeLang) : null,
+  return h('div', { class: 'qview' }, metaRow(q, KIND.trace), prompt(q), q.code ? codeBlock(q.code, q.codeLang, q.id) : null,
     h('div', { class: 'trace-wrap' }, table));
 }
 
@@ -186,7 +188,7 @@ function fillView(q) {
   const inputs = [];
   const pieces = q.code.split(/_{3,}/);
   pieces.forEach((seg, i) => {
-    if (seg) pre.append(h('code', { 'data-lang': q.codeLang, text: seg }));
+    if (seg) pre.append(h('code', { 'data-lang': q.codeLang, text: q.codeLang === 'pseudocode' && window.BQPseudo ? window.BQPseudo.display(seg) : seg }));
     if (i === pieces.length - 1) return;
     const input = h('input', { class: 'blank', autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', maxlength: '500', 'aria-label': `Blank ${i + 1}` });
     input.value = cur[i] || '';
