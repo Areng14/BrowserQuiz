@@ -25,12 +25,12 @@ A self-hosted quiz and exam app for CS and math classes.
 - **Corrections.** After an exam, students redo what they missed and earn back points.
 - **Calculator.** Turn on a scientific or graphing calculator for a quiz.
 - **Student tools.** Scratchpad, highlighting, mark for review, cross out choices and dark mode. Works
-  with a keyboard and screen readers.
+  with a keyboard and screen readers. Designed to feel similar to Bluebook.
 - **Multiple teachers.** Each teacher only sees their own quizzes, classes and results.
 
 ## Question types
 
-- **Multiple choice.** One correct choice.
+- **Multiple choice.** One correct choice. You know what this is.
 - **Select-all.** Several correct choices: all or nothing, or partial credit.
 - **Short answer.** A list of accepted answers, or a pattern like `/^(binary|bin) search$/`. Numbers match
   by value (3.5, 3.50, 7/2).
@@ -56,23 +56,11 @@ points. Prompts can show diagrams and graphs, in the student's light or dark col
 - Student code runs in its own sandbox on the server, with no internet.
 - Each teacher's quizzes and students' data are encrypted with their own key. Whoever hosts it can't
   read them.
-- Five rounds of security testing.
+- Audited by Claude Security and patched.
 
 The details are in [docs/security.md](docs/security.md).
 
 ## Quick start
-
-**No install:** deploy your own copy on Railway (about $5 a month after the free trial).
-
-[![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/fMUAh_?referralCode=dP9ijG&utm_medium=integration&utm_source=button&utm_campaign=generic)
-
-1. Pick a password (10+ characters) when it asks.
-2. Wait a few minutes for the first build.
-3. Open the `app` service's address and sign in at `/teacher` as `admin`.
-
-More in [docs/setup.md](docs/setup.md#hosting-on-railway).
-
-**On your own server:** you need Docker.
 
 1. Get the code:
 
