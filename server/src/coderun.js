@@ -6,17 +6,25 @@ const T = require('../../public/teacher/types.js');
 const { checkValue, QuizError, normOutput, putVars } = require('./quizfile');
 const { autoRubric } = require('./rubric');
 const B = require('./bans');
+const { AsyncLocalStorage } = require('node:async_hooks');
 
 const MAX_CONCURRENT = Math.max(1, Number(process.env.RUNNER_CONCURRENCY) || 4);
 let active = 0;
 const runs = [];
 const waiting = [];
 const later = [];
+let runsInRow = 0;
 
 // Urgent: a student's Run, which they sit waiting for, goes ahead of grading (that can wait), so a flood of
 // submissions never keeps a classmate's Run waiting for more than one job. Runs go in the order they came,
-// so a class clicking Run at once doesn't leave the first to click waiting for all the rest. 'low': the quiz
-// maker's search for tests that miss a mistake, after everything else.
+// so a class clicking Run at once doesn't leave the first to click waiting for all the rest. Still, every
+// fourth slot goes to grading when it's waiting, so a stream of Runs can't hold it up for good. 'low': the
+// quiz maker's search for tests that miss a mistake, after everything else.
+function nextInLine() {
+  if (runs.length && (!waiting.length || runsInRow < 3)) { runsInRow++; return runs.shift(); }
+  runsInRow = 0;
+  return waiting.shift() || later.shift();
+}
 async function withSlot(fn, urgent) {
   if (active >= MAX_CONCURRENT) await new Promise((resolve) => (urgent === 'low' ? later : urgent ? runs : waiting).push(resolve));
   active++;
@@ -24,8 +32,32 @@ async function withSlot(fn, urgent) {
     return await fn();
   } finally {
     active--;
-    const next = runs.shift() || waiting.shift() || later.shift();
+    const next = nextInLine();
     if (next) next();
+  }
+}
+
+// Whose jobs these are, for the ones that come from a teacher (asOwner): one teacher's checks, previews and
+// uploads hold at most OWNER_SLOTS of the runner's slots at a time, and wait their turn for one beyond that
+// before they join the queue, so a quiz with hundreds of tests can't keep every other class's grading waiting.
+const owner = new AsyncLocalStorage();
+const OWNER_SLOTS = Math.max(1, Math.floor(MAX_CONCURRENT / 2));
+const owners = new Map(); // key -> { active, queue }
+function asOwner(key, fn) { return owner.run(key, fn); }
+async function ownerTurn(fn) {
+  const key = owner.getStore();
+  if (!key) return fn();
+  let o = owners.get(key);
+  if (!o) owners.set(key, (o = { active: 0, queue: [] }));
+  if (o.active >= OWNER_SLOTS) await new Promise((resolve) => o.queue.push(resolve));
+  o.active++;
+  try {
+    return await fn();
+  } finally {
+    o.active--;
+    const next = o.queue.shift();
+    if (next) next();
+    else if (!o.active) owners.delete(key);
   }
 }
 
@@ -82,7 +114,7 @@ async function runnerHealthy() {
 async function callRunner(job, timeMs, memoryMb, urgent, stale) {
   const url = (process.env.RUNNER_URL || '').replace(/\/$/, '');
   if (!url) { const e = new Error('The code runner is not set up.'); e.code = 'runner_offline'; throw e; }
-  return withSlot(async () => {
+  return ownerTurn(() => withSlot(async () => {
     if (stale && stale()) return null;
     let res;
     try {
@@ -97,7 +129,7 @@ async function callRunner(job, timeMs, memoryMb, urgent, stale) {
     }
     if (!res.ok) { const err = new Error(`The code runner answered ${res.status}.`); err.code = 'runner_offline'; throw err; }
     return res.json();
-  }, urgent);
+  }, urgent));
 }
 
 const isJsLang = (lang) => lang === 'javascript' || lang === 'typescript';
@@ -373,4 +405,4 @@ async function checkOutputs(quiz) {
   if (problems.length) throw new QuizError('The output check failed:\n- ' + problems.slice(0, 20).join('\n- '));
 }
 
-module.exports = { runSamples, gradeCode, checkReferences, checkSolutions, checkOutputs, runJob, runnerConfigured, runnerHealthy, runnerLanguages, knownLanguages, missingLanguages, studentLanguages };
+module.exports = { asOwner, runSamples, gradeCode, checkReferences, checkSolutions, checkOutputs, runJob, runnerConfigured, runnerHealthy, runnerLanguages, knownLanguages, missingLanguages, studentLanguages };

@@ -121,7 +121,7 @@ setInterval(() => tx(() => {
       if (!quiz) continue;
       try {
         const t = a.result && quiz.questions.some(isRun) ? totals(a.result, quiz, a.answers, a.layout) : null;
-        if (!a.result || (t && (t.failed || t.pending))) gradeAttempt(a, quiz).catch(() => {});
+        if (!a.result || (t && (t.failed || t.pending))) gradeAttempt(a, quiz, false, true).catch(() => {});
       } catch (e) { console.error('sweep', a.id, e); }
     }
   }
@@ -166,7 +166,7 @@ function resume(ownerId) {
     OR (grading IS NULL AND (result LIKE '%"pending"%' OR result LIKE '%"error"%')))${mine}`).all(...args)) {
     const a = load(row.id);
     const quiz = a && quizOf(q('SELECT quiz_id FROM runs WHERE id = ?').get(row.run_id)); // a locked one waits for its teacher
-    if (quiz) gradeAttempt(a, quiz).catch((e) => console.error('regrade failed', a.id, e.message));
+    if (quiz) gradeAttempt(a, quiz, false, true).catch((e) => console.error('regrade failed', a.id, e.message));
   }
 }
 resume(null);
