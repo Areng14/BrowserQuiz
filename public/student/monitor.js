@@ -12,6 +12,8 @@
   const TYPING_MAX_CPS = 15;
 
   const norm = (s) => String(s || '').replace(/\r\n?/g, '\n');
+  // when, on the page's steady clock: typing sent after time ran out counts only up to then (server: late.js)
+  const steady = () => Math.round(performance.now());
 
   // ---------- what else is on the page ----------
   // Extensions can't be listed from a page, but two kinds leave marks that a page can see.
@@ -487,6 +489,7 @@
       // holdAnswers: not now (the quiz is paused); they stay dirty and go once it isn't
       if (this.answersDirty && this.opts.getAnswers && !(this.opts.holdAnswers && this.opts.holdAnswers())) {
         payload.answers = this.opts.getAnswers();
+        if (this.opts.getChanges) payload.changed = this.opts.getChanges(); // when each one changed (app/answers.js)
         this.answersDirty = false;
       }
       const sentAt = Date.now();
@@ -519,7 +522,7 @@
       const key = questionId + ' ' + lang;
       if (this.lastText.get(key) === text || this.edits.length >= 5000) return;
       this.lastText.set(key, text);
-      this.edits.push({ q: questionId, l: lang, t: Date.now(), init: text.slice(0, 100000) });
+      this.edits.push({ q: questionId, l: lang, t: Date.now(), p: steady(), init: text.slice(0, 100000) });
     }
 
     // Code editor telemetry: every edit delta (for typing replay), bulk inserts, inhuman typing speed.
@@ -536,7 +539,7 @@
           return [c.rangeOffset, c.rangeLength, c.text];
         });
         if (this.edits.length < 5000) {
-          this.edits.push({ q: questionId, l: lang, t: now, ch, u: e.isUndoing ? 1 : 0, r: e.isRedoing ? 1 : 0, f: e.isFlush ? 1 : 0 });
+          this.edits.push({ q: questionId, l: lang, t: now, p: steady(), ch, u: e.isUndoing ? 1 : 0, r: e.isRedoing ? 1 : 0, f: e.isFlush ? 1 : 0 });
           this.lastText.set(questionId + ' ' + lang, editor.getValue());
         }
         if (!this.armed || e.isFlush || e.isUndoing || e.isRedoing) return;
@@ -572,7 +575,7 @@
         let e = 0;
         while (e < before.length - s && e < after.length - s && before[before.length - 1 - e] === after[after.length - 1 - e]) e++;
         if (this.edits.length < 5000) {
-          this.edits.push({ q: questionId, l: lang, t: now, ch: [[s, before.length - s - e, after.slice(s, after.length - e)]] });
+          this.edits.push({ q: questionId, l: lang, t: now, p: steady(), ch: [[s, before.length - s - e, after.slice(s, after.length - e)]] });
           this.lastText.set(questionId + ' ' + lang, after);
         }
         before = after;

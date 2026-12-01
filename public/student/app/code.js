@@ -5,7 +5,7 @@ import { errorText, h } from './dom.js';
 import { markIcon } from './theme.js';
 import { editorTheme, loadMonaco } from './monaco.js';
 import { colorize } from './syntax.js';
-import { codeAnswer, serializeAnswers, setAnswer, takeParts } from './answers.js';
+import { changesOut, codeAnswer, serializeAnswers, setAnswer, takeParts } from './answers.js';
 import { renderQuestion } from './quiz.js';
 import { mdOpts, metaRow, notTabbable, prompt, sharedBlock } from './marks.js';
 import { leaveHint, tabOut } from './views.js';
@@ -160,7 +160,7 @@ function confirmFinishParts(n, then) {
     move.disabled = true;
     try {
       if (cfg.preview) S.locked = n;
-      else { const r = await api.partDone(n, serializeAnswers()); S.locked = r.locked; takeParts(r.parts); }
+      else { const r = await api.partDone(n, serializeAnswers(), changesOut()); S.locked = r.locked; takeParts(r.parts); }
       if (S.monitor) S.monitor.answersDirty = false;
     } catch (e) {
       if (e.code === 'other_tab') { backdrop.remove(); release(false); return otherTab(); }

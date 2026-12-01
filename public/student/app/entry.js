@@ -4,7 +4,7 @@ import { BQ, CODE_ALPHABET, ERRORS, IN_SEB, PARTS, S, api, cfg, resetState } fro
 import { demoHint, enterFullscreen, errorText, exitFullscreen, h, keysHeld, mount, plural, toast } from './dom.js';
 import { icon, isDark, svgEl, themeButton } from './theme.js';
 import { loadMonaco } from './monaco.js';
-import { missingPart, onBeat, onBeatError, partsFor, restoreAnswers, serializeAnswers, takeUnsent } from './answers.js';
+import { changesOut, missingPart, onBeat, onBeatError, partsFor, restoreAnswers, serializeAnswers, takeUnsent } from './answers.js';
 import { screenQuiz } from './quiz.js';
 import { loadScratch } from './scratch.js';
 import { loadMarks, marksIn, mdOpts } from './marks.js';
@@ -530,6 +530,7 @@ function makeMonitor(fsOk) {
     fullscreen: fsOk,
     keysHeld: () => keysHeld && !!document.fullscreenElement,
     getAnswers: serializeAnswers,
+    getChanges: changesOut,
     holdAnswers: () => !!S.pausedAt, // the server doesn't take them while the quiz is paused
     getView: currentView,
     wantsParts: missingPart,
