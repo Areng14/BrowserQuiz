@@ -45,7 +45,7 @@ const buf = load(target);
 const TOP = ['format', 'title', 'timeLimitMin', 'shuffleQuestions', 'shuffleChoices', 'language', 'integrity', 'directions', 'shared', 'sections', 'questions',
   'calculator', 'lockParts', 'pools', 'turnInEarly'];
 const QKEYS = ['id', 'type', 'name', 'prompt', 'points', 'image', 'imageAlt', 'shared', 'explanation', 'answer', 'caseSensitive', 'choices', 'shuffleChoices', 'partialCredit', 'mode', 'languages',
-  'language', 'code', 'columns', 'rows', 'given',
+  'language', 'code', 'columns', 'rows', 'given', 'input', 'traceLine',
   'signature', 'class', 'types', 'tests', 'reference', 'compare', 'noRun', 'limits', 'rubric', 'ban', 'starter', 'support',
   'pool', 'vars', 'calculator', 'form', 'tolerance', 'window', 'step', 'tools'];
 function near(word, list) {
@@ -110,7 +110,13 @@ for (const q of quiz.questions) {
 for (const w of warnings) console.log('warning: ' + w);
 
 // ---------- --run: reference solutions against every test, on this computer ----------
-const needsRun = quiz.questions.some((q) => q.type === 'code' || q.type === 'output' || (q.type === 'fill' && q.run));
+// Pseudocode ran above, in the validation (server/src/pseudo): what it worked out
+for (const [i, q] of quiz.questions.entries()) {
+  if (q.language !== 'pseudocode' || q.vars) continue;
+  if (q.type === 'output') console.log(`question ${i + 1} displays: ${JSON.stringify(q.answer)}`);
+  if (q.type === 'trace' && q.code) console.log(`question ${i + 1} rows: ${q.rows.map((r) => r.join(' | ')).join('; ')}`);
+}
+const needsRun = quiz.questions.some((q) => q.type === 'code' || (q.type === 'output' && q.language !== 'pseudocode') || (q.type === 'fill' && q.run));
 if (!run) {
   console.log('VALID' + (needsRun ? ' (add --run to run the code: reference solutions and output questions)' : ''));
   process.exit(0);
@@ -120,7 +126,7 @@ const tools = { java: has('javac') && has('java'), python: has('python3'), javas
 const MISSING = { java: 'no JDK', python: 'no python3', c: 'no gcc', cpp: 'no g++', go: 'no go', rust: 'no rustc', csharp: 'C# needs the runner' };
 const outputsSkipped = [];
 for (const [i, q] of quiz.questions.entries()) {
-  if (q.type === 'output' && !tools[q.language]) { outputsSkipped.push(i); console.log(`skipped: question ${i + 1} output (${MISSING[q.language]} here; the server runs it on upload)`); }
+  if (q.type === 'output' && q.language !== 'pseudocode' && !tools[q.language]) { outputsSkipped.push(i); console.log(`skipped: question ${i + 1} output (${MISSING[q.language]} here; the server runs it on upload)`); }
   for (const lang of Object.keys(q.reference || {})) {
     if (!tools[lang]) {
       delete q.reference[lang];
@@ -191,7 +197,7 @@ const { checkReferences, checkOutputs } = require('../server/src/coderun.js');
 let ok = true;
 try {
   await checkOutputs({ questions: quiz.questions.map((q, i) => (outputsSkipped.includes(i) ? { type: 'skip' } : q)) });
-  for (const [i, q] of quiz.questions.entries()) if (q.type === 'output' && !outputsSkipped.includes(i)) console.log(`question ${i + 1} prints: ${JSON.stringify(q.answer)}`);
+  for (const [i, q] of quiz.questions.entries()) if (q.type === 'output' && q.language !== 'pseudocode' && !outputsSkipped.includes(i)) console.log(`question ${i + 1} prints: ${JSON.stringify(q.answer)}`);
   await checkReferences(quiz);
   let n = 0;
   for (const q of quiz.questions) if (q.type === 'code' || (q.type === 'fill' && q.run)) n += Object.keys(q.reference).length * (q.tests.sample.length + q.tests.hidden.length);

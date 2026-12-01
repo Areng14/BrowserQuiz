@@ -62,7 +62,7 @@ function studentLanguages(qq) {
 // The languages a question needs the runner to have, that it doesn't: [] when it has them (or isn't known)
 function missingLanguages(have, qq) {
   if (!have) return [];
-  const need = qq.type === 'output' || (qq.type === 'fill' && qq.run) ? [qq.language]
+  const need = (qq.type === 'output' && qq.language !== 'pseudocode') || (qq.type === 'fill' && qq.run) ? [qq.language]
     : qq.type === 'code' ? [...(qq.languagesAny ? [] : qq.languages), ...Object.keys(qq.reference || {})] : [];
   return [...new Set(need)].filter((l) => l && !have.includes(l));
 }
@@ -351,7 +351,7 @@ async function runJob(q, lang, code, tests, timeMs, stale) {
 async function checkOutputs(quiz) {
   const problems = [];
   for (const [i, q] of quiz.questions.entries()) {
-    if (q.type !== 'output') continue;
+    if (q.type !== 'output' || q.language === 'pseudocode') continue; // pseudocode runs in quizfile.js
     // With random values, every row is run and has to print its own answer.
     for (const [r, row] of (q.vars || [null]).entries()) {
       const v = row ? putVars(q, row) : q;
