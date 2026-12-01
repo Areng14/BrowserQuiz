@@ -17,6 +17,7 @@ const Parts = require('./parts');
 const Pause = require('./pause');
 const { storeEdits } = require('./edits');
 const Tabs = require('./tabs'); // one tab per attempt
+const Late = require('./late'); // answers typed offline before time ran out
 const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookies, setCookie, json, readJson, limiter, send, sha256, newToken, sleep } = require('./http');
 
 const PEPPER = process.env.ID_PEPPER || '';
@@ -285,14 +286,16 @@ function runInfoBase(run, quiz) {
 const ANSWER_GRACE_MS = 10000;
 // Events the client couldn't send when they happened (offline, or the request was blocked) arrive with a
 // heartbeat or the turn-in, oldest first. Each keeps the time it happened (after the last good heartbeat,
-// in order), so leaving five times while offline is five strikes, not one burst.
-function takeLate(a, quiz, late, now) {
+// in order), so leaving five times while offline is five strikes, not one burst. upTo: only those from
+// before then (an attempt turned in meanwhile: late.js).
+function takeLate(a, quiz, late, now, upTo = Infinity) {
   if (!Array.isArray(late)) return;
   let at = Math.min(now, a.lastBeat || 0);
   for (const e of late.slice(0, 50)) {
     if (!Array.isArray(e) || !Object.hasOwn(store.CLIENT_EVENTS, e[0])) continue;
     const agoMs = Math.max(0, Number(e[2]) || 0);
     at = Math.min(now, Math.max(at, now - agoMs));
+    if (at > upTo) break;
     const ago = Math.round(agoMs / 1000);
     const d = eventDetail(a, quiz, e[0], e[1]);
     if (d === null) continue;
@@ -305,11 +308,13 @@ const pastDeadline = (a, now) => !!a.deadline && now > a.deadline + ANSWER_GRACE
 // when a timed exam can be turned in: the class's normal time, or their own deadline if that's sooner
 const turnInAt = (a) => (a.deadline ? Math.min(a.deadline, (a.layout && a.layout.turnInAt) || a.deadline) : 0);
 
-function submit(a, quiz, answers, why) {
+// late: the page's turn-in, for what it sent that isn't taken here (answers changed before time ran out, late.js)
+function submit(a, quiz, answers, why, late) {
   if (a.status !== 'active') return;
   const now = Date.now();
   const clk = Pause.clock(a, a.pausedAt, now); // held while the quiz is paused
   if (answers && !pastDeadline(a, clk) && Pause.taking(a.pausedAt, now)) a.answers = keepLocked(quiz, a, cleanAnswers(quiz, a.layout, answers), clk);
+  if (late) late();
   if (a.deadline && clk > a.deadline + 30000 && why === 'student') store.record(a, 'late-submit', Math.round((now - a.deadline) / 1000) + 's late', quiz);
   store.back(a, now); // turned in while out of the window: the time away stops here
   a.status = 'submitted';
@@ -622,6 +627,7 @@ module.exports = function studentRoutes(r) {
         // Over the budget: answered the same, nothing stored.
         live = W.isWatched(a.runId, now) ? { beatMs: W.FAST_BEAT_MS } : {};
       } else if (store.watched(a)) tx(() => { // in the quiz, or waiting for its start in lockdown
+        const quietFrom = Math.max(a.lastBeat || 0, a.answersAt || 0); // the server's last word from it (late.js)
         // what it stores (late events, the mouse trail, typing, the attempt) is one write to disk, not one each
         takeLate(a, quiz, body.late, now);
         if (a.beatLost) store.logEvent(a, 'reconnect', 'info', Math.round((now - a.lastBeat) / 1000) + 's offline');
@@ -650,7 +656,6 @@ module.exports = function studentRoutes(r) {
         if (body.answers || (Array.isArray(body.edits) && body.edits.length)) a.workedAt = now;
         const idle = Number(body.idleMs);
         if (Number.isFinite(idle)) a.activeAt = now - Math.min(Math.max(0, idle), 3600000);
-        storeEdits(a, body.edits, now);
         // Time on each question: the stretch since the last heartbeat goes to the question that was on
         // screen then, if the quiz had focus. Gaps (offline, asleep) count 30s at most.
         const order = a.layout && Array.isArray(a.layout.order) ? a.layout.order : [];
@@ -667,9 +672,13 @@ module.exports = function studentRoutes(r) {
         const clk = Pause.clock(a, a.pausedAt, now);
         if (body.answers && !Pause.taking(a.pausedAt, now)) held = true;
         else if (body.answers && !(a.deadline && clk > a.deadline)) { a.answers = keepLocked(quiz, a, cleanAnswers(quiz, a.layout, body.answers), clk); a.answersAt = now; }
+        // and what wasn't taken: answers to a part that locked, or after time ran out, changed before then
+        storeEdits(a, Late.take(a, quiz, body, quietFrom, now).edits, now);
         }
         store.save(a);
       });
+      // turned in while the page was offline (time ran out, the teacher ended it): what it typed in time
+      else if (a.status === 'submitted' && allow(a.id, now)) tx(() => Late.afterTurnIn(a, quiz, body, now, (upTo) => takeLate(a, quiz, body.late, now, upTo), storeEdits));
       // done: the attempt was turned in elsewhere (the teacher ended it). Integrity never shows here.
       const notice = a.status !== 'submitted' ? store.notices.get(run.id) : null; // the teacher's message to everyone
       const note = a.status !== 'submitted' ? store.notes.get(a.id) : null; // and to this student
@@ -716,6 +725,7 @@ module.exports = function studentRoutes(r) {
     const { a, run, quiz } = current(req, { mustBeOpen: false });
     if (!a.practice) throw new HttpError(404, 'not_found');
     if (a.status !== 'submitted') throw new HttpError(409, 'not_submitted');
+    a.reviewSeen = true; // answers sent late aren't taken after this (late.js)
     const until = Date.now() + 30000;
     while (Date.now() < until && (!a.result || totals(a.result, quiz, a.answers, a.layout).pending)) await sleep(500);
     const student = q('SELECT bq_name(name, id, roster_id) AS name FROM roster_students WHERE id = ?').get(a.studentId);
@@ -749,12 +759,14 @@ module.exports = function studentRoutes(r) {
     if (a.status !== 'active') throw new HttpError(403, 'run_closed');
     Tabs.check(a, req);
     if (!locks(quiz, a.layout)) throw new HttpError(400, 'not_locked');
+    const quietFrom = Math.max(a.lastBeat || 0, a.answersAt || 0); // the server's last word from it (late.js)
     const n = Number(body.part);
     if (!Number.isInteger(n) || n < 1 || n > partsOf(quiz, a.layout).count) throw new HttpError(400, 'bad_part');
     // Timed parts move on when their time is up, not before (a page's clock can run a few seconds ahead)
     const clk = Pause.clock(a, a.pausedAt);
     if (Parts.timed(quiz, a.layout) && n > Parts.over(a, clk + 5000)) throw new HttpError(403, 'not_yet');
     if (body.answers && !pastDeadline(a, clk) && Pause.taking(a.pausedAt)) { a.answers = keepLocked(quiz, a, cleanAnswers(quiz, a.layout, body.answers), clk); a.answersAt = Date.now(); }
+    Late.take(a, quiz, { answers: body.answers, changed: body.changed, clock: body.clock }, quietFrom, Date.now()); // a part that locked while offline
     a.layout.locked = Math.max(a.layout.locked || 0, n);
     store.save(a);
     json(res, 200, { locked: a.layout.locked, parts: openParts(quiz, a) });
@@ -773,15 +785,21 @@ module.exports = function studentRoutes(r) {
     if (a.status === 'active' && run.mode !== 'practice' && Parts.timed(quiz, a.layout) && Array.isArray(a.layout.partEnds)
       && Parts.over(a, clk + 15000) < a.layout.partEnds.length - 1 && clk < turnInAt(a) - 15000) throw new HttpError(403, 'not_yet');
     tx(() => { // the turn-in and what came with it: one write to disk, as the whole class turns in at once
+      const now = Date.now();
       if (a.status === 'active') {
-        const now = Date.now();
+        const quietFrom = Math.max(a.lastBeat || 0, a.answersAt || 0); // the server's last word from it (late.js)
         // events the page couldn't send (offline, or its requests blocked) come with the turn-in
         if (store.watched(a)) takeLate(a, quiz, body.late, now);
-        storeEdits(a, body.edits, now); // the last few seconds of typing, for the replay
         // and the time since the last heartbeat, on the question that was on screen then
         if (a.viewQ && a.viewAt) { if (!a.qTime) a.qTime = {}; a.qTime[a.viewQ] = (a.qTime[a.viewQ] || 0) + Math.min(Math.max(0, now - a.viewAt), 30000); a.viewQ = null; }
+        submit(a, quiz, body.answers, 'student', () => {
+          // answers changed before time ran out that came after it, and the last few seconds of typing, for the replay
+          storeEdits(a, Late.take(a, quiz, body, quietFrom, now).edits, now);
+          a.lastBeat = now; // heard from at its own turn-in: nothing sent after can claim the time before
+        });
+      } else if (a.status === 'submitted' && allow(a.id, now)) { // turned in while it was offline: what it typed in time
+        Late.afterTurnIn(a, quiz, body, now, (upTo) => takeLate(a, quiz, body.late, now, upTo), storeEdits);
       }
-      submit(a, quiz, body.answers, 'student');
     });
     json(res, 200, { ok: true });
   });

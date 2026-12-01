@@ -298,13 +298,14 @@ async function pool(list, fn) {
 async function gradeAttempts(quiz, attempts, G, store, progress, cred) {
   const model = await modelFor(cred);
   const work = [];
-  for (const a of attempts) for (const w of jobsFor(quiz, a, G)) work.push({ a, ...w });
+  // (with the answer as graded: one that changed meanwhile, sent late (late.js), isn't given the old one's grade)
+  for (const a of attempts) for (const w of jobsFor(quiz, a, G)) work.push({ a, ...w, was: JSON.stringify((a.answers || {})[w.qq.id]) });
   const out = { total: work.length, graded: 0, failed: 0, errors: [] };
   if (progress) progress(out);
-  await pool(work, async ({ a, qq, job }) => {
+  await pool(work, async ({ a, qq, job, was }) => {
     try {
       const { out: verdict, model: used } = await grade(qq, job, cred, model);
-      if (a.status !== 'submitted' || !a.result) return; // reset or regraded meanwhile
+      if (a.status !== 'submitted' || !a.result || JSON.stringify((a.answers || {})[qq.id]) !== was) return; // reset, regraded or answered again meanwhile
       const now = (a.result.manual || {})[qq.id];
       if (now && now.reviewed) return; // graded meanwhile (by hand or a pasted CSV): it was waiting when the job started
       a.result.manual = Object.assign({}, a.result.manual, { [qq.id]: toManual(qq, job, verdict, used, job.auto) });
