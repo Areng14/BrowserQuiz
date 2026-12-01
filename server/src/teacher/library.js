@@ -172,7 +172,7 @@ function questionPrompt() {
   let n = 1;
   // not the quiz-wide settings (pools, sections, turning in early): one question has none of them
   const section = (text, from, to) => text.slice(0, text.indexOf(from)) + text.slice(text.indexOf(to));
-  const rules = [section(part('## 3. Difficulty', '## 7. Images'), '**The whole quiz**', '**Every question**'), part('## 8. Check your work', '## 9. Your answer')].join('\n\n')
+  const rules = [section(part('## 3. Difficulty', '## 8. Check your work'), '**The whole quiz**', '**Every question**'), part('## 8. Check your work', '## 9. Your answer')].join('\n\n')
     .replace(/^## \d+\. /gm, () => `## ${++n}. `);
   const { pool, ...sample } = JSON.parse(readRel('examples/sample-exam/quiz.json')).questions.find((x) => x.type === 'single'); // one question has no pool
   return readRel('server/prompt/question-prompt.md').replace('{{RULES}}', () => rules).replace('{{FORMAT}}', promptFormat)

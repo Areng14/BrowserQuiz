@@ -38,7 +38,6 @@ Before writing, send me one short message and wait for my answer. In it:
     - **Sections:** named parts, like "Part A: Arrays, Part B: Strings".
     - **Timed parts:** each section gets its own minutes, like the SAT. Students stay in a part until
       its time is up, then it locks and the next one starts.
-    - **Shared material:** one passage, table or piece of code that several questions use.
     - **Speed tests:** a code question that needs an efficient solution (Java, Python, JavaScript and
       TypeScript).
     - **Banned methods:** rule out shortcuts on code questions, like a built-in sort.
@@ -105,8 +104,9 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   so don't repeat them in words.
 - **Explanations:** one or two sentences.
 - **Directions:** one line, or none.
-- When several questions use the same case, passage or code, put it in `shared` once and point
-  each question at it, instead of repeating it.
+- When several questions use the same case, passage, table, code or diagram, it always goes in
+  `shared` once, and each of those questions points at it. Never copy it into each prompt, and
+  never leave it in one question for the others to refer to.
 - If a question needs more than this, split it into two questions.
 
 ## 5. Questions
@@ -135,6 +135,11 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
 - Set `"calculator"` (`"scientific"` or `"graphing"`) only if I ask that students get a calculator.
 
 **Every question**
+- Every question makes sense on its own. Students see one question at a time, in a shuffled order,
+  and with question pools some never see the others. So everything a question refers to (a scenario,
+  a table, code, a diagram, "Host A", "Case 2") is in its own prompt or in the `shared` material it
+  points to. Never write "the code above", "as before", "in question 3" or "the same network".
+  A question that only makes sense after another one is a bug.
 - Give every question an `explanation`: why the right answer is right, and for multiple choice,
   the mistake behind the likeliest wrong choice. Students read it after a practice quiz, so teach,
   don't just restate the answer.
@@ -207,15 +212,24 @@ Students should lose points for not knowing the material, never for guessing wha
 - Points match the work: a 10-minute code question is worth more than a 1-minute recall question.
 - The time limit leaves room to check work, about 20% more than the per-question minutes add up to.
 
-## 7. Images
+## 7. Diagrams and images
 
-Use an image only when the question needs one:
-- an image the teacher attached, or
-- a diagram you can draw exactly with code (for example a 2D array grid, a memory diagram or
-  a network diagram drawn with matplotlib).
+Use a diagram or image only when the question needs one.
 
-Put each image in `assets/`, point to it with `"image": "assets/<name>.png"`, and describe it
-in `"imageAlt"`. Never reference an image you aren't including.
+- **Diagrams** (trees, linked lists, memory boxes, arrays, network topologies, circuits, state
+  machines, flowcharts): draw them as SVG in a ```` ```svg ```` block, as the format shows, with its
+  light and dark colors. They stay sharp on every screen and follow the student's dark mode. Put a
+  diagram that several questions use in `shared`.
+- **Copying a diagram from my notes, an old quiz or a picture:** reproduce it exactly. Every node,
+  box, label, value, arrow and its direction, port number, address and line has to be there, in the
+  same place relative to the others. Don't simplify it, tidy it up, rename anything or fill in what
+  you think it shows. Then check it against the original one element at a time. If you can't
+  reproduce it exactly, say so and ask me to attach the picture instead.
+- **Questions about a diagram** only ask about what it shows. A question that needs a value the
+  diagram doesn't have is missing context.
+- **Pictures** (photos, screenshots, anything I attach): put each in `assets/`, point to it with
+  `"image": "assets/<name>.png"`, and describe it in `"imageAlt"`. Never reference an image you
+  aren't including.
 
 ## 8. Check your work before answering
 
@@ -227,6 +241,10 @@ in `"imageAlt"`. Never reference an image you aren't including.
   When you upload, BrowserQuiz runs the references against every test and rejects the quiz if
   any value is wrong.
 - Every `image` path must be a file you put in `assets/`.
+- Read every question on its own, as if it were the only one on screen: does it have everything it
+  needs? If it mentions a case, code, table or diagram, is that in its prompt or in the `shared`
+  material it points to? If two questions use the same context, is it in `shared`?
+- Check every diagram you copied against the original, one node, label and arrow at a time.
 - Reread each question against the limits in "Keep every question short", and cut what's over.
 - Reread every piece of code: it compiles, and it's formatted and named cleanly.
 - Reread the quiz as a student who studied: if a question would stump most of them, make it easier.
