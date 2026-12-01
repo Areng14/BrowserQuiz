@@ -8,6 +8,7 @@ A self-hosted quiz and exam app for CS and math classes.
 - **10 question types.** Multiple choice, select-all, short answer, math, graphing, predict the output,
   trace tables, fill in the blanks, written answers and code.
 - **Quiz maker.** Write the quiz in the built-in editor, or copy a prompt and have an AI write it.
+  **Format** tidies pasted code without changing what it does.
 - **Random values.** The numbers in a question can change for each student, and each one gets their own
   answer.
 - **Question pools.** Each student gets a random few questions from a pool.

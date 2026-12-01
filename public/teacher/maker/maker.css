@@ -294,7 +294,9 @@ th .qe-gridcell { font: 600 13px var(--font); }
 .qe-vref { color: var(--accent); background: color-mix(in srgb, var(--accent) 16%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent); border-radius: 4px; }
 .qe-vref.bad { color: var(--bad); background: color-mix(in srgb, var(--bad) 14%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--bad) 45%, transparent); }
 .qe-vbrace { opacity: 0.4; }
-.qe-vtool { display: inline-flex; align-items: center; gap: 5px; }
+.qe-vtool, .qe-ftool { display: inline-flex; align-items: center; gap: 5px; }
+.qe-fmt-note { margin: 0; color: var(--ink-2); }
+.qe-fmt-note.qe-fmt-bad { color: var(--bad); }
 /* the list of values, under the cursor */
 .qe-vmenu { position: fixed; z-index: 70; font: 14px/1.4 var(--font); color: var(--ink); display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 340px; max-width: calc(100vw - 16px); max-height: 300px; overflow: auto; margin: 0; padding: 6px; list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
 .qe-vopt { display: flex; align-items: center; gap: 12px; min-width: 0; min-height: 36px; padding: 0 10px; border-radius: 6px; cursor: pointer; }

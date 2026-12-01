@@ -67,6 +67,7 @@ const NAMES = {
   trace: 'Table',
   fill: 'TextCursorInput',
   code: 'Code',
+  format: 'ListIndentIncrease', // Format, over a code box in the quiz maker
   essay: 'TextAlignStart',
   section: 'SeparatorHorizontal',
   spark: 'Sparkles', // something an AI writes
