@@ -234,6 +234,18 @@ function cleanCs(text, q) {
   return (out || lines.join('\n').trim()).slice(0, 4000);
 }
 
+// JavaScript's tripwires that went off (harness/bqh.cjs guard): each says so in a record of its own, and every
+// record after that one carries the list so far, so a result that got through brings its hits with it.
+function jsBanHits(records) {
+  const hits = [];
+  for (const r of records) {
+    if (!r || typeof r !== 'object') continue;
+    if (typeof r.ban === 'string') hits.push(r.ban);
+    if (Array.isArray(r.bans)) hits.push(...r.bans.filter((b) => typeof b === 'string'));
+  }
+  return [...new Set(hits)];
+}
+
 // res = runner response. Returns { status, message?, tests: [{ pass, got?, gotSteps?, error? }], printed }
 // at: the number the program gave tests[0] (one run of a job built with more tests: coderun.js, runEach).
 function readResults(q, lang, tests, res, marker, at = 0) {
@@ -250,8 +262,8 @@ function readResults(q, lang, tests, res, marker, at = 0) {
   const { records, printed } = splitOutput(res.stdout, marker);
   // The ban check's facts: the runner's, read from the compiled code (null: it couldn't read it), or in Java
   // and Python the harness's, written first, before any student code ran.
-  const scan = res.scan !== undefined ? B.runnerFacts(res.scan, { lang, marker, D: q.types })
-    : isJs(lang) ? (B.bansFor(q.ban, lang).length ? { hits: records.filter((r) => typeof r.ban === 'string').map((r) => r.ban) } : null)
+  let scan = res.scan !== undefined ? B.runnerFacts(res.scan, { lang, marker, D: q.types })
+    : isJs(lang) ? (B.bansFor(q.ban, lang).length ? { hits: jsBanHits(records) } : null)
     : records.length && records[0].scan ? records[0].scan : null;
   const compile = records.find((r) => r.compile);
   if (compile) return { status: 'compile_error', message: isJs(lang) ? cleanJs(compile.err) : cleanPy(compile.err), scan };
