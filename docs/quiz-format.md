@@ -621,8 +621,8 @@ slow solution can't finish in time. Method mode only.
 - `{ "range": [start, stop, step] }` makes a big `int[]`, `long[]` or `list<int>` when the test
   runs: `start`, `start + step`, ... up to (not including) `stop`, like Python's `range`. `step`
   defaults to 1. At most 10,000,000 numbers. Keep Python questions to 1,000,000 or less.
-- `"speed": true` times the calls, not making the input. `calls` (default 1, at most 100,000)
-  calls the method that many times with the same arguments.
+- `"speed": true` times the calls and writing out what they return, not making the input. `calls`
+  (default 1, at most 100,000) calls the method that many times with the same arguments.
 - At upload, the reference solution runs the test and students get 10 times its time in
   their language, never less than 100 ms. Correct but slower code fails that test with
   "Too slow". Speed tests need a reference solution in every allowed language.

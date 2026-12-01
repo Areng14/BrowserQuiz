@@ -10,11 +10,18 @@ const { gradeAttempt, isRun, cleanAnswers, gradeAuto } = require('../grade');
 const { writeZip } = require('../zip');
 const { quizJsonText } = require('../quiztext');
 const { publicQuiz } = require('../student');
-const { runSamples, gradeCode, checkSolutions, runJob, runnerConfigured, runnerLanguages } = require('../coderun');
+const { asOwner, runSamples, gradeCode, checkSolutions, runJob, runnerConfigured, runnerLanguages } = require('../coderun');
 const { findGaps } = require('../mutants');
 const { audit, requireTeacher } = require('./common');
 const Retention = require('../retention');
 const { checkQuiz, getQuizRow, imagePaths, parseQuizJson, previewLayout, questionPrompt, quizError, quizPrompt, quizSource, retireQuiz, saveQuiz, staleRuns } = require('./library');
+
+// A teacher's own use of the code runner (previews, checks, uploads) goes through asOwner, which keeps it to a
+// share of the runner's slots (coderun.js), and these keep how many of their previews are under way at once.
+const mine = (me) => 't:' + me.id;
+const previewRuns = new Map(); // teacher id -> Runs under way
+const previewGrades = new Set(); // teachers with a preview being graded
+const PREVIEW_RUNS = 2;
 
 module.exports = function quizRoutes(r) {
   r.get('/api/t/overview', (req, res) => {
@@ -49,7 +56,7 @@ module.exports = function quizRoutes(r) {
     try {
       const text = quizJsonText(buf); // a quiz.json, in UTF-8 or UTF-16; null: a .quiz
       parsed = text != null ? { quiz: normalizeQuiz(parseQuizJson(text), new Set()), assets: new Map() } : loadQuizFile(buf);
-      await checkQuiz(parsed.quiz);
+      await asOwner(mine(me), () => checkQuiz(parsed.quiz));
     } catch (e) { return quizError(res, e); }
     const id = saveQuiz(me, parsed.quiz, [...parsed.assets].map(([path, a]) => ({ path, mime: a.mime, bytes: a.bytes })), null);
     audit(me, 'upload-quiz', null, parsed.quiz.title);
@@ -78,7 +85,7 @@ module.exports = function quizRoutes(r) {
         assets.push({ path: p2, mime: imageMime(ext, bytes), bytes });
       }
       quiz = normalizeQuiz(body.quiz, new Set(assets.map((a) => a.path)));
-      await checkQuiz(quiz);
+      await asOwner(mine(me), () => checkQuiz(quiz));
     } catch (e) { return quizError(res, e); }
     const id = saveQuiz(me, quiz, assets, old && old.id);
     audit(me, old ? 'edit-quiz' : 'create-quiz', null, quiz.title);
@@ -152,7 +159,7 @@ module.exports = function quizRoutes(r) {
     if (!(qq.type === 'code' || (qq.type === 'fill' && qq.run))) throw new HttpError(400, 'bad_request');
     busy.add(me.id);
     try {
-      json(res, 200, Object.assign({ status: 'ok' }, await work(qq, me)));
+      json(res, 200, Object.assign({ status: 'ok' }, await asOwner(mine(me), () => work(qq, me))));
     } catch (e) {
       json(res, 200, { status: 'offline' });
     } finally { busy.delete(me.id); }
@@ -239,10 +246,16 @@ module.exports = function quizRoutes(r) {
     const qq = quiz.questions.find((x) => x.id === body.questionId && isRun(x));
     const code = qq && qq.type === 'fill' ? (Array.isArray(body.blanks) ? fillTemplate(qq.code, body.blanks.map((b) => String(b || '').slice(0, 500))) : null) : body.code;
     if (!qq || !qq.languages.includes(body.language) || typeof code !== 'string') throw new HttpError(400, 'bad_request');
+    const going = previewRuns.get(me.id) || 0;
+    if (going >= PREVIEW_RUNS) throw new HttpError(429, 'too_many');
+    previewRuns.set(me.id, going + 1);
     try {
-      json(res, 200, await runSamples(qq, body.language, code.slice(0, 50000)));
+      json(res, 200, await asOwner(mine(me), () => runSamples(qq, body.language, code.slice(0, 50000))));
     } catch (e) {
       json(res, 200, { status: 'error', message: 'Code runner offline.' });
+    } finally {
+      const n = (previewRuns.get(me.id) || 1) - 1;
+      if (n > 0) previewRuns.set(me.id, n); else previewRuns.delete(me.id);
     }
   });
 
@@ -252,24 +265,34 @@ module.exports = function quizRoutes(r) {
     const quiz = store.getQuiz(getQuizRow(me, p.id).id);
     const answers = cleanAnswers(quiz, null, body.answers);
     const auto = gradeAuto(quiz, previewLayout(quiz), answers); // random values: the first row, as the preview shows
-    const questions = await Promise.all(quiz.questions.map(async (qq, i) => {
-      if (qq.type === 'essay') return { n: i + 1, id: qq.id, points: null, max: qq.points, manual: true };
-      if (!isRun(qq)) return { n: i + 1, id: qq.id, points: auto.detail[qq.id].points, max: qq.points };
-      // rubric: points only the teacher can give (items the server can't check)
-      let rubric = qq.rubric.reduce((sum, r2) => sum + r2.points, 0);
-      try {
-        const ans = qq.type === 'fill' ? { language: qq.language, code: fillTemplate(qq.code, answers[qq.id] || []) } : answers[qq.id];
-        const c = await gradeCode(qq, ans);
-        const auto = c.rubric || {};
-        const checked = qq.rubric.filter((r2) => r2.id in auto);
-        rubric -= checked.reduce((sum, r2) => sum + r2.points, 0);
-        const points = c.status === 'done' ? c.score + checked.reduce((sum, r2) => sum + (auto[r2.id] ? r2.points : 0), 0) : null;
-        return { n: i + 1, id: qq.id, points: points == null ? null : Math.round(points * 100) / 100, max: qq.points, rubric };
-      } catch (e) {
-        return { n: i + 1, id: qq.id, points: null, max: qq.points, rubric };
-      }
-    }));
+    if (previewGrades.has(me.id)) throw new HttpError(429, 'too_many');
+    previewGrades.add(me.id);
+    let questions;
+    try {
+      questions = await asOwner(mine(me), () => gradePreview(quiz, answers, auto));
+    } finally { previewGrades.delete(me.id); }
     const score = Math.round(questions.reduce((sum, x) => sum + (x.points || 0), 0) * 100) / 100;
     json(res, 200, { ok: true, score, max: quiz.questions.reduce((sum, qq) => sum + qq.points, 0), questions });
   });
 };
+
+// The preview's turned-in quiz, each question's points (code questions graded by running them).
+function gradePreview(quiz, answers, auto) {
+  return Promise.all(quiz.questions.map(async (qq, i) => {
+    if (qq.type === 'essay') return { n: i + 1, id: qq.id, points: null, max: qq.points, manual: true };
+    if (!isRun(qq)) return { n: i + 1, id: qq.id, points: auto.detail[qq.id].points, max: qq.points };
+    // rubric: points only the teacher can give (items the server can't check)
+    let rubric = qq.rubric.reduce((sum, r2) => sum + r2.points, 0);
+    try {
+      const ans = qq.type === 'fill' ? { language: qq.language, code: fillTemplate(qq.code, answers[qq.id] || []) } : answers[qq.id];
+      const c = await gradeCode(qq, ans);
+      const marks = c.rubric || {};
+      const checked = qq.rubric.filter((r2) => r2.id in marks);
+      rubric -= checked.reduce((sum, r2) => sum + r2.points, 0);
+      const points = c.status === 'done' ? c.score + checked.reduce((sum, r2) => sum + (marks[r2.id] ? r2.points : 0), 0) : null;
+      return { n: i + 1, id: qq.id, points: points == null ? null : Math.round(points * 100) / 100, max: qq.points, rubric };
+    } catch (e) {
+      return { n: i + 1, id: qq.id, points: null, max: qq.points, rubric };
+    }
+  }));
+}

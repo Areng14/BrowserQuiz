@@ -571,8 +571,13 @@ const shown = (entry, lang) => (lang === 'cpp' ? entry.replace('.', '::') : entr
 // wrote, could do any of those unseen). Returns what it used, or [].
 const PY_INTRUDE_ATTRS = ['_getframe', 'f_back', 'f_locals', 'f_globals', 'f_code', 'f_builtins', 'tb_frame', 'tb_next', 'gi_frame', 'cr_frame', 'ag_frame',
   '__traceback__', 'co_consts', '__code__', '__closure__', 'cell_contents', '__globals__', '__dict__', '__builtins__', '__subclasses__', 'settrace', 'setprofile',
-  'monitoring', 'modules', 'dup', 'dup2', 'fdopen', ...PY_ESCAPE_ATTRS, ...PY_ESCAPE_HELPERS];
+  'monitoring', 'modules', 'dup', 'dup2', 'fdopen',
+  // and the ways to an attribute by a name put together at run time (operator.attrgetter('tb_' + 'frame')), and to
+  // the traceback of an exception caught, whose frames lead back into the harness
+  'attrgetter', 'methodcaller', '__getattribute__', 'exc_info', 'exception', 'last_exc', 'last_traceback', 'last_value',
+  ...PY_ESCAPE_ATTRS, ...PY_ESCAPE_HELPERS];
 const PY_INTRUDE_MODULES = ['inspect', 'gc', 'ctypes', '__main__', 'solution', 'bqh', 'bqscan', 'builtins', 'importlib', 'dis', 'faulthandler', 'traceback', ...PY_ESCAPE_MODULES];
+const PY_INTRUDE_IMPORTS = ['operator.attrgetter', 'operator.methodcaller', 'sys.exc_info', 'sys.exception', 'sys._getframe', 'sys.modules'];
 const PY_INTRUDE_NAMES = ['eval', 'exec', 'compile', 'globals', 'locals', 'vars', 'getattr', '__import__', 'breakpoint', '__builtins__', ...PY_ESCAPE_NAMES];
 function timingIntrusions(lang, facts) {
   if (lang !== 'python') return [];
@@ -583,6 +588,7 @@ function timingIntrusions(lang, facts) {
   for (const m of PY_INTRUDE_MODULES) if ((facts.imports || []).some((i) => topModule(i) === m)) used.push(m);
   for (const m of PY_ESCAPE_SUBMODULES) if ((facts.imports || []).some((i) => i === m || i.startsWith(m + '.'))) used.push(m);
   for (const n of PY_INTRUDE_NAMES) if ((facts.names || []).includes(n)) used.push(n);
+  for (const i of PY_INTRUDE_IMPORTS) if ((facts.imports || []).includes(i)) used.push(i.slice(i.indexOf('.') + 1));
   used.push(...(facts.stores || []), ...(facts.local || []).map((m) => `import ${m}`));
   return [...new Set(used)];
 }

@@ -27,6 +27,7 @@ import java.lang.Long;
 import java.lang.Math;
 import java.lang.Number;
 import java.lang.Object;
+import java.lang.Runtime;
 import java.lang.Short;
 import java.lang.String;
 import java.lang.StringBuilder;
@@ -70,14 +71,20 @@ final class BQJ {
         return System.getProperty("java.class.path", ".").split(File.pathSeparator);
     }
 
+    // A line that couldn't be written (their code closed stdout) ends the program then and there: so their code
+    // can't stop the harness's lines and write its own in their place (results.js times a speed test by them).
     static void out(String m, String json) {
         System.out.flush();
         OUT.println(m + json);
         OUT.flush();
+        if (OUT.checkError()) Runtime.getRuntime().halt(70);
     }
 
     static void ok(String m, int i, Object v) { out(m, "{\"i\":" + i + ",\"ok\":true,\"v\":" + json(v) + "}"); }
-    static void timed(String m, int i, Object v, double ms) { out(m, "{\"i\":" + i + ",\"ok\":true,\"v\":" + json(v) + ",\"ms\":" + ms + "}"); }
+    // A speed test: start says the clock starts (the runner notes when each line comes in, a clock their code
+    // can't reach: results.js), and timed gets the value already written out, as that's timed too.
+    static void start(String m, int i) { out(m, "{\"i\":" + i + ",\"go\":1}"); }
+    static void timed(String m, int i, String v, double ms) { out(m, "{\"i\":" + i + ",\"ok\":true,\"v\":" + v + ",\"ms\":" + ms + "}"); }
 
     // Big test arguments, made here instead of written out: start, start+step, ... up to (not including) stop.
     static int len(long a, long b, long s) { return (int) Math.max(0, s > 0 ? (b - a + s - 1) / s : (a - b - s - 1) / -s); }

@@ -6,9 +6,10 @@
 # can drop each job to its own uid.
 FROM node:22-bookworm-slim AS node
 # Java with only the modules javac and students' code use (all of java.se, so java.util, java.awt.Point and the
-# rest), and a class data archive of its own: half the JDK's size, and javac starts faster.
+# rest), and a class data archive of its own: half the JDK's size, and javac starts faster. Not jdk.unsupported:
+# its sun.misc.Unsafe reads and writes any memory, the harness's marker and its output stream among it.
 FROM eclipse-temurin:21-jdk AS jdk
-RUN jlink --add-modules java.se,jdk.compiler,jdk.unsupported,jdk.zipfs --strip-debug --no-man-pages --no-header-files \
+RUN jlink --add-modules java.se,jdk.compiler,jdk.zipfs --strip-debug --no-man-pages --no-header-files \
       --generate-cds-archive --output /jdk
 FROM ubuntu:26.04
 COPY --from=jdk /jdk /opt/java/openjdk
@@ -24,6 +25,9 @@ RUN case "$RUNNER_LANGS" in standard|full) ;; *) echo "RUNNER_LANGS is standard 
       $(if [ "$RUNNER_LANGS" = full ]; then echo gcc g++ libc6-dev golang-go rustc dotnet-sdk-10.0; fi) \
  && rm -rf /var/lib/apt/lists/* /etc/apt/apt.conf.d/99ca /tmp/extra-ca.crt
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
+# The interpreters the jobs' uids run but can't read: a process started from a program it can't read isn't
+# dumpable, so its /proc/self/mem is closed to it, and with it a way to read the harness's marker back.
+RUN chmod 0711 /usr/local/bin/node "$(readlink -f /usr/bin/python3)" "$(readlink -f /opt/java/openjdk/bin/java)"
 # The rest is the full runner's.
 # The C++ prelude, precompiled with the same flags runner.py compiles with, so a compile is fast.
 COPY bqpre.hpp /opt/bq/cpp/bqpre.hpp
@@ -49,7 +53,7 @@ RUN if [ "$RUNNER_LANGS" = full ]; then \
         "$(ls /usr/lib/dotnet/shared/Microsoft.NETCore.App/ | head -1)" > /opt/bq/cs/main.runtimeconfig.json \
    && DOTNET_CLI_TELEMETRY_OPTOUT=1 dotnet exec /opt/bq/cs/csc.dll -nologo -noconfig -nostdlib @/opt/bq/cs/refs.rsp -langversion:latest -nullable:enable \
         -optimize+ -target:exe -out:/opt/bq/cs/bqscan.dll /opt/bq/cs/src/bqscan.cs && chmod -R a+rX /opt/bq/cs; fi
-COPY runner.py each.py /runner/
+COPY runner.py each.py procs.py /runner/
 ENV JOBS_DIR=/jobs PORT=8080 PYTHONDONTWRITEBYTECODE=1 RUNNER_LANGS=$RUNNER_LANGS
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=5s CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8080/health', timeout=4)"

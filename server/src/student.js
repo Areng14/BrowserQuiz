@@ -686,14 +686,16 @@ module.exports = function studentRoutes(r) {
     const { a, quiz } = current(req);
     if (a.status !== 'active') throw new HttpError(403, 'run_closed');
     Tabs.check(a, req);
-    if (!runLimit(`${a.runId}:${a.studentId}`)) throw new HttpError(429, 'too_many'); // per student, so practice retries don't reset it
+    // Per student, not per run: so neither practice retries nor joining several open runs gets anyone more
+    // (a student is one roster's, in every run given to it).
+    const who = String(a.studentId);
+    if (!runLimit(who)) throw new HttpError(429, 'too_many');
     const open = openFor(quiz, a);
     const qq = store.quizFor(quiz, a.layout).questions.find((x) => x.id === body.questionId && isRun(x) && (!open || open.has(x.id))); // one of theirs, in an open part
     // Fill-in-the-blank: the server fills its own template; students only send the blanks.
     if (qq && qq.type === 'fill') body.code = Array.isArray(body.blanks) ? fillTemplate(qq.code, body.blanks.map((b) => String(b || '').slice(0, 500))) : null;
     if (!qq || !(qq.type === 'fill' ? qq.languages : studentLanguages(qq)).includes(body.language) || typeof body.code !== 'string') throw new HttpError(400, 'bad_request');
     if (qq.noRun) throw new HttpError(403, 'run_off'); // this question is written without running
-    const who = `${a.runId}:${a.studentId}`;
     if (runsGoing.has(who)) throw new HttpError(429, 'too_many');
     store.logEvent(a, 'run', 'info', `${qq.id} (${T.LANG_NAMES[body.language] || body.language})`);
     let out;

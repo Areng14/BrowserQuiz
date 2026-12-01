@@ -12,19 +12,21 @@
 
 Student code runs in its own container. With Docker Compose, that container is on a network with no way out to the internet. Wherever it runs, each job:
 
-- runs as its own user, and everything it started is stopped and cleaned up when it is done
+- runs as its own user (picked at random when the runner starts), and everything it started is stopped and cleaned up before the next job gets its slot
 - can only write to its own job folder, so it cannot touch other jobs or the system (Landlock). When grading, each hidden test runs in its own process with a fresh copy of that folder, so one test cannot leave anything behind for the next. Only a compiled C, C++, Go or Rust answer can run as a program from that folder, and everything else can only run the language's own tools
 - cannot open any network connections, so it cannot reach anything (seccomp, plus Landlock on newer kernels)
-- has limits on CPU time, memory, processes, file size, disk use and run time. Each slot writes to its own space (its own tmpfs with Docker Compose), so one job filling up its disk cannot stop the others
+- has limits on CPU time, memory, processes, file size, disk use and run time. CPU time and memory count all of a job's processes together, so starting more of them gets it no more. Each slot writes to its own space (its own tmpfs with Docker Compose), so one job filling up its disk cannot stop the others
 
 The runner checks its own sandbox when it starts. If anything is missing, it refuses to run code.
 
-**Fake results.** Student code cannot fake its own results. Each run's results come back tagged with a random marker that only the test harness knows. The harness deletes its own files before student code runs.
+**Fake results.** A result can only say what the code returned, since the expected values are not in the sandbox. Each run's results come back tagged with a random marker that only the test harness knows. The harness deletes its own files before student code runs, and a job cannot read its own memory (`/proc/self/mem`).
 
-- **Java.** The harness writes through the real output stream it saved before student code ran.
-- **Python.** Code that reaches into the harness (frames, closures, swapping `time.perf_counter` or `sys.stdout`) fails its speed tests.
-- **JavaScript and TypeScript.** The harness keeps its own copies of everything it uses before student code loads, and writes values out itself, so patching `JSON`, `Array.prototype` or `process.stdout` does not change what it reports.
-- **C, C++, C#, Go and Rust.** There are no speed tests, and results can only say what the code returned, since the expected values are not in the sandbox.
+- **Speed tests** are timed twice: by the harness, and by the runner, from when the harness's "clock starts" line comes in to when the result does. Code cannot make its result come in before it is worked out. Writing out what came back is timed too, so a list that does its work only when it is read does it on the clock.
+- **Java.** The harness writes through the real output stream it saved before student code ran, and stops the program if that stream was closed. `sun.misc.Unsafe` is not in the runner's Java.
+- **Python.** Code that reaches into the harness (frames, closures, tracebacks, attributes by computed name, swapping `time.perf_counter` or `sys.stdout`) fails its speed tests.
+- **JavaScript and TypeScript.** Node runs with its permission model: no inspector, child processes, worker threads or addons, and files only in the job's folder. The harness keeps its own copies of everything it uses before student code loads, and writes values out itself, so patching `JSON`, `Array.prototype` or `process.stdout` does not change what it reports.
+- **C, C++, C#, Go and Rust.** There are no speed tests.
+- **What is left.** The marker is in the same process as the student's code. Code that still finds it (in Java, by loading native code of its own) and ends the program right after printing its own result can pass a speed test with `calls` above 1 by doing one call's work. The runner's clock still holds it to that one call.
 
 ## Encryption of quizzes and student data
 

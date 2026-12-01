@@ -9,17 +9,36 @@ const { isC, isJs, stepMethod } = require('./literals');
 const { callText, expectedText, showGot } = require('./show');
 
 // ---------- reading results ----------
-function splitOutput(stdout, marker) {
+// stamps: when each line came in, by the runner's clock (runner/procs.py drain), which a program can't reach: the
+// records' times go in when (record -> ms). A line without one (the last, unfinished, or past the runner's
+// count) has none.
+function splitOutput(stdout, marker, stamps) {
   const records = [];
+  const when = new Map();
   const other = [];
-  for (const line of String(stdout || '').split('\n')) {
+  const lines = String(stdout || '').split('\n');
+  for (let n = 0; n < lines.length; n++) {
+    const line = lines[n];
     const k = line.indexOf(marker);
     if (k < 0) { other.push(line); continue; }
     if (k > 0) other.push(line.slice(0, k));
-    try { records.push(JSON.parse(line.slice(k + marker.length))); } catch (e) { /* garbled line: ignore */ }
+    let r;
+    try { r = JSON.parse(line.slice(k + marker.length)); } catch (e) { continue; } // garbled line: ignore
+    if (!r || typeof r !== 'object') continue;
+    records.push(r);
+    if (Array.isArray(stamps) && n < lines.length - 1 && typeof stamps[n] === 'number') when.set(r, stamps[n]);
   }
-  return { records, printed: other.join('\n').replace(/\s+$/, '') };
+  return { records, when, printed: other.join('\n').replace(/\s+$/, '') };
 }
+
+// A speed test is timed twice. The harness's own clock is exact, but it runs in the same process as the code
+// it times, which can get at the run's marker (and print a record of its own) however hard that's made. So it
+// also has to fit the runner's clock, from the line the harness writes as it starts the clock to the one with
+// what came back: the code can't make that line come in before its result is worked out. That clock also
+// counts getting each line out of the program, a few ms, more on a busy runner, hence the leeway.
+const leeway = (limit) => Math.max(50, limit / 2);
+const COMPILE_LIMITS = { timeout: 'Compiling took too long.', disk_limit: 'Compiling wrote too much to disk.', output_limit: 'The compiler printed too much.',
+  memory_limit: 'Compiling used too much memory.' };
 
 // A value that came back from code, cut down to what the question's types say: a declared class's
 // own fields only (a subclass's extras go). For filling in expected values from a reference solution.
@@ -250,6 +269,8 @@ function jsBanHits(records) {
 // at: the number the program gave tests[0] (one run of a job built with more tests: coderun.js, runEach).
 function readResults(q, lang, tests, res, marker, at = 0) {
   if (res.status === 'compile_error') {
+    // the compile ran out of time, disk or output (runner.py compile_step): the code's doing, a failed compile
+    if (res.limit) return { status: 'compile_error', message: COMPILE_LIMITS[res.limit] || "Didn't compile." };
     // compiler output quotes the student's code: cut short before any pattern reads it, so a crafted
     // line can't make a regex slow
     const raw = String(res.stderr || res.stdout || '').slice(0, 65536).split('\n').map((l) => l.slice(0, 600)).join('\n');
@@ -259,7 +280,8 @@ function readResults(q, lang, tests, res, marker, at = 0) {
   }
   if (res.status === 'error') return { status: 'error', message: 'The code runner had a problem. Try again in a moment.' };
   if (res.status === 'unavailable') return { status: 'error', message: `This server's code runner doesn't have ${T.LANG_NAMES[lang] || lang}.` };
-  const { records, printed } = splitOutput(res.stdout, marker);
+  const { records, when, printed } = splitOutput(res.stdout, marker, res.stamps);
+  const clocked = Array.isArray(res.stamps); // a runner from before them sends none: the harness's clock alone
   // The ban check's facts: the runner's, read from the compiled code (null: it couldn't read it), or in Java
   // and Python the harness's, written first, before any student code ran.
   let scan = res.scan !== undefined ? B.runnerFacts(res.scan, { lang, marker, D: q.types })
@@ -273,17 +295,28 @@ function readResults(q, lang, tests, res, marker, at = 0) {
   const intrudes = tests.some((t) => t.speed) ? B.timingIntrusions(lang, scan) : [];
   // (.NET can't catch a stack overflow: the program stops, and says so on stderr)
   const stopped = res.status === 'timeout' ? 'Ran out of time' : res.status === 'output_limit' ? 'Printed too much output' : res.status === 'disk_limit' ? 'Wrote too much to disk'
+    : res.status === 'memory_limit' ? 'Used too much memory'
     : lang === 'csharp' && /Stack overflow/.test(res.stderr || '') ? 'Stack overflow: recursion too deep' : 'Stopped before finishing';
   const results = tests.map((t, i) => {
     const mine = records.filter((r) => r.i === at + i);
-    const final = mine.find((r) => r.s === undefined && r.ok !== undefined);
+    const finals = mine.filter((r) => r.s === undefined && r.ok !== undefined);
+    const final = finals[0];
     if (!final) return { pass: false, error: t.speed && res.status === 'timeout' ? 'Too slow: ran out of time' : stopped };
     if (!final.ok) return { pass: false, error: final.err || 'Crashed' };
     if (t.speed && intrudes.length) return { pass: false, got: final.v, error: `Can't time code that uses ${intrudes.slice(0, 3).join(', ')}` };
     if (q.mode === 'method') {
       const pass = t.expected === undefined ? null : same(q.signature.returns, t.expected, final.v, q.compare === 'unordered', q.types);
       const limit = t.speed && t.maxMs ? t.maxMs[lang] : null;
-      if (pass && limit && final.ms > limit) return { pass: false, got: final.v, ms: final.ms, error: `Too slow: ${Math.round(final.ms)} ms (limit ${limit} ms)` };
+      if (pass && limit) {
+        // The harness writes one start and one result for a test: anything else is code writing its own.
+        const starts = mine.filter((r) => r.go === 1 && r.ok === undefined && r.s === undefined);
+        const span = clocked && starts.length === 1 && when.has(starts[0]) && when.has(final) ? when.get(final) - when.get(starts[0]) : null;
+        if (typeof final.ms !== 'number' || !(final.ms >= 0) || finals.length > 1 || (clocked && !(span >= 0))) {
+          return { pass: false, got: final.v, error: "Couldn't time it" };
+        }
+        if (final.ms > limit) return { pass: false, got: final.v, ms: final.ms, error: `Too slow: ${Math.round(final.ms)} ms (limit ${limit} ms)` };
+        if (span !== null && span > limit + leeway(limit)) return { pass: false, got: final.v, ms: span, error: `Too slow: ${Math.round(span)} ms (limit ${limit} ms)` };
+      }
       return final.ms === undefined ? { pass, got: final.v } : { pass, got: final.v, ms: final.ms };
     }
     let pass = true;

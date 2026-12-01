@@ -209,17 +209,26 @@ const running = new Set();
 // one ends, with the newest quiz it was asked with: queue it with again = true. Other callers (the sweep's
 // retries) just leave the one under way to finish.
 const queued = new Map(); // attempt id -> quiz
-async function gradeAttempt(a, quiz, again) {
+// An answer the runner couldn't grade (status 'error': usually the runner was down) is tried again by the
+// sweep, but less and less often (1, 2, 4 ... minutes apart, then every 30), so one that fails every time
+// can't keep a runner slot busy for good. A teacher's regrade tries it at once.
+const retryWait = (tries) => Math.min(30, 2 ** Math.max(0, (tries || 1) - 1)) * 60000;
+const waitsToRetry = (c, now) => !!c && c.status === 'error' && now - (c.at || 0) < retryWait(c.tries);
+// sweep: the sweeper's retry (and a restart's), which waits for an answer's turn to be tried again
+async function gradeAttempt(a, quiz, again, sweep) {
   if (running.has(a.id)) { if (again) queued.set(a.id, quiz); return; }
+  const now = Date.now();
+  const prev = a.result && a.result.code ? a.result.code : {};
+  const codeQs = store.quizFor(quiz, a.layout).questions.filter(isRun);
+  const keep = (c) => !!c && (c.status === 'done' || (sweep && waitsToRetry(c, now)));
+  if (sweep && a.result && codeQs.every((qq) => keep(prev[qq.id]))) return; // nothing due yet
   running.add(a.id);
   try {
     const auto = gradeAuto(quiz, a.layout, a.answers);
-    const prev = a.result && a.result.code ? a.result.code : {};
     const res = { auto, code: {}, manual: (a.result && a.result.manual) || {} };
     a.result = res;
-    const codeQs = store.quizFor(quiz, a.layout).questions.filter(isRun);
     for (const qq of codeQs) {
-      res.code[qq.id] = prev[qq.id] && prev[qq.id].status === 'done' ? prev[qq.id] : { status: 'pending', max: qq.points - rubricMax(qq) };
+      res.code[qq.id] = keep(prev[qq.id]) ? prev[qq.id] : { status: 'pending', max: qq.points - rubricMax(qq) };
     }
     store.save(a);
     // All the code questions at once, so an attempt's runner jobs queue together and a class's attempts come
@@ -242,6 +251,10 @@ async function gradeAttempt(a, quiz, again) {
         out = { status: 'error', score: 0, max, message: e.message };
       }
       if (a.result !== res || !res.code[qq.id]) return;
+      if (out.status === 'error') {
+        const was = prev[qq.id];
+        out = { ...out, tries: (was && was.status === 'error' ? was.tries || 1 : 0) + 1, at: Date.now() };
+      }
       res.code[qq.id] = out;
       store.save(a);
     }));
