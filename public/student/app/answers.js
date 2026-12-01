@@ -22,7 +22,7 @@ function onBeat(res, info) {
   }
   if (res && res.partEnds) S.partEnds = res.partEnds; // added time moves the parts along too
   if (res && res.parts) takeParts(res.parts);
-  if (res && res.done && !S.submitting) return endQuiz('mine'); // the teacher ended this student's quiz
+  if (res && res.done && !S.submitting) { sendLast(); return endQuiz('mine'); } // the teacher ended this student's quiz (or time ran out offline)
   if (res && (res.paused || 0) !== (S.pausedAt || 0)) setPaused(res.paused || 0);
   if (res && res.held && S.monitor) S.monitor.answersDirty = true; // not taken while paused: they go after
   if (res && res.notice && res.notice.id !== S.noticeId) { S.noticeId = res.notice.id; showNotice(res.notice.text); }
@@ -36,7 +36,7 @@ function onBeat(res, info) {
 }
 function onBeatError(err, failures) {
   if (S.done || !S.el) return;
-  if (err && err.code === 'run_closed') return endQuiz('ended');
+  if (err && err.code === 'run_closed') { sendLast(); return endQuiz('ended'); }
   if (err && err.code === 'other_tab') return otherTab();
   if (err && err.code === 'no_attempt') return leaveQuiz(signedOut);
   if (err && err.code === 'other_network') return leaveQuiz(() => screenJoin(ERRORS.other_network));
@@ -109,6 +109,7 @@ function isAnswered(q) {
 function setAnswer(qid, value) {
   if (value === undefined) delete S.answers[qid];
   else S.answers[qid] = value;
+  changedAt.set(String(qid).split('~')[0], Math.round(performance.now()));
   if (S.monitor) S.monitor.markAnswersDirty(String(qid).split('~')[0]);
   keepUnsent();
   if (S.saveState !== 'offline') setSave('saving');
@@ -234,7 +235,7 @@ async function partTimeUp(done) {
   // whatever's open over the quiz (the question list, snake) was for the part that ended
   for (const b of [...S.el.wrap.querySelectorAll('.modal-backdrop')]) if (b._release && !b.classList.contains('notice-backdrop')) { b.remove(); b._release(false); }
   try {
-    const r = await api.partDone(done, serializeAnswers());
+    const r = await api.partDone(done, serializeAnswers(), changesOut());
     S.locked = Math.max(S.locked || 0, r.locked || done);
     takeParts(r.parts);
     if (S.monitor) S.monitor.answersDirty = false;
@@ -285,7 +286,22 @@ function dropUnsent() {
     if (v && v.tab && v.tab === BQ.tab) localStorage.removeItem(unsentKey());
   } catch (e) { /* nothing kept */ }
 }
+// When each answer the server may not have yet last changed, on the page's steady clock (performance.now:
+// setting the computer's clock doesn't move it). They go with the answers: ones that arrive after time ran
+// out (back from offline) count only if they changed before (server: late.js). Done with once saved.
+const changedAt = new Map();
+const changesOut = () => Object.fromEntries(changedAt);
+// The quiz ended while this page was offline or between heartbeats (the teacher closed it, time ran out):
+// its last answers, typing and events go once more, for what was done before then. The page goes to the end
+// screen either way.
+function sendLast() {
+  if (!S.monitor || cfg.preview || cfg.watch || cfg.demo) return;
+  const edits = S.monitor.takeEdits();
+  const late = S.monitor.takeLate();
+  if (changedAt.size || edits.length || late.length) api.submit(serializeAnswers(), edits, late, changesOut()).catch(() => {});
+}
 function clearUnsent() {
+  changedAt.clear();
   clearTimeout(unsentTimer);
   unsentTimer = 0;
   try { localStorage.removeItem(unsentKey()); } catch (e) { /* nothing kept */ }
@@ -322,4 +338,4 @@ function takeUnsent(savedAt) {
   return null;
 }
 
-export { buildParts, clearUnsent, dropUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };
+export { buildParts, changesOut, clearUnsent, dropUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };

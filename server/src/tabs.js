@@ -56,6 +56,14 @@ function check(a, req) {
   throw new HttpError(409, 'other_tab');
 }
 
+// Sent by the tab that has the attempt (after check), not by a request without a tab id: for what only it
+// may do (answers sent late, late.js).
+function owns(a, req) {
+  const tab = tabOf(req);
+  const e = tab && tabs.get(a.id);
+  return !!e && e.tab === tab;
+}
+
 // The page is going: its tab no longer has the attempt.
 function release(a, req) {
   const tab = tabOf(req);
@@ -82,4 +90,4 @@ setInterval(() => {
   for (const [id, e] of tabs) if (e.seen < old) tabs.delete(id);
 }, 10 * 60 * 1000).unref();
 
-module.exports = { claim, check, release, drop, routes };
+module.exports = { claim, check, owns, release, drop, routes };

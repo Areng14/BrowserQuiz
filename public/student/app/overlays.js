@@ -4,7 +4,7 @@ import { ERRORS, IN_SEB, S, api, resetState } from './state.js';
 import { enterFullscreen, exitFullscreen, h, mount } from './dom.js';
 import { loadMonaco } from './monaco.js';
 import { beginQuiz, entry, screenJoin } from './entry.js';
-import { clearUnsent, forgetKept, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
+import { changesOut, clearUnsent, forgetKept, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
 import { closeDirections, disposeEditor, lockOn, lockedAt, partToFinish } from './quiz.js';
 import { clearScratch } from './scratch.js';
 import { clearMarks, isMarked } from './marks.js';
@@ -207,10 +207,11 @@ async function submitNow(reason) {
   const answers = serializeAnswers();
   const edits = S.monitor ? S.monitor.takeEdits() : []; // the replay's last few seconds
   const late = S.monitor ? S.monitor.takeLate() : []; // anything the monitor couldn't send
+  const changed = changesOut(); // when each answer changed: if this arrives after time ran out (server: late.js)
   const ov = submittingOverlay();
   for (let tries = 0; ; tries++) {
     try {
-      S.result = await api.submit(answers, edits, late);
+      S.result = await api.submit(answers, edits, late, changed);
       break;
     } catch (e) {
       if (S.done) return;

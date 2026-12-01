@@ -19,7 +19,7 @@ const LABEL = {
   extension: 'Extension on the page', 'spoofed-checks': 'Extension hides leaving the window', 'no-frames': 'Quiz not on screen, no leave reported',
   'scripted-input': 'Typed by a script', viewport: 'Side panel or DevTools open', setup: 'Computer',
   'answer-after-return': 'Changed an answer right after coming back', 'same-browser': 'Same browser as',
-  'new-network': 'Network not used on earlier quizzes', 'other-tab': 'Opened in another tab',
+  'new-network': 'Network not used on earlier quizzes', 'other-tab': 'Opened in another tab', 'late-answers': 'Answers sent late',
 };
 // What an activity log entry means, for the ones whose name doesn't say (shown on hover). Orange ones are
 // worth a look but never a strike (server: store.js CLIENT_EVENTS, SERVER_EVENTS).
@@ -48,6 +48,7 @@ const EVENT_TIP = {
   'same-browser': "Another student signed in to this quiz from the same browser. This doesn't count as a strike.",
   'new-network': "They joined from a network they haven't used on your earlier quizzes, such as home or a phone hotspot. This doesn't count as a strike.",
   'other-tab': "The quiz was opened in a second tab of the same browser while the first was still open. Only the newest tab saves. This doesn't count as a strike.",
+  'late-answers': "Their connection was down when time ran out, and their answers arrived when it came back. Answers changed before time ran out count, if they came back within 15 minutes. The times come from their computer. This doesn't count as a strike.",
 };
 // Browsers only offer passkeys on HTTPS (and localhost), so plain-http installs don't show them.
 const PASSKEYS = !!(window.PublicKeyCredential && window.isSecureContext && navigator.credentials);
