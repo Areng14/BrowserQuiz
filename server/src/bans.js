@@ -29,11 +29,13 @@
 // function its float and long double versions. Go and C# names match whatever their case.
 // A question with any ban also bans the usual ways around one: reflection and friends in Java and C#
 // (and dynamic, expression trees, DllImport, a class made from its name), eval, exec, getattr, __import__,
-// importlib, pickle and friends in Python, dlsym and friends in C and C++ (and #define, and gcc's __builtin_
-// names for banned functions; in C++ inline asm, reopening namespace std, #line and unusual #includes),
+// importlib, pickle and friends in Python, dlsym and friends in C and C++ (and #define, inline asm, and gcc's
+// __builtin_ names for banned functions; in C++ reopening namespace std, #line and unusual #includes),
 // vm, workers, child_process, the inspector and process.binding in JavaScript, reflect, unsafe, templates
 // and go:linkname in Go, unsafe, include!, #[path], file modules and functions or macros named like a type
-// in Rust (sourceUse has the ones only the source shows).
+// in Rust (sourceUse has the ones only the source shows); and in every language, starting another program,
+// whose code isn't checked (ProcessBuilder, subprocess and webbrowser, child_process, posix_spawn, fork, exec
+// and system, os/exec, Process.Start, std::process::Command).
 
 const T = require('../../public/teacher/types.js');
 
@@ -370,6 +372,8 @@ function rustHits(entries, facts) {
     return facts.uses.some((u) => nameIs(a)(u.name) || u.quals.includes(a));
   });
   hits.push(...facts.escapes);
+  // starting another program, whose code isn't checked (std::process::Command, and CommandExt's exec)
+  if (facts.uses.some((u) => u.quals.includes('process') && [...u.quals, u.name].some((x) => x === 'Command' || x === 'CommandExt'))) hits.push('std::process::Command');
   return hits;
 }
 const lower = (x) => String(x).toLowerCase();
@@ -445,7 +449,8 @@ function cppHits(entries, facts, D) {
 }
 
 // Go: what the student's file uses from other packages, by Go's type checker.
-const GO_ESCAPES = ['reflect', 'unsafe', 'text/template', 'html/template', 'plugin'];
+// (os/exec and syscall start another program, whose code isn't checked; so does os.StartProcess)
+const GO_ESCAPES = ['reflect', 'unsafe', 'text/template', 'html/template', 'plugin', 'os/exec', 'syscall'];
 const GO_HARNESS = ['bqh.go', 'bqmain.go'];
 function goHits(entries, facts) {
   const uses = [];
@@ -468,6 +473,7 @@ function goHits(entries, facts) {
     return uses.some((u) => u.pkg === lower(a) || u.parts.some(name)) || builtins.some(name);
   });
   hits.push(...GO_ESCAPES.filter((p) => imports.includes(p)));
+  if (uses.some((u) => u.path === 'os' && u.parts[0] === 'startprocess')) hits.push('os.StartProcess');
   if (facts.lines.includes('linkname')) hits.push('go:linkname');
   if (facts.lines.some((l) => GO_HARNESS.includes(l.split(' ')[1]) && l.startsWith('local '))) hits.push('the test code');
   return hits;
@@ -484,6 +490,7 @@ const CS_ESCAPE_TYPES = ['System.Runtime.InteropServices.NativeLibrary', 'System
   'System.Runtime.CompilerServices.UnsafeAccessorTypeAttribute', 'System.Runtime.Remoting.ObjectHandle'];
 const CS_ESCAPE_MEMBERS = /^(System\.Type::(GetType|GetMethods?|GetMembers?|InvokeMember|GetPropert(y|ies)|GetFields?|GetConstructors?|GetInterfaces?|GetNestedTypes?|MakeGenericType|GetEvents?|FindMembers|GetDefaultMembers)|System\.Delegate::CreateDelegate|System\.Runtime\.InteropServices\.Marshal::GetDelegateForFunctionPointer|System\.AppDomain::CreateInstance\w*)$/;
 const CS_COMPILER = ['System.Reflection.DefaultMemberAttribute']; // what the compiler itself puts there (an indexer's)
+const CS_PROCESS = /^System\.Diagnostics\.Process\w*([+.]|$)/; // Process, ProcessStartInfo, ...
 function csHits(entries, facts) {
   const split = (full) => {
     const name = full.split(/[.+]/).pop().replace(/`\d+$/, '');
@@ -513,6 +520,8 @@ function csHits(entries, facts) {
     || members.find((m) => CS_ESCAPE_MEMBERS.test(m.text));
   if (escape) hits.push('reflection');
   if (facts.lines.includes('pinvoke')) hits.push('DllImport');
+  // starting another program, whose code isn't checked
+  if (all.some((t) => CS_PROCESS.test(t.full))) hits.push('System.Diagnostics.Process');
   return hits;
 }
 
