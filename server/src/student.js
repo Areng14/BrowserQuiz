@@ -16,6 +16,7 @@ const C = require('./corrections');
 const Parts = require('./parts');
 const Pause = require('./pause');
 const { storeEdits } = require('./edits');
+const Tabs = require('./tabs'); // one tab per attempt
 const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookies, setCookie, json, readJson, limiter, send, sha256, newToken, sleep } = require('./http');
 
 const PEPPER = process.env.ID_PEPPER || '';
@@ -471,6 +472,7 @@ module.exports = function studentRoutes(r) {
       }
       if (run.mode === 'practice' && existing.status === 'waiting') { existing.status = 'admitted'; store.save(existing); }
       existing.tokenHash = sha256(token);
+      Tabs.drop(existing.id);
       q('UPDATE attempts SET token_hash = ?, ip = ?, user_agent = ? WHERE id = ?').run(existing.tokenHash, P.sealField(run.id, existing.id, 'ip', clientIp(req)),
         P.sealField(run.id, existing.id, 'user_agent', userAgent(req)), existing.id);
       existing.userAgent = userAgent(req);
@@ -501,11 +503,12 @@ module.exports = function studentRoutes(r) {
   r.post('/api/ready', async (req, res) => {
     const { a, run, quiz } = current(req);
     if (a.status === 'submitted') throw new HttpError(403, 'run_closed');
+    const back = Tabs.claim(a, req); // "I agree" in this tab: it's the one now (an earlier tab taking it back isn't a reopen)
     if (a.status === 'active') return json(res, 200, { admitted: true });
     // a reload counts against the budget: a script calling this over and over writes to disk only so often
     if (run.mode !== 'practice' && !run.corrects && (!a.readyAt || allow(a.id, Date.now()))) tx(() => { // one write to disk
       const now = Date.now();
-      if (a.readyAt) store.record(a, 'reload', 'reopened the waiting screen', quiz);
+      if (a.readyAt && !back) store.record(a, 'reload', 'reopened the waiting screen', quiz);
       else store.logEvent(a, 'ready', 'info', null);
       a.readyAt = now;
       a.lastBeat = now;
@@ -529,10 +532,13 @@ module.exports = function studentRoutes(r) {
   });
 
   r.post('/api/start', async (req, res) => {
+    const body = await readJson(req, 1024);
     const { a, run, quiz } = current(req);
     const seenAt = a.answersAt || 0; // when their answers last reached the server: the page keeps newer ones (app/answers.js takeUnsent)
     if (a.status === 'waiting') throw new HttpError(403, 'not_admitted');
     if (a.status === 'submitted') throw new HttpError(403, 'run_closed');
+    // Continue, Start, Use this tab: this tab takes the attempt over. The waiting page going in: only the tab that has it.
+    const back = body.claim ? Tabs.claim(a, req) : Tabs.check(a, req);
     const now = Date.now();
     if (a.status === 'admitted') {
       if (run.corrects) {
@@ -570,7 +576,7 @@ module.exports = function studentRoutes(r) {
       a.lastBeat = now;
       a.beatLost = false;
     } else {
-      store.record(a, 'reload', 'reopened the quiz', quiz);
+      if (!back) store.record(a, 'reload', 'reopened the quiz', quiz);
       a.lastBeat = now;
       a.beatLost = false;
     }
@@ -589,6 +595,7 @@ module.exports = function studentRoutes(r) {
     // event and sends it once the quiz unlocks, instead of it being dropped.
     try { ctx = current(req); } catch (e) { if (e.code === 'locked') throw e; return json(res, 200, { ok: true }); }
     const { a, quiz } = ctx;
+    Tabs.check(a, req);
     // Violations always count (spending the budget first mustn't hide one); the rest draw on it. A flood of
     // violations while already away adds nothing (it's the same strike), so past a few a minute those are
     // dropped instead of each being written to disk.
@@ -606,6 +613,7 @@ module.exports = function studentRoutes(r) {
     // with the heartbeats that came in at the same time: their writes go to disk together (db.js txGroup)
     json(res, 200, await txGroup(() => {
       const { a, run, quiz } = current(req);
+      Tabs.check(a, req); // refused from an older tab before anything is stored
       const now = Date.now();
       let live = {};
       let held = false; // answers that came while the quiz is paused: the page keeps them for after
@@ -677,6 +685,7 @@ module.exports = function studentRoutes(r) {
     const body = await readJson(req, 128 * 1024);
     const { a, quiz } = current(req);
     if (a.status !== 'active') throw new HttpError(403, 'run_closed');
+    Tabs.check(a, req);
     if (!runLimit(`${a.runId}:${a.studentId}`)) throw new HttpError(429, 'too_many'); // per student, so practice retries don't reset it
     const open = openFor(quiz, a);
     const qq = store.quizFor(quiz, a.layout).questions.find((x) => x.id === body.questionId && isRun(x) && (!open || open.has(x.id))); // one of theirs, in an open part
@@ -715,6 +724,7 @@ module.exports = function studentRoutes(r) {
   r.post('/api/practice-retry', async (req, res) => {
     const { a, run } = current(req);
     if (!a.practice || run.corrects) throw new HttpError(404, 'not_found'); // corrections: once, then the answers
+    Tabs.check(a, req);
     if (!practiceAgain(`${run.id}:${a.studentId}`)) throw new HttpError(429, 'too_many');
     a.archived = true;
     store.save(a);
@@ -735,6 +745,7 @@ module.exports = function studentRoutes(r) {
     const body = await readJson(req, 1024 * 1024);
     const { a, quiz } = current(req);
     if (a.status !== 'active') throw new HttpError(403, 'run_closed');
+    Tabs.check(a, req);
     if (!locks(quiz, a.layout)) throw new HttpError(400, 'not_locked');
     const n = Number(body.part);
     if (!Number.isInteger(n) || n < 1 || n > partsOf(quiz, a.layout).count) throw new HttpError(400, 'bad_part');
@@ -750,6 +761,7 @@ module.exports = function studentRoutes(r) {
   r.post('/api/submit', async (req, res) => {
     const body = await readJson(req, 1024 * 1024);
     const { a, run, quiz } = current(req, { mustBeOpen: false });
+    Tabs.check(a, req);
     // Not while the teacher has it paused (a turn-in already on its way still goes through)
     if (a.status === 'active' && !Pause.taking(a.pausedAt)) throw new HttpError(409, 'paused');
     const clk = Pause.clock(a, a.pausedAt);
@@ -771,6 +783,8 @@ module.exports = function studentRoutes(r) {
     });
     json(res, 200, { ok: true });
   });
+
+  Tabs.routes(r, (req) => store.attemptByToken(cookies(req)[ATT]));
 };
 
 module.exports.submit = submit;
