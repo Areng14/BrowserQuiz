@@ -107,10 +107,22 @@ function stage(file, move) {
   }
 }
 
+// Backups made more than maxAgeMs ago, whatever their kind (retention.js: a backup mustn't keep what the
+// database no longer may) -> how many were deleted
+function expire(maxAgeMs) {
+  let n = 0;
+  for (const b of list()) if (Date.now() - b.at > maxAgeMs) { fs.rmSync(path.join(DIR, b.name), { force: true }); n++; }
+  return n;
+}
+
 // Every 10 minutes: a nightly backup if one is due. Due: none yet, or the last is 20+ hours old and it's night
 // (1:00 to 5:00) where the admin is, or it's 36+ hours old (a server that's off at night).
-function nightly() {
-  const tick = () => {
+// before: what runs first, so the backup has its result (retention.js sweep, which deletes what's past its time)
+function nightly(before) {
+  let busy = false;
+  const tick = async () => {
+    if (busy) return;
+    busy = true;
     try {
       const last = list().find((b) => b.kind === 'nightly');
       const age = last ? Date.now() - last.at : Infinity;
@@ -118,11 +130,14 @@ function nightly() {
       let hour;
       try { hour = Number(new Intl.DateTimeFormat('en-US', { hour: 'numeric', hourCycle: 'h23', timeZone: tz || undefined }).format(new Date())); } catch (e) { hour = new Date().getHours(); }
       const due = !last || (age > 20 * 3600e3 && hour >= 1 && hour < 5) || age > 36 * 3600e3;
-      if (due && !quizInProgress()) make('nightly');
-    } catch (e) { console.error('Nightly backup failed:', e.message); }
+      if (due && !quizInProgress()) {
+        if (before) { try { await before(); } catch (e) { console.error('Before the nightly backup:', e.message); } }
+        make('nightly');
+      }
+    } catch (e) { console.error('Nightly backup failed:', e.message); } finally { busy = false; }
   };
   setTimeout(tick, 60e3).unref();
   setInterval(tick, 10 * 60e3).unref();
 }
 
-module.exports = { DIR, STAGED, list, fileOf, make, check, stage, nightly, quizInProgress };
+module.exports = { DIR, STAGED, list, fileOf, make, check, stage, nightly, quizInProgress, expire };
