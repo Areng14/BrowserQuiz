@@ -53,6 +53,14 @@ Fill gaps with these defaults and say which ones you used. Don't stop to ask.
 
 ## 2. Write it
 
+**Use what BrowserQuiz can do**, wherever it makes a question better (never just for show): code
+students write is a runnable `code` question; code students read is `output` or `trace`; anything
+with a shape (tree, list, array, memory, network, circuit, state machine, flowchart) is an SVG
+diagram; a scenario, log, table or listing with several questions is a case in `shared`; numbers
+that can change get `vars`; enough multiple choice gets a pool, 3+ cases a pool of groups; math uses
+`math`/`graph`; select-all gets partial credit; missing-piece code is `fill`. A quiz that could have
+been printed on paper is a missed chance.
+
 Keep every question short: long ones overflow the screen on laptops, iPads and phones.
 - Prompt: what's asked in 1–3 sentences (about 60 words), plus code if it's about code. No story,
   no setup, no restating the rules.

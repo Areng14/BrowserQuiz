@@ -151,6 +151,22 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
 
 ## 6. Questions
 
+**Use what BrowserQuiz can do.** A quiz that could have been printed on paper is a missed chance.
+Wherever it makes a question better (never just to show it off):
+- Code students write runs: a `code` question with tests, not a multiple choice about which code is
+  right, whenever students can write the answer (not in AP CSP pseudocode, which doesn't run).
+- Code students read becomes `output` (what does it print) or `trace` (fill the variables in a
+  table), not a multiple choice listing outputs.
+- A structure or picture (tree, linked list, array, memory, network, packet, circuit, state machine,
+  flowchart, attack path) is drawn as an SVG diagram, not described in words.
+- A scenario, log, table, code listing or diagram with several questions is a case in `shared`.
+- Numbers that could change get random values, so neighbors' answers differ.
+- Enough multiple choice for a pool gets one, and 3 or more cases get a pool of groups.
+- Math answers use `math` (any equivalent form is accepted) and graphs use `graph`, not text.
+- "Pick all that apply" uses select-all with partial credit, and code with a missing piece uses
+  `fill`.
+- Every question gets a name and an explanation that teaches.
+
 **Order and types**
 - Order the questions by type: single, multi, text, math, graph, output, trace, fill, code, essay (inside each
   section, if there are sections).
@@ -278,7 +294,8 @@ should write it, and the way BrowserQuiz's Format button lays it out:
 
 ## 9. Diagrams and images
 
-Use a diagram or image only when the question needs one.
+Draw a diagram whenever the question is about something with a shape (see "Use what BrowserQuiz
+can do"), and never one that's only decoration.
 
 - **Diagrams** (trees, linked lists, memory boxes, arrays, network topologies, circuits, state
   machines, flowcharts): draw them as SVG in a ```` ```svg ```` block, as the format shows, in its
