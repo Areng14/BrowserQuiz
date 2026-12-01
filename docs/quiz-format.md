@@ -23,6 +23,36 @@ node scripts/pack-quiz.mjs path/to/folder out.quiz
 pool of cases. You can also build a quiz in the dashboard (New quiz) and check how it looks with Preview. Both save this same format.
 <!-- /not-in-prompt -->
 
+## The shape of a quiz.json
+
+Every key the file can have at the top, with its type. Only `questions` is required. Lists are
+`[ ... ]` and objects are `{ ... }`: write each one exactly as shown, since a list written as an
+object (or the other way round) is an error.
+
+```json
+{
+  "title": "Unit 6: Arrays",
+  "timeLimitMin": 40,
+  "language": "java",
+  "shared": [
+    { "id": "caseA", "title": "Case A", "text": "Markdown that several questions use" }
+  ],
+  "pools": { "loops": 2 },
+  "sections": [
+    { "before": "q5", "title": "Part B: Strings" }
+  ],
+  "questions": [
+    { "id": "q1", "type": "single", "name": "Array length", "points": 1, "prompt": "...",
+      "choices": ["...", "..."], "answer": 0, "explanation": "..." }
+  ]
+}
+```
+
+- `shared`: a **list** of materials, each with its own `id`. Not an object keyed by id.
+- `pools`: an **object** from a pool's name to how many each student gets.
+- `sections`: a **list**, each with the question id it starts `before`.
+- `questions`: a **list** of questions. What each type needs is below.
+
 ## Quiz settings
 
 | Key | Default | Meaning |
@@ -38,10 +68,10 @@ pool of cases. You can also build a quiz in the dashboard (New quiz) and check h
 | `calculator` | `"none"` | `"scientific"` or `"graphing"`: a calculator students can open from the top bar during the quiz. `"graphing"` adds a Graph screen. Off unless set. A section or a question can have its own (below) |
 | `integrity.graceStrikes` | | No longer used: the first time a student leaves the window invalidates the attempt. Older quizzes may still have it. |
 | `directions` | built in | `"quiz"`: your own directions for the whole quiz (Markdown), shown before it starts and with each part's. The type keys replace that part's directions: `{ "quiz": "No calculators.", "single": "...", "code": "..." }` |
-| `shared` | none | Shared material that several questions use (below) |
+| `shared` | none | A list of shared materials that several questions use: `[{ "id": "caseA", "text": "..." }]` (below) |
 | `pools` | none | How many questions each student gets from each question pool: `{ "loops": 2 }` (below), or how many groups from a pool of groups. A pool not listed gives 1 |
 | `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types, with its own title and directions (Markdown). Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
-| `questions` | required | List of questions |
+| `questions` | required | A list of questions: `[{ "type": "single", ... }]` |
 
 **Timed parts.** Like the SAT: each section gets its own minutes, and the parts run one after another.
 
@@ -139,7 +169,7 @@ group picked, together and in order, and none of the others:
 | `type` | `"single"` | `single`, `multi`, `text`, `math`, `graph`, `code`, `output`, `trace`, `fill` or `essay` |
 | `prompt` | required | Markdown subset (below) |
 | `points` | `1` | Positive number |
-| `name` | none | Up to 80 characters, like `"BankAccount class"`. Students see each question's name, type and points before they start, so it shouldn't give the answer away |
+| `name` | none | Give every question one. Up to 80 characters, like `"BankAccount class"`. Students see each question's name, type and points before they start, so it shouldn't give the answer away |
 | `image` | none | `"assets/diagram.png"`, must exist in the zip |
 | `imageAlt` | `""` | Alt text for the image |
 | `shared` | none | The `id` of a shared material this question uses, or a list of up to 3 (`["s1", "s2"]`), shown in that order |
