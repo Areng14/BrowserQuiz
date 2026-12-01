@@ -119,8 +119,10 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
 - **More than one image:** `![alt](assets/name.png)` anywhere in the text (no spaces in the file
   name). `image` is still the one big picture under the prompt.
 - **Diagrams:** draw trees, lists, memory and circuits as SVG in a ```` ```svg ```` block in the text.
-  Use the palette colors in `docs/quiz-format.md` (Diagrams) so they follow dark mode, give each a
-  `<title>`, and keep them to shapes and text (no scripts or outside links).
+  Use the palette colors in `docs/quiz-format.md` (Diagrams): each has an exact dark-mode partner,
+  while other colors are only adjusted automatically. When converting TikZ, map its colors to the
+  nearest one (`blue!20` to light blue). Give each a `<title>`, and keep them to shapes and text (no
+  scripts or outside links).
 - **Select all:** use only when 2+ choices are correct. Scoring is all or nothing unless the question
   has `"partialCredit": true` (right picks earn, wrong picks take back).
 - **Short answer:** use only when there are few ways to say the answer. List every accepted

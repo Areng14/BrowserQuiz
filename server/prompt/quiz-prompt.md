@@ -223,9 +223,9 @@ Students should lose points for not knowing the material, never for guessing wha
 Use a diagram or image only when the question needs one.
 
 - **Diagrams** (trees, linked lists, memory boxes, arrays, network topologies, circuits, state
-  machines, flowcharts): draw them as SVG in a ```` ```svg ```` block, as the format shows, with its
-  light and dark colors. They stay sharp on every screen and follow the student's dark mode. Put a
-  diagram that several questions use in `shared`.
+  machines, flowcharts): draw them as SVG in a ```` ```svg ```` block, as the format shows, in its
+  palette colors (`blue!20` in TikZ is light blue, `red` is red). They stay sharp on every screen and
+  follow the student's dark mode. Put a diagram that several questions use in `shared`.
 - **Copying a diagram from my notes, an old quiz or a picture:** reproduce it exactly. Every node,
   box, label, value, arrow and its direction, port number, address and line has to be there, in the
   same place relative to the others. Don't simplify it, tidy it up, rename anything or fill in what
