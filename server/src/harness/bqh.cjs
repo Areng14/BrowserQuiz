@@ -109,6 +109,9 @@ function writer(marker) {
 }
 
 function ok(out, i, t, v) { out('{"i":' + i + ',"ok":true,"v":' + enc(t, v) + '}'); }
+// A speed test: start says the clock starts (the runner notes when each line comes in, a clock their code can't
+// reach: results.js), and timed gets the value already written out, as that's timed too.
+function start(out, i) { out('{"i":' + i + ',"go":1}'); }
 function timed(out, i, s, ms) { out('{"i":' + i + ',"ok":true,"v":' + s + ',"ms":' + ms + '}'); }
 function step(out, i, s, t, v) { out('{"i":' + i + ',"s":' + s + ',"v":' + enc(t, v) + '}'); }
 function done(out, i) { out('{"i":' + i + ',"ok":true}'); }
@@ -242,6 +245,28 @@ function catalog() {
   return { methods: [...methods], classes };
 }
 
+// The ways to a fresh set of builtins (vm, a worker, another node process, the inspector, process.binding),
+// each function swapped for refuse(label)'s. With a ban (guard), and with a speed test (main.cjs): the
+// inspector reads back any script's source, this harness's own with its marker. (The runner also starts node
+// with its permission model, which turns most of these off whatever this does: runner.py NODE_PERMISSION.)
+let closed = false;
+function closeFresh(refuse) {
+  if (closed) return;
+  closed = true;
+  for (let i = 0; i < FRESH.length; i++) {
+    let mod;
+    try { mod = require(FRESH[i]); } catch (e) { continue; }
+    const ks = allKeys(mod);
+    for (let j = 0; j < ks.length; j++) {
+      const d = gopd(mod, ks[j]);
+      if (d && typeof d.value === 'function' && (d.writable || d.configurable)) try { defp(mod, ks[j], { value: refuse(FRESH[i]), writable: d.writable, configurable: d.configurable, enumerable: d.enumerable }); } catch (e) { /* stays */ }
+    }
+  }
+  for (const k of ['register', 'registerHooks']) if (typeof Module[k] === 'function') Module[k] = refuse('module.' + k);
+  for (const k of ['binding', '_linkedBinding', 'dlopen']) if (typeof process[k] === 'function') process[k] = refuse('process.' + k);
+}
+function untimeable() { closeFresh((label) => function () { throw new ErrorC(label + " can't be used in a question with a speed test"); }); }
+
 let guarded = false;
 // entries: the question's bans for this language; file: the student's file (solution.cjs / solution.cts).
 function guard(entries, out, file, ts) {
@@ -316,18 +341,7 @@ function guard(entries, out, file, ts) {
     if (proto && value(proto, 'constructor') === X) try { defp(proto, 'constructor', { value: P }); } catch (e) { /* stays */ }
   }
   // the ways to a fresh set of builtins
-  const refuse = (label) => function () { hit(label); throw new ErrorC(label + " can't be used in this question"); };
-  for (let i = 0; i < FRESH.length; i++) {
-    let mod;
-    try { mod = require(FRESH[i]); } catch (e) { continue; }
-    const ks = allKeys(mod);
-    for (let j = 0; j < ks.length; j++) {
-      const d = gopd(mod, ks[j]);
-      if (d && typeof d.value === 'function' && (d.writable || d.configurable)) try { defp(mod, ks[j], { value: refuse(FRESH[i]), writable: d.writable, configurable: d.configurable, enumerable: d.enumerable }); } catch (e) { /* stays */ }
-    }
-  }
-  for (const k of ['register', 'registerHooks']) if (typeof Module[k] === 'function') Module[k] = refuse('module.' + k);
-  for (const k of ['binding', '_linkedBinding', 'dlopen']) if (typeof process[k] === 'function') process[k] = refuse('process.' + k);
+  closeFresh((label) => function () { hit(label); throw new ErrorC(label + " can't be used in this question"); });
   // Armed as their file starts. TypeScript's types are taken out first, and Node reads the source map that
   // keeps its line numbers as it compiles: that code isn't theirs, so there the first statement arms them
   // (put on their first line, after any "use strict", so line numbers stay theirs; gone before their code runs).
@@ -350,4 +364,4 @@ function guard(entries, out, file, ts) {
   };
 }
 
-module.exports = Object.freeze({ writer, classes, enc, ok, timed, step, done, fail, broken, missing, range, map, now, guard, catalog });
+module.exports = Object.freeze({ writer, classes, enc, ok, start, timed, step, done, fail, broken, missing, range, map, now, guard, untimeable, catalog });

@@ -58,8 +58,14 @@ def args(s):
     return [_gen(v) for v in json.loads(s)]
 
 
+# A speed test: start says the clock starts (the runner notes when each line comes in, a clock the code can't
+# reach), and timed gets the value already written out (_enc), as that's timed too.
+def start(out, i):
+    out({"i": i, "go": 1})
+
+
 def timed(out, i, v, ms):
-    out({"i": i, "ok": True, "v": _enc(v), "ms": ms})
+    out({"i": i, "ok": True, "v": v, "ms": ms})
 
 
 def ok(out, i, v):

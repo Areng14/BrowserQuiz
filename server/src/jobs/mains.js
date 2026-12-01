@@ -23,17 +23,28 @@ function javaImports(q, names) {
 // The question's classes (types.js classSource), the imports on its first line so line numbers stay.
 const javaGiven = (q) => javaImports(q, JAVA_GIVEN_IMPORTS).join(' ') + ' ' + T.classSource(q.types, 'java');
 
+// A speed test writes out what came back on the clock. Where writing a value out can run the student's own
+// code (a list's iterator(), a Proxy's get, a property), every call's is written out, not just the last: a value
+// that does its work only as it's read would otherwise skip that work for every call but the last. (Scalars,
+// and Java's arrays of them, can't run any.)
+function lazyType(type, lang) {
+  const t = T.canon(type);
+  return !T.SCALARS.includes(lang === 'java' ? t.replace(/(\[\])+$/, '') : t);
+}
+
 function javaMain(q, tests, marker, scanFile, givenFile) {
   const L = ['import java.util.*;', ...javaImports(q, JAVA_MAIN_IMPORTS), '', 'public class BQMain {'];
   tests.forEach((t, i) => {
     L.push(`    static void t${i}(String m) throws Throwable {`);
     if (q.mode === 'method' && t.speed) {
-      // Speed test: the arguments are made first, then only the calls are timed.
+      // Speed test: the arguments are made first, then the calls and writing out what came back are timed (a
+      // list that does its work as it's read, its iterator(), does it on the clock).
       const s = q.signature;
       t.args.forEach((a, k) => L.push(`        ${javaType(s.params[k].type)} a${k} = ${javaLit(s.params[k].type, a, q.types)};`));
-      L.push('        Solution sol = new Solution();', '        Object r = null;', '        long t0 = System.nanoTime();',
-        `        for (int c = 0; c < ${t.calls || 1}; c++) r = sol.${s.name}(${t.args.map((_, k) => 'a' + k).join(', ')});`,
-        `        BQJ.timed(m, ${i}, r, (System.nanoTime() - t0) / 1e6);`);
+      const each = lazyType(s.returns, 'java');
+      L.push('        Solution sol = new Solution();', '        Object r = null;', '        String v = null;', `        BQJ.start(m, ${i});`, '        long t0 = System.nanoTime();',
+        `        for (int c = 0; c < ${t.calls || 1}; c++) { r = sol.${s.name}(${t.args.map((_, k) => 'a' + k).join(', ')});${each ? ' v = BQJ.json(r);' : ''} }`,
+        ...(each ? [] : ['        v = BQJ.json(r);']), `        BQJ.timed(m, ${i}, v, (System.nanoTime() - t0) / 1e6);`);
     } else if (q.mode === 'method') {
       const s = q.signature;
       L.push(`        BQJ.ok(m, ${i}, new Solution().${s.name}(${t.args.map((a, k) => javaLit(s.params[k].type, a, q.types)).join(', ')}));`);
@@ -77,7 +88,7 @@ function pyMain(q, tests, marker) {
   const L = ['import sys', 'import time', 'sys.setrecursionlimit(10000)', 'sys.path.append(sys.path.pop(0))', '', 'def _bq():', `    M = ${JSON.stringify(marker)}`,
     '    import os', '    try:', '        os.remove(__file__)', '    except OSError:', '        pass',
     '    import bqh', '    out = bqh.writer(M, sys.stdout)', '    del M',
-    '    ok, timed, step, done, fail, args, clock = bqh.ok, bqh.timed, bqh.step, bqh.done, bqh.fail, bqh.args, time.perf_counter',
+    '    ok, start, timed, enc, step, done, fail, args, clock = bqh.ok, bqh.start, bqh.timed, bqh._enc, bqh.step, bqh.done, bqh.fail, bqh.args, time.perf_counter',
     '    import bqscan', '    out({"scan": bqscan.scan("solution.py")})'];
   // The question's classes (types.js classSource), usable without an import like Python's own.
   if (q.types) {
@@ -94,8 +105,11 @@ function pyMain(q, tests, marker) {
   tests.forEach((t, i) => {
     L.push(`    def t${i}():`);
     if (q.mode === 'method' && t.speed) {
-      L.push(`        _a = ${A(q.signature.params, t.args)}`, '        _s = solution.Solution()', '        _r = None', '        _t0 = clock()',
-        `        for _c in range(${t.calls || 1}):`, `            _r = _s.${q.signature.name}(*_a)`, `        timed(out, ${i}, _r, (clock() - _t0) * 1000)`);
+      // (what came back is written out on the clock too: a list whose __iter__ does the work does it timed)
+      const each = lazyType(q.signature.returns, 'python');
+      L.push(`        _a = ${A(q.signature.params, t.args)}`, '        _s = solution.Solution()', '        _r = None', `        start(out, ${i})`, '        _t0 = clock()',
+        `        for _c in range(${t.calls || 1}):`, `            _r = _s.${q.signature.name}(*_a)`, ...(each ? ['            _v = enc(_r)'] : ['        _v = enc(_r)']),
+        `        timed(out, ${i}, _v, (clock() - _t0) * 1000)`);
     } else if (q.mode === 'method') {
       L.push(`        ok(out, ${i}, solution.Solution().${q.signature.name}(*${A(q.signature.params, t.args)}))`);
     } else {
@@ -122,7 +136,7 @@ function jsMain(q, tests, marker, lang) {
   const D = q.types;
   const L = ["'use strict';", '(function () {', `  const M = ${JSON.stringify(marker)};`, "  const fs = require('fs');",
     '  try { fs.unlinkSync(__filename); } catch (e) {}', "  const H = require('./bqh.cjs');", '  const out = H.writer(M);',
-    '  const { ok, timed, step, done, fail, broken, missing, range, map, enc, now } = H;'];
+    '  const { ok, start, timed, step, done, fail, broken, missing, range, map, enc, now } = H;'];
   if (D) L.push(`  H.classes({ ${Object.entries(D).map(([n, fs]) => `${JSON.stringify(n)}: [${fs.map((f) => `[${JSON.stringify(f.name)}, ${jsDesc(f.type, D)}]`).join(', ')}]`).join(', ')} });`);
   const scripts = [];
   if (D) scripts.push(['bqtypes.js', false]);
@@ -137,6 +151,7 @@ function jsMain(q, tests, marker, lang) {
   const file = `solution.${lang === 'typescript' ? 'cts' : 'cjs'}`;
   const bans = B.bansFor(q.ban, lang);
   if (bans.length) L.push(`  H.guard(${JSON.stringify(bans)}, out, ${JSON.stringify(file)}, ${lang === 'typescript'});`);
+  else if (tests.some((t) => t.speed)) L.push('  H.untimeable();'); // (guard does the same)
   L.push('  let S;', `  try { S = require('./${file}'); S = (S && S.__bq) || {}; } catch (e) { broken(out, e); return; }`);
   if (q.mode === 'method') {
     const s = q.signature;
@@ -153,8 +168,10 @@ function jsMain(q, tests, marker, lang) {
       if (t.speed) {
         // The arguments are made first; the calls and writing out what came back are timed.
         t.args.forEach((a, k) => L.push(`      const a${k} = ${jsLit(s.params[k].type, a, D)};`));
-        L.push('      let r;', '      const t0 = now();', `      for (let c = 0; c < ${t.calls || 1}; c++) r = F(${t.args.map((_, k) => 'a' + k).join(', ')});`,
-          `      const v = enc(${R}, r);`, `      timed(out, ${i}, v, now() - t0);`);
+        const each = lazyType(s.returns, lang);
+        L.push('      let r;', '      let v;', `      start(out, ${i});`, '      const t0 = now();',
+          `      for (let c = 0; c < ${t.calls || 1}; c++) { r = F(${t.args.map((_, k) => 'a' + k).join(', ')});${each ? ` v = enc(${R}, r);` : ''} }`,
+          ...(each ? [] : [`      v = enc(${R}, r);`]), `      timed(out, ${i}, v, now() - t0);`);
       } else {
         L.push(`      ok(out, ${i}, ${R}, F(${t.args.map((a, k) => jsLit(s.params[k].type, a, D)).join(', ')}));`);
       }
