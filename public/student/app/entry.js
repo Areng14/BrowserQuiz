@@ -555,7 +555,7 @@ function currentView() {
   const modal = S.el.wrap.querySelector('.modal-backdrop:not(.nav-pop) [aria-labelledby]');
   const pad = !!(S.el.scratch && !S.el.scratch.hidden);
   const v = {
-    q: q ? q.id : null, review: !!S.reviewOpen, dir: !!S.dirOpen && !S.reviewOpen, intro: !!S.introOpen, paused: S.pausedAt || 0,
+    q: q ? q.id : null, review: !!S.reviewOpen, dir: !!S.dirOpen && !S.reviewOpen, intro: !!S.introOpen, paused: S.pausedAt || 0, locked: S.locked || 0,
     scroll: Math.round(S.el.main.scrollTop), wscroll: Math.round(S.el.wrap.scrollTop),
     w: window.innerWidth, h: window.innerHeight, lang: a ? a.language : null,
     nav: !!S.el.wrap.querySelector('.nav-pop'), modal: modal ? modal.getAttribute('aria-labelledby') : false,

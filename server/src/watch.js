@@ -88,7 +88,7 @@ function cleanEd(e) {
 }
 
 // The modals a watch page can show as the student sees them (app/watch.js watchView), by their title's id.
-const MODALS = ['submit-title', 'turnin-title', 'exit-title', 'left-title'];
+const MODALS = ['submit-title', 'turnin-title', 'exit-title', 'left-title', 'lock-title']; // lock-title: going on to the next locked part
 
 function cleanView(v) {
   if (!v || typeof v !== 'object') return null;
@@ -98,7 +98,7 @@ function cleanView(v) {
     fs: v.fs === true, dark: typeof v.dark === 'boolean' ? v.dark : null, ed: cleanEd(v.ed),
     save: ['saved', 'saving', 'offline'].includes(v.save) ? v.save : null, phone: v.phone === true,
     tool: ['pen', 'text', 'eraser'].includes(v.tool) ? v.tool : null,
-    q: id(v.q), review: v.review === true, dir: v.dir === true, intro: v.intro === true,
+    q: id(v.q), review: v.review === true, dir: v.dir === true, intro: v.intro === true, locked: num(v.locked, 0, 1000) || 0, // locked: parts finished
     scroll: num(v.scroll, 0, 1e6) || 0, wscroll: num(v.wscroll, 0, 1e6) || 0,
     w: num(v.w, 200, 8000) || 1280, h: num(v.h, 200, 8000) || 800,
     lang: T.LANGS.includes(v.lang) ? v.lang : null, nav: v.nav === true,
