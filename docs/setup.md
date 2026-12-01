@@ -36,7 +36,7 @@ The code runner comes in two kinds:
 | `standard` (the default) | Java, Python, JavaScript, TypeScript | about 150 MB |
 | `full` | those, and C, C++, C#, Go, Rust | about 700 MB |
 
-The setup script asks which one the first time. To change it later, run `./setup.sh --languages` (on Windows, `setup.cmd -Languages`). On Railway, add the variable `RUNNER_LANGS=full` to the `runner` service and redeploy it. The quiz maker only offers the languages the runner has. A quiz that needs another one says so when you save it.
+The setup script asks which one the first time. To change it later, run `./setup.sh --languages` (on Windows, `setup.cmd -Languages`). The quiz maker only offers the languages the runner has. A quiz that needs another one says so when you save it.
 
 **Several classes writing code at once.** The app itself keeps up with a couple of thousand students. Grading code is what takes time. Each hidden test runs the student's code on its own, and an answer in a compiled language is built once for all its tests. The runner does a few runs at a time. When it falls behind, grading still finishes on its own, only later. A student's **Run examples** goes ahead of grading (grading still gets every fourth turn), one at a time per student across all their quizzes. One teacher's previews, checks and uploads use at most half the runner at a time.
 
@@ -46,7 +46,7 @@ The setup script asks which one the first time. To change it later, run `./setup
 | `RUNNER_CONCURRENCY` | app | 4 | The same number as `RUNNER_SLOTS` (with Docker, it's set from it) |
 | `RUNNER_CPUS`, `RUNNER_MEMORY` | runner, Docker only (`.env`) | 2, `2g` | What the runner may use |
 
-For a few classes coding at the same time, 8 CPUs and 8 slots grade about four times as fast as the default. On Railway, set `RUNNER_SLOTS=8` on the runner and `RUNNER_CONCURRENCY=8` on the app.
+For a few classes coding at the same time, 8 CPUs and 8 slots grade about four times as fast as the default: set `RUNNER_SLOTS=8` and `RUNNER_CPUS=8` in `.env`.
 
 ## Setting up accounts
 
@@ -86,9 +86,9 @@ The certificate is set up and renewed automatically. A server that can only be r
 
 **Where to host it.**
 
+- **A school server, at a school address like `quiz.yourschool.org`.** The best fit: student data stays on the school's network, and **Only students on my current network** works as it is. IT adds one DNS record and a certificate, as [school-hosting.md](school-hosting.md) shows.
 - **A rented server off campus.** Works from anywhere, and nobody at school has to run anything.
-- **A school server.** Follow [school-hosting.md](school-hosting.md).
-- **Railway.** See [Hosting on Railway](#hosting-on-railway) below.
+- **Your own computer.** Fine for trying it out. For a class, students' devices must reach it, and it has to stay on.
 
 The teacher's **Only students on my current network** option matches the school's public address on an off-campus server, and any private address (10.x, 192.168.x) on a school server.
 
@@ -142,7 +142,7 @@ For making and giving quizzes, see [onboarding.md](onboarding.md).
 
 | Task | How |
 | --- | --- |
-| Update | `git pull && ./setup.sh`, when no quiz is running. On Railway, apply **Update available** on your project. The Server page says when there's a newer version. |
+| Update | `git pull && ./setup.sh`, when no quiz is running. The Server page says when there's a newer version. |
 | Logs | `docker compose logs -f app` |
 | Wipe everything | `docker compose down -v` (deletes all the data) |
 
@@ -154,33 +154,6 @@ Everything (quizzes, classes and results) is stored in one database in the `bq-d
 - **How long data is kept.** Results go 1 year after a quiz closes and monitoring data after 90 days, backups older than the shorter of the two with them. Change both on **Settings**, under **Keeping student data**. Restoring an old backup brings its data back, and the next start deletes again whatever is past its time ([details](security.md#how-long-data-is-kept)).
 
 **Where students join.** A quiz's live page (and its projector view, which you get by clicking the join code) shows the address students type. If you opened the dashboard at `localhost`, it shows this computer's network address instead, which the setup script finds. If you started it without the setup script, or the server is on two networks, put `STUDENT_URL=http://192.168.1.20:8080` in `.env`.
-
-## Hosting on Railway
-
-To skip installing anything, [deploy it on Railway](https://railway.com/deploy/fMUAh_?referralCode=dP9ijG&utm_medium=integration&utm_source=button&utm_campaign=generic). New accounts get a 30-day trial. After that, the Hobby plan is about $5 a month.
-
-1. Sign in to Railway.
-2. Pick an admin password with 10 or more characters.
-3. Wait a few minutes for the first build.
-4. Open the `app` service's address (a `.up.railway.app` link, with HTTPS) and sign in at `/teacher` as `admin`.
-
-Your copy gets its own secrets that nobody else has. When this repo changes, Railway shows **Update available**. Nothing changes until you apply it. Stay on the Hobby plan, not the Free one: Free puts the app to sleep, and after every restart teachers have to sign in again before their quizzes work.
-
-**Holding updates while a quiz is running.** An update restarts the server, which drops every student for about half a minute. To make updates wait until nobody is in an exam:
-
-1. On GitHub, set the repository variable `QUIZ_URL` to your site (Settings, Secrets and variables, Actions, Variables).
-2. In Railway, turn on **Wait for CI** for both services (each service's Settings, Source).
-
-If a fix cannot wait, put `[deploy now]` in the commit message.
-
-**Setting it up by hand.** You need two services from this repo:
-
-| Service | Settings |
-| --- | --- |
-| `runner` | Root directory `/runner`. No public domain. Variables: `RUNNER_TOKEN=${{shared.RUNNER_TOKEN}}`, `PORT=8080`, and `RUNNER_LANGS=full` for all nine languages ([Languages](#languages)). |
-| `app` | A volume at `/data`, health check `/healthz`, your domain on port 8080. Variables: `RAILWAY_DOCKERFILE_PATH=server/Dockerfile`, `ID_PEPPER` and `RUNNER_TOKEN` as `${{shared.…}}` references, `RUNNER_URL=http://${{runner.RAILWAY_PRIVATE_DOMAIN}}:8080`, `TRUST_PROXY=1`, `PORT=8080`. |
-
-Put the two secrets in the project's **shared variables**. If you left the admin password out, the one-time code is in the app's deploy logs. Student code still cannot reach the internet here, since the sandbox blocks it.
 
 ## Troubleshooting
 

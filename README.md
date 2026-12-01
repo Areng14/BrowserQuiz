@@ -86,14 +86,13 @@ Code questions run in one of two code runners:
 | Standard (the default) | Java, Python, JavaScript, TypeScript | about 150 MB |
 | Full | those, and C, C++, C#, Go, Rust | about 700 MB |
 
-The setup script asks which one the first time. To change it later, run `./setup.sh --languages`. On
-Railway, add `RUNNER_LANGS=full` to the `runner` service's variables.
+The setup script asks which one the first time. To change it later, run `./setup.sh --languages`.
 
 ## Docs
 
 - [Teacher onboarding](docs/onboarding.md): a walkthrough from first sign-in to grading
 - [Hosting it at school](docs/school-hosting.md): running it free on a school server
-- [Setup](docs/setup.md): hosting, HTTPS, Railway, Safe Exam Browser, AI grading keys, accounts, backups
+- [Setup](docs/setup.md): hosting, HTTPS, Safe Exam Browser, AI grading keys, accounts, backups
 - [Security](docs/security.md): how it works, and what it can't do
 - [Quiz format](docs/quiz-format.md): writing quizzes by hand or with AI
 
