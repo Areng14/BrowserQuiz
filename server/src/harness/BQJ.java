@@ -11,6 +11,7 @@ import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.File;
 import java.io.FileInputStream;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.PrintStream;
 import java.lang.Boolean;
@@ -51,11 +52,22 @@ final class BQJ {
 
     private BQJ() {}
 
-    // First thing in BQMain.main: its source (which holds the marker) and its class file go.
+    // First thing in BQMain.main: its source (which holds the marker) and its class file go. The class file is
+    // in the class path's folder, which the runner keeps the job from changing (runner/each.py java_classes): there
+    // it can't be deleted, only emptied.
     static void begin() {
         OUT.flush();
         new File("BQMain.java").delete();
-        new File("BQMain.class").delete();
+        for (String dir : classPath()) {
+            File f = new File(dir, "BQMain.class");
+            if (f.delete() || !f.exists()) continue;
+            try (FileOutputStream o = new FileOutputStream(f)) { o.flush(); } catch (IOException e) { /* nothing more to do */ }
+        }
+    }
+
+    // The folders the classes are loaded from: the runner's (runner.py), or "." for a plain java -cp .
+    private static String[] classPath() {
+        return System.getProperty("java.class.path", ".").split(File.pathSeparator);
     }
 
     static void out(String m, String json) {
@@ -168,10 +180,12 @@ final class BQJ {
         TreeSet<String> types = new TreeSet<>();
         StringBuilder cls = new StringBuilder();
         boolean bad = false;
-        File[] files = new File(".").listFiles();
-        if (files != null) for (File f : files) {
-            if (!f.getName().endsWith(".class")) continue;
-            try { readClass(f, source, given, refs, types, cls); } catch (Exception e) { bad = true; }
+        for (String dir : classPath()) {
+            File[] files = new File(dir).listFiles();
+            if (files != null) for (File f : files) {
+                if (!f.getName().endsWith(".class") || f.getName().equals("BQMain.class")) continue; // (emptied by begin)
+                try { readClass(f, source, given, refs, types, cls); } catch (Exception e) { bad = true; }
+            }
         }
         out(m, "{\"scan\":{\"classes\":[" + cls + "],\"refs\":" + list(refs) + ",\"types\":" + list(types) + (bad ? ",\"fail\":true" : "") + "}}");
     }
@@ -214,12 +228,14 @@ final class BQJ {
             String superName = sup == 0 ? null : utf[a[sup]];
             List<String> ifaces = new ArrayList<>();
             for (int k = in.readUnsignedShort(); k > 0; k--) ifaces.add(utf[a[in.readUnsignedShort()]]);
+            // a method with its descriptor, "sort(Ljava/util/Comparator;)V": a call is to it only when both match
             List<String> fields = new ArrayList<>(), methods = new ArrayList<>(), descs = new ArrayList<>();
             for (int pass = 0; pass < 2; pass++) {
                 for (int k = in.readUnsignedShort(); k > 0; k--) {
                     in.readUnsignedShort();
-                    (pass == 0 ? fields : methods).add(utf[in.readUnsignedShort()]);
-                    descs.add(utf[in.readUnsignedShort()]);
+                    String name = utf[in.readUnsignedShort()], desc = utf[in.readUnsignedShort()];
+                    if (pass == 0) fields.add(name); else methods.add(name + desc);
+                    descs.add(desc);
                     for (int x = in.readUnsignedShort(); x > 0; x--) { in.readUnsignedShort(); in.skipNBytes(in.readInt() & 0xffffffffL); }
                 }
             }
@@ -234,7 +250,11 @@ final class BQJ {
             if (!mine && !(given != null && given.equals(src))) return;
             if (mine) for (int k = 1; k < n; k++) {
                 if (tag[k] == 7) { String c = utf[a[k]]; if (c.startsWith("[")) addDesc(types, c); else types.add(c); }
-                else if (tag[k] == 9 || tag[k] == 10 || tag[k] == 11) { refs.add(utf[a[a[k]]] + "." + utf[a[b[k]]]); addDesc(types, utf[b[b[k]]]); }
+                else if (tag[k] == 9 || tag[k] == 10 || tag[k] == 11) {
+                    // a field as Owner.name, a method as Owner.name(descriptor)
+                    refs.add(utf[a[a[k]]] + "." + utf[a[b[k]]] + (tag[k] == 9 ? "" : utf[b[b[k]]]));
+                    addDesc(types, utf[b[b[k]]]);
+                }
                 else if (tag[k] == 16) addDesc(types, utf[a[k]]);
                 else if (tag[k] == 17 || tag[k] == 18) addDesc(types, utf[b[b[k]]]);
             }

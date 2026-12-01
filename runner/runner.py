@@ -146,7 +146,7 @@ def _real(name):
     return os.path.realpath(p) if p else ""
 
 
-def build_rules(job, tools=(), run_file=None):
+def build_rules(job, tools=(), run_file=None, rw=()):
     java = _real("java")
     java_home = os.path.dirname(os.path.dirname(java)) if java else ""
     # (the job's own /proc/self is added in the child, where it names the job and not this process)
@@ -161,8 +161,9 @@ def build_rules(job, tools=(), run_file=None):
     exec_files = sorted(set(p for p in (_real(t) for t in tools) if p))
     if run_file:
         exec_files.append(run_file)
+    # rw: more folders like the job's (Java's classes: what the job may change there, file permissions say)
     return dict(read_dirs=read_dirs, read_files=read_files, exec_dirs=exec_dirs, exec_files=exec_files,
-                rw_dirs=[job], rw_files=["/dev/null"])
+                rw_dirs=[job, *rw], rw_files=["/dev/null"])
 
 
 def prepare_landlock(rules):
@@ -329,13 +330,13 @@ def _drain(fd, keep, limit, box):
     box["data"] = bytes(data)
 
 
-def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP):
+def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP, rw=()):
     # Output goes through pipes the runner reads, never a file the job holds. The harness writes its result
     # lines (and in Java and Python the ban check's facts) before any student code runs, tagged with the run's
     # marker: in a file, the code could read the marker back, write over those lines, or cut the file short
     # and write its own. A pipe can only be written to the end of. The limit on how much it may print is
     # counted here, as RLIMIT_FSIZE only counts files.
-    ruleset = prepare_landlock(build_rules(job, tools, run_file))
+    ruleset = prepare_landlock(build_rules(job, tools, run_file, rw))
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
     got = ({}, {})
@@ -916,8 +917,16 @@ def run_job(slot, req):
             if st != "ok" or code != 0:
                 return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
                         "exitCode": code, "ms": ms}
-            argv = [shutil.which("java"), f"-Xmx{mem_mb}m"] + JAVA_RUN_FLAGS + ["-cp", ".", req.get("main") or "BQMain"]
-            step = lambda d, e, more: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1536, 256, e, tools=["java"])  # noqa: E731
+            store = each.java_store(job, files)
+            java = [shutil.which("java"), f"-Xmx{mem_mb}m"] + JAVA_RUN_FLAGS
+
+            def step(d, e, more):
+                cp = each.java_classes(store, d, uid)
+                try:
+                    return run_step(java + ["-cp", cp, req.get("main") or "BQMain"] + more, uid, d, cpu_s, wall_s, mem_mb + 1536, 256, e,
+                                    tools=["java"], rw=[cp])
+                finally:
+                    shutil.rmtree(cp, ignore_errors=True)
         elif lang in ("c", "cpp"):
             # Each source to its own object, then linked: the ban check reads the student's object.
             cc = shutil.which("g++" if lang == "cpp" else "gcc")
@@ -984,6 +993,7 @@ def run_job(slot, req):
     finally:
         kill_uid(uid)
         shutil.rmtree(job, ignore_errors=True)
+        shutil.rmtree(job + ".classes", ignore_errors=True)
 
 
 SLOT_Q = queue.Queue()

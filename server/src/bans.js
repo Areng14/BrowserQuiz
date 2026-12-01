@@ -88,20 +88,24 @@ function javaEscape(owner, name) {
 
 function javaHits(entries, facts) {
   const own = new Map((facts.classes || []).map((c) => [c.n, c]));
-  // The library classes a reference really lands on: a call to their own method is theirs; one they
-  // inherit (sort() in a class extending ArrayList) goes up to the library class it comes from.
-  const landsOn = (owner, name, seen = new Set()) => {
+  // The library classes a reference really lands on: a call to their own method (the same name and
+  // descriptor) or a read of their own field is theirs; one they inherit (sort(Comparator) in a class extending
+  // ArrayList, however many other sorts or fields called sort it has) goes up to the library class it comes from.
+  // A method is "name(descriptor)" in a class's m, a field just its name in f (harness/BQJ.java scan).
+  const landsOn = (owner, name, desc, seen = new Set()) => {
     const c = own.get(owner);
     if (!c) return [owner];
-    if (seen.has(owner) || (c.m || []).includes(name) || (c.f || []).includes(name)) return [];
+    if (seen.has(owner) || (desc === null ? (c.f || []).includes(name) : (c.m || []).includes(name + desc))) return [];
     seen.add(owner);
-    return [c.s, ...(c.i || [])].filter(Boolean).flatMap((o) => landsOn(o, name, seen));
+    return [c.s, ...(c.i || [])].filter(Boolean).flatMap((o) => landsOn(o, name, desc, seen));
   };
   const refs = [];
   for (const r of facts.refs || []) {
-    const k = r.lastIndexOf('.');
-    const name = r.slice(k + 1);
-    for (const owner of landsOn(r.slice(0, k), name)) refs.push({ owner, name });
+    const p = r.indexOf('(');
+    const head = p < 0 ? r : r.slice(0, p);
+    const k = head.lastIndexOf('.');
+    const name = head.slice(k + 1);
+    for (const owner of landsOn(head.slice(0, k), name, p < 0 ? null : r.slice(p))) refs.push({ owner, name });
   }
   const types = (facts.types || []).filter((t) => !own.has(t));
   const hits = [];
