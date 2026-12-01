@@ -4,8 +4,10 @@
 Compiles and runs student Java, Python, JavaScript, TypeScript, C, C++, C#, Go and Rust inside "jail-lite", a sandbox built only from unprivileged
 kernel features (it works on hosts like Railway that don't allow privileged containers):
 
-  * a separate uid per worker slot; everything that uid owns is killed after every job
-  * rlimits: CPU, address space, processes, file size, open files, no core dumps
+  * a separate uid per worker slot, picked at random at start; everything that uid owns is killed after
+    every job, and its files removed, before the slot takes another
+  * rlimits: CPU, address space, processes, file size, open files, no core dumps; and the CPU time and
+    memory of all of a job's processes counted together, so starting more of them doesn't get it more
   * Landlock: read-only access to the runtimes, read-write to the job dir only (and running a program from
     it only for a compiled C/C++ job's own binary), all TCP denied,
     signals and abstract unix sockets scoped to the job (ABI 6+)
@@ -28,6 +30,7 @@ import platform
 import queue
 import re
 import resource
+import secrets
 import shutil
 import signal
 import socket
@@ -40,11 +43,22 @@ import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import each
+import procs
+from procs import Usage, drain, kill_uid
 
 TOKEN = os.environ.get("RUNNER_TOKEN", "")
 JOBS = os.environ.get("JOBS_DIR", "/jobs")
-SLOTS = max(1, int(os.environ.get("RUNNER_SLOTS", "4")))
-UID_BASE = int(os.environ.get("RUNNER_UID_BASE", "1234567000"))
+SLOTS = max(1, min(64, int(os.environ.get("RUNNER_SLOTS", "4"))))
+# The slots' uids, picked at random on every start unless RUNNER_UID_BASE says. The kernel counts a uid's
+# processes (RLIMIT_NPROC) across every container on the host that shares its user namespace, as Docker's
+# do by default: with uids every deployment shares, another container on the same host could use up a
+# slot's process budget, and a job's threads and compiles would fail.
+UID_BASE = int(os.environ.get("RUNNER_UID_BASE") or 0) or 100_000_000 + secrets.randbelow(1_900_000_000 // 64) * 64
+# The container's process limit (docker-compose.yml pids_limit, read from its cgroup where it can be): what the
+# slots' process budgets have to fit in, with room left for the runner itself, so it can always start a thread
+# or clean up after a job.
+PIDS = max(256, int(os.environ.get("RUNNER_PIDS") or 0) or procs.container_pids() or 1024)
+SLOT_NPROC = max(32, (PIDS - 192) // SLOTS)
 PORT = int(os.environ.get("PORT", "8080"))
 MAX_BODY = 512 * 1024
 OUT_DIR = os.environ.get("RUNNER_OUT_DIR", "/var/tmp/bq-out")  # captured stdout/stderr: the runner's alone
@@ -241,51 +255,6 @@ def make_preexec(uid, ruleset_fd, cpu_s, mem_mb, nproc, fsize):
     return pre
 
 
-def kill_uid(uid):
-    """Kill every process owned by the slot's uid, including ones that escaped the process group."""
-    for _ in range(3):
-        pid = os.fork()
-        if pid == 0:
-            try:
-                os.setgid(uid)
-                os.setuid(uid)
-                os.kill(-1, signal.SIGKILL)
-            except Exception:
-                pass
-            os._exit(0)
-        os.waitpid(pid, 0)
-        time.sleep(0.02)
-    reap_uid(uid)
-
-
-def reap_uid(uid):
-    """Collect the slot's orphans. A job's processes whose parent died come to this process (PID 1 in the
-    container), and as zombies they'd count against the slot's process limit for good. Only this slot's
-    thread uses its uid, and its own child was already waited for, so any child left with that uid is one."""
-    me = os.getpid()
-    for _ in range(50):
-        left = 0
-        for name in os.listdir("/proc"):
-            if not name.isdigit():
-                continue
-            try:
-                with open(f"/proc/{name}/status") as f:
-                    st = f.read()
-            except OSError:
-                continue
-            fields = dict(line.split(":", 1) for line in st.splitlines() if ":" in line)
-            if fields.get("PPid", "").strip() != str(me) or fields.get("Uid", "").split()[:1] != [str(uid)]:
-                continue
-            try:
-                if os.waitpid(int(name), os.WNOHANG)[0] == 0:
-                    left += 1
-            except ChildProcessError:
-                pass
-        if not left:
-            return
-        time.sleep(0.02)
-
-
 def job_bytes(job):
     """Bytes the job dir holds (blocks really used, so a sparse file counts what it takes), or None for a tree
     too big to count, which is over budget anyway."""
@@ -309,61 +278,57 @@ def job_bytes(job):
     return total
 
 
-def _drain(fd, keep, limit, box):
-    """Reads a step's output pipe to its end: box["data"] is the first keep bytes, and box["over"] is set once
-    more than limit came in all. It reads on past that (and drops it), so the program never blocks on a write."""
-    data = bytearray()
-    total = 0
-    try:
-        while True:
-            b = os.read(fd, 65536)
-            if not b:
-                break
-            total += len(b)
-            if len(data) < keep:
-                data += b[:keep - len(data)]
-            if total > limit:
-                box["over"] = True
-    except OSError:
-        pass
-    box["data"] = bytes(data)
-
-
-def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP):
+def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, tools=(), run_file=None, cap=OUT_CAP, info=None, cores=1.1):
     # Output goes through pipes the runner reads, never a file the job holds. The harness writes its result
     # lines (and in Java and Python the ban check's facts) before any student code runs, tagged with the run's
     # marker: in a file, the code could read the marker back, write over those lines, or cut the file short
     # and write its own. A pipe can only be written to the end of. The limit on how much it may print is
     # counted here, as RLIMIT_FSIZE only counts files.
+    # info (a dict), filled in: "cpu", the CPU seconds the step's processes used together; "why", "cpu" when it
+    # was stopped for using up its CPU time (not just the clock); "stamps", when each line of its output came in.
+    # cores: the CPUs its processes may keep busy together, on average (procs.Throttle).
+    info = {} if info is None else info
     ruleset = prepare_landlock(build_rules(job, tools, run_file))
     out_r, out_w = os.pipe()
     err_r, err_w = os.pipe()
     got = ({}, {})
-    readers = [threading.Thread(target=_drain, args=(fd, keep, fsize, box), daemon=True)
-               for fd, keep, box in ((out_r, cap, got[0]), (err_r, OUT_CAP, got[1]))]
     t0 = time.time()
+    readers = [threading.Thread(target=drain, args=(fd, keep, fsize, box, t), daemon=True)
+               for fd, keep, box, t in ((out_r, cap, got[0], time.monotonic()), (err_r, OUT_CAP, got[1], None))]
     status = "ok"
+    usage = Usage(uid)
+    throttle = procs.Throttle(uid, cores, lambda: CPUS / max(1, POOL.busy))
     try:
         try:
             p = subprocess.Popen(argv, cwd=job, stdin=subprocess.DEVNULL, stdout=out_w, stderr=err_w, env=env, close_fds=True,
-                                 preexec_fn=make_preexec(uid, ruleset, cpu_s, mem_mb, nproc, fsize))
+                                 preexec_fn=make_preexec(uid, ruleset, cpu_s, mem_mb, min(nproc, SLOT_NPROC), fsize))
         finally:
             os.close(ruleset)
             os.close(out_w)
             os.close(err_w)
         for r in readers:
             r.start()
-        # Wait, and keep an eye on how much the job writes: one that fills its disk would starve the others.
+        # Wait, and keep an eye on how much the job writes (one that fills its disk would starve the others) and
+        # on the CPU time and memory its processes use together.
         code = None
         while code is None:
             try:
                 code = p.wait(timeout=0.05)
             except subprocess.TimeoutExpired:
                 used = job_bytes(job)
+                try:
+                    usage.sample()
+                    throttle.check(usage.cpu)
+                except OSError:
+                    pass
                 if used is None or used > DISK_CAP:
                     status = "disk_limit"
                 elif got[0].get("over") or got[1].get("over"):
                     status = "output_limit"
+                elif usage.cpu > cpu_s + 0.5:
+                    status, info["why"] = "timeout", "cpu"
+                elif usage.rss > mem_mb << 20:
+                    status = "memory_limit"
                 elif time.time() - t0 > wall_s:
                     status = "timeout"
                 else:
@@ -371,6 +336,11 @@ def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, 
                 kill_uid(uid)
                 code = p.wait()
         ms = int((time.time() - t0) * 1000)
+        try:
+            usage.sample()  # (the program has gone: what its leftovers used)
+        except OSError:
+            pass
+        info["cpu"] = usage.cpu
         # The output ends when everything holding the pipes has gone: a process the program left behind goes too.
         end = time.time() + 1
         for r in readers:
@@ -383,8 +353,11 @@ def run_step(argv, uid, job, cpu_s, wall_s, mem_mb, nproc, env, fsize=FILE_CAP, 
             status = "output_limit"
         if code in (-signal.SIGXCPU, -signal.SIGKILL) and status == "ok":
             status = "timeout"
+        if code == -signal.SIGXCPU:
+            info["why"] = "cpu"
         if code == -signal.SIGXFSZ and status == "ok":
             status = "output_limit"
+        info["stamps"] = list(got[0].get("stamps") or [])
         return status, code, got[0].get("data", b"").decode("utf-8", "replace"), got[1].get("data", b"").decode("utf-8", "replace"), ms
     finally:
         if not any(r.is_alive() for r in readers):
@@ -400,6 +373,14 @@ JAVA_RUN_FLAGS = ["-XX:ActiveProcessorCount=1", "-XX:+UseSerialGC", "-XX:TieredS
 # Node: V8 needs ~700 MB of address space before any code runs, and WebAssembly's usual 10 GB reservation
 # won't fit under RLIMIT_AS, so it's switched to bounds checks (TypeScript's type stripping is WebAssembly).
 NODE_FLAGS = ["--disable-wasm-trap-handler", "--experimental-transform-types", "--no-warnings", "--stack-size=4000"]
+# And Node's permission model, always: no inspector (which reads back any script's source, the harness's with
+# its marker), no child processes or worker threads (more CPU than the job's one process), no addons and no
+# process.binding; files only in the job's own folder. The job's folder is added to these (node_flags).
+NODE_PERMISSION = ["--permission"]
+
+
+def node_flags(job):
+    return NODE_FLAGS + NODE_PERMISSION + ["--allow-fs-read=" + job, "--allow-fs-write=" + job]
 # Library calls stay calls, so the ban check sees them in the compiled object: no builtins (strlen, abs and
 # friends compiled inline), no loops turned into memset or memcpy, and in C++ no inlining, no identical
 # functions folded together and no copies of a function specialized for its callers. Every program is built
@@ -463,6 +444,31 @@ def scan_steps(lang, scan, sources, objs, include):
 # Processes for code that runs as one: C, C++, Rust and Python answers. A few spare, but not the dozens a
 # fork loop needs to crowd out every other job on the runner (Go, Java, C# and Node keep threads of their own).
 SINGLE_NPROC = 8
+# Java's threads: the JVM's own dozen or so, and room for a program's own. Every slot's at once stay well
+# inside the container's process limit (SLOT_NPROC), so a job can't use up the runner's.
+JAVA_NPROC = 128
+COMPILE_CPU, COMPILE_WALL = 20, 40
+COMPILE_LIMITS = {"timeout": "Compiling took too long.", "disk_limit": "Compiling wrote too much to disk.",
+                  "output_limit": "The compiler printed too much.", "memory_limit": "Compiling used too much memory."}
+
+
+def compile_step(argv, uid, job, mem_mb, nproc, env, **kw):
+    """A compile or link: None when it worked, else what the job answers. The compiler saying no is a compile
+    error, and so is one that used up its CPU time, its disk, its output or its memory: the code made it do
+    that (a loop worked out at compile time, templates that multiply), and as a runner error the answer would
+    be graded again, and the compile run again, forever. Only running out of clock time without using much
+    CPU time (a busy runner) is the runner's."""
+    info = {}
+    st, code, out, err, ms = run_step(argv, uid, job, COMPILE_CPU, COMPILE_WALL, mem_mb, nproc, env, info=info, cores=2, **kw)
+    kill_uid(uid)
+    if st == "ok" and code == 0:
+        return None
+    if st == "ok":
+        return {"status": "compile_error", "stdout": out, "stderr": err or out, "exitCode": code, "ms": ms}
+    if st in COMPILE_LIMITS and (st != "timeout" or info.get("why") == "cpu" or info.get("cpu", 0) >= COMPILE_CPU / 2):
+        return {"status": "compile_error", "limit": st, "stdout": out, "stderr": COMPILE_LIMITS[st] + ("\n" + err if err else ""),
+                "exitCode": code, "ms": ms}
+    return {"status": "error", "stdout": out, "stderr": err or out, "exitCode": code, "ms": ms}
 
 
 class ScanTimeout(Exception):
@@ -475,7 +481,7 @@ def run_scan(lang, scan, sources, objs, include, files, uid, job, env):
     outs = []
     for argv, tl in zip(argvs, tools):
         senv = dict(env, **DOTNET_ENV, DOTNET_GCHeapHardLimit=hex(1536 << 20)) if lang == "csharp" else env
-        st, code, out, err, ms = run_step(argv, uid, job, 20, 40, 4096, 64, senv, fsize=64 << 20, tools=tl, cap=SCAN_CAP)
+        st, code, out, err, ms = run_step(argv, uid, job, 20, 40, 4096, 64, senv, fsize=64 << 20, tools=tl, cap=SCAN_CAP, cores=2)
         kill_uid(uid)
         if st == "timeout":
             raise ScanTimeout()
@@ -836,11 +842,14 @@ def each_job(slot, uid, job, env, runs, started, step, scan, facts):
         try:
             os.chown(run, uid, uid)
             each.copy_build(job, run, uid)
-            st, code, out, err, ms = step(run, dict(env, HOME=run, TMPDIR=run), [str(k)])
-            return {"status": st, "stdout": out, "stderr": err, "exitCode": code, "ms": ms}
+            info = {}
+            st, code, out, err, ms = step(run, dict(env, HOME=run, TMPDIR=run), [str(k)], info)
+            return {"status": st, "stdout": out, "stderr": err, "exitCode": code, "ms": ms, "stamps": info.get("stamps", [])}
         finally:
-            kill_uid(uid)
-            shutil.rmtree(run, ignore_errors=True)
+            try:
+                kill_uid(uid)
+            finally:
+                shutil.rmtree(run, ignore_errors=True)
     res = {"status": "ok", "runs": each.run_each(runs, started, one), "ms": int((time.monotonic() - started) * 1000)}
     if scan:
         res["scan"] = facts
@@ -908,16 +917,14 @@ def run_job(slot, req):
         if lang == "java":
             javac = shutil.which("javac")
             srcs = sorted(n for n in files if n.endswith(".java"))
-            st, code, out, err, ms = run_step(
+            failed = compile_step(
                 [javac, "-J-XX:ActiveProcessorCount=1", "-J-Xmx384m", "-J-XX:+UseSerialGC", "-J-XX:-UsePerfData",
                  "-J-XX:TieredStopAtLevel=1", "-J-XX:-UseContainerSupport", "-encoding", "UTF-8", "-nowarn", "-d", "."] + srcs,
-                uid, job, 20, 40, 3072, 256, env, tools=["javac"])
-            kill_uid(uid)
-            if st != "ok" or code != 0:
-                return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
-                        "exitCode": code, "ms": ms}
+                uid, job, 3072, JAVA_NPROC, env, tools=["javac"])
+            if failed:
+                return failed
             argv = [shutil.which("java"), f"-Xmx{mem_mb}m"] + JAVA_RUN_FLAGS + ["-cp", ".", req.get("main") or "BQMain"]
-            step = lambda d, e, more: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1536, 256, e, tools=["java"])  # noqa: E731
+            step = lambda d, e, more, info=None: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1536, JAVA_NPROC, e, tools=["java"], info=info, cores=1.5)  # noqa: E731
         elif lang in ("c", "cpp"):
             # Each source to its own object, then linked: the ban check reads the student's object.
             cc = shutil.which("g++" if lang == "cpp" else "gcc")
@@ -925,14 +932,12 @@ def run_job(slot, req):
             tools = ["g++" if lang == "cpp" else "gcc", "cc", "as", "ld"]
             for argv in ([cc] + CC_FLAGS[lang] + (["-include", include] if include else []) + ["-c"] + sources,
                          [cc, "-o", "main"] + objs + (["-lm"] if lang == "c" else [])):
-                st, code, out, err, ms = run_step(argv, uid, job, 20, 40, 2048, 64, env, fsize=32 << 20, tools=tools)
-                kill_uid(uid)
-                if st != "ok" or code != 0:
-                    return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
-                            "exitCode": code, "ms": ms}
+                failed = compile_step(argv, uid, job, 2048, 64, env, fsize=32 << 20, tools=tools)
+                if failed:
+                    return failed
             facts = run_scan(lang, scan, sources, objs, include, files, uid, job, env) if scan else None
-            step = lambda d, e, more: run_step([os.path.join(d, "main")] + more, uid, d, cpu_s, wall_s, mem_mb + 64, SINGLE_NPROC, e,  # noqa: E731
-                                               run_file=os.path.join(d, "main"))
+            step = lambda d, e, more, info=None: run_step([os.path.join(d, "main")] + more, uid, d, cpu_s, wall_s, mem_mb + 64, SINGLE_NPROC, e,  # noqa: E731
+                                                          run_file=os.path.join(d, "main"), info=info)
         elif lang in ("go", "rust"):
             if lang == "go":
                 steps = [[os.path.join(GO, "tool", "compile"), "-p", "main", "-importcfg", os.path.join(GO, "importcfg"), "-pack", "-o", "main.a"] + sources,
@@ -941,54 +946,52 @@ def run_job(slot, req):
                 # with a ban, the same compile also writes out its MIR (main.mir): what every call resolved to
                 steps = [[shutil.which("rustc")] + RUST_FLAGS + (["--emit=mir,link"] if scan else []) + ["-o", "main", sources[0]]]
             for argv in steps:
-                st, code, out, err, ms = run_step(argv, uid, job, 20, 40, 2048, 64, env, fsize=64 << 20,
-                                                  tools=["rustc", "cc", "as", "ld"] if lang == "rust" else [])
-                kill_uid(uid)
-                if st != "ok" or code != 0:
-                    return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
-                            "exitCode": code, "ms": ms}
+                failed = compile_step(argv, uid, job, 2048, 64, env, fsize=64 << 20, tools=["rustc", "cc", "as", "ld"] if lang == "rust" else [])
+                if failed:
+                    return failed
             if scan and lang == "rust":
                 facts = rust_facts(job, [files[n] for n in scan])
             elif scan:
                 facts = run_scan(lang, scan, sources, None, None, files, uid, job, env)
             # Go reserves ~800 MB of address space before it starts; GOMEMLIMIT keeps its heap to the limit.
-            step = lambda d, e, more: run_step(  # noqa: E731
+            step = lambda d, e, more, info=None: run_step(  # noqa: E731
                 [os.path.join(d, "main")] + more, uid, d, cpu_s, wall_s, mem_mb + (1536 if lang == "go" else 128), 64 if lang == "go" else SINGLE_NPROC,
-                dict(e, GOMEMLIMIT=f"{mem_mb}MiB", GOMAXPROCS="2") if lang == "go" else e, run_file=os.path.join(d, "main"))
+                dict(e, GOMEMLIMIT=f"{mem_mb}MiB", GOMAXPROCS="2") if lang == "go" else e, run_file=os.path.join(d, "main"), info=info,
+                cores=1.5 if lang == "go" else 1.1)
         elif lang == "csharp":
             argv = [shutil.which("dotnet"), "exec", CS + "/csc.dll"] + CS_FLAGS + (["-main:" + entry] if entry else []) + sources
             cenv = dict(env, **DOTNET_ENV, DOTNET_GCHeapHardLimit=hex(1536 << 20))
-            st, code, out, err, ms = run_step(argv, uid, job, 20, 40, 4096, 64, cenv, fsize=64 << 20, tools=["dotnet"])
-            kill_uid(uid)
-            if st != "ok" or code != 0:
-                return {"status": "compile_error" if st == "ok" else "error", "stdout": out, "stderr": err or out,
-                        "exitCode": code, "ms": ms}
+            failed = compile_step(argv, uid, job, 4096, 64, cenv, fsize=64 << 20, tools=["dotnet"])
+            if failed:
+                return failed
             facts = run_scan(lang, scan, sources, None, None, files, uid, job, env) if scan else None
-            step = lambda d, e, more: run_step(  # noqa: E731
+            step = lambda d, e, more, info=None: run_step(  # noqa: E731
                 [shutil.which("dotnet"), "exec", "--runtimeconfig", CS + "/main.runtimeconfig.json", "main.dll"] + more, uid, d, cpu_s, wall_s,
-                mem_mb + 1792, 64, dict(e, **DOTNET_ENV, DOTNET_GCHeapHardLimit=hex(mem_mb << 20)), tools=["dotnet"])
+                mem_mb + 1792, 64, dict(e, **DOTNET_ENV, DOTNET_GCHeapHardLimit=hex(mem_mb << 20)), tools=["dotnet"], info=info, cores=1.5)
         elif lang in ("javascript", "typescript"):
-            argv = [shutil.which("node"), f"--max-old-space-size={mem_mb}"] + NODE_FLAGS + [req.get("main") or "main.cjs"]
-            step = lambda d, e, more: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1024, 64, e, tools=["node"])  # noqa: E731
+            argv = [shutil.which("node"), f"--max-old-space-size={mem_mb}"] + node_flags(job) + [req.get("main") or "main.cjs"]
+            step = lambda d, e, more, info=None: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 1024, 64, e, tools=["node"], info=info)  # noqa: E731
         else:
             argv = [shutil.which("python3"), "-E", "-s", "-B", "-X", "utf8", req.get("main") or "main.py"]
-            step = lambda d, e, more: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 128, SINGLE_NPROC, e, tools=["python3"])  # noqa: E731
+            step = lambda d, e, more, info=None: run_step(argv + more, uid, d, cpu_s, wall_s, mem_mb + 128, SINGLE_NPROC, e, tools=["python3"], info=info)  # noqa: E731
         # step(dir, env, extra arguments): the program's run. Its one run, or its runs (each.py).
         if runs:
             return each_job(slot, uid, job, env, runs, started, step, scan, facts)
-        st, code, out, err, ms = step(job, env, [])
-        res = {"status": st, "stdout": out, "stderr": err, "exitCode": code, "ms": ms}
+        info = {}
+        st, code, out, err, ms = step(job, env, [], info)
+        res = {"status": st, "stdout": out, "stderr": err, "exitCode": code, "ms": ms, "stamps": info.get("stamps", [])}
         if scan:
             res["scan"] = facts  # None: the scan didn't work, so nothing can be said for the code
         return res
     finally:
-        kill_uid(uid)
-        shutil.rmtree(job, ignore_errors=True)
+        try:
+            kill_uid(uid)
+        finally:
+            shutil.rmtree(job, ignore_errors=True)
 
 
-SLOT_Q = queue.Queue()
-for _s in range(SLOTS):
-    SLOT_Q.put(_s)
+POOL = procs.Pool(SLOTS, UID_BASE, JOBS)
+CPUS = procs.container_cpus()  # what the jobs running at once share between them (procs.Throttle)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1025,7 +1028,7 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self._send(400, {"error": "bad_json"})
         try:
-            slot = SLOT_Q.get(timeout=60)
+            slot = POOL.take(60)
         except queue.Empty:
             return self._send(503, {"error": "busy"})
         try:
@@ -1036,7 +1039,7 @@ class Handler(BaseHTTPRequestHandler):
             print("job failed:", repr(e), flush=True)
             res = {"status": "error", "message": "runner error"}
         finally:
-            SLOT_Q.put(slot)
+            POOL.give(slot)
         self._send(200, res)
 
 
@@ -1063,11 +1066,14 @@ def self_test():
              "    except Exception as e:\n        return 'blocked'\n"
              "print('net', t(lambda: socket.socket()))\n"
              "print('etc', t(lambda: open('/etc/hostname').read()))\n"
+             "print('mem', t(lambda: open('/proc/self/mem', 'rb')))\n"
              "print('ok')\n")
     res = run_job(0, {"language": "python", "files": {"main.py": probe}, "main": "main.py", "timeMs": 2000})
     out = res.get("stdout", "")
     if "net blocked" not in out or "etc blocked" not in out or "ok" not in out:
         problems.append(f"sandbox self-test failed: {res}")
+    if "mem ALLOWED" in out:  # not fatal: the speed tests' own clock is the runner's too (results.js)
+        print("runner: warning: a job can read its own memory (/proc/self/mem): python3 should be mode 0711 (Dockerfile)", flush=True)
     return problems
 
 
@@ -1161,7 +1167,7 @@ if __name__ == "__main__":
         extras.append("signal scoping on")
     if EACH:
         extras.append("built once and run each: " + ", ".join(EACH))
-    print(f"runner: sandbox ok ({', '.join(extras)}), {KIND}: {', '.join(AVAILABLE)}, {SLOTS} slots, listening on :{PORT}", flush=True)
+    print(f"runner: sandbox ok ({', '.join(extras)}), {KIND}: {', '.join(AVAILABLE)}, {SLOTS} slots (uids {UID_BASE}+, sharing {CPUS:g} CPUs, {SLOT_NPROC} processes each), listening on :{PORT}", flush=True)
     # Listen on IPv6 and IPv4 both: Railway's private network can be IPv6-only.
     class DualStackServer(ThreadingHTTPServer):
         address_family = socket.AF_INET6
