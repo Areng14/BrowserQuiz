@@ -754,6 +754,8 @@ module.exports = function studentRoutes(r) {
     // Timed parts move on when their time is up, not before (a page's clock can run a few seconds ahead)
     const clk = Pause.clock(a, a.pausedAt);
     if (Parts.timed(quiz, a.layout) && n > Parts.over(a, clk + 5000)) throw new HttpError(403, 'not_yet');
+    // Untimed, one part at a time: each is finished from its own review, none skipped
+    if (!Parts.timed(quiz, a.layout) && n > (a.layout.locked || 0) + 1) throw new HttpError(403, 'not_yet');
     if (body.answers && !pastDeadline(a, clk) && Pause.taking(a.pausedAt)) { a.answers = keepLocked(quiz, a, cleanAnswers(quiz, a.layout, body.answers), clk); a.answersAt = Date.now(); }
     a.layout.locked = Math.max(a.layout.locked || 0, n);
     store.save(a);
