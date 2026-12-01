@@ -113,7 +113,7 @@ Most questions grade themselves as soon as a student turns in. Only written answ
 
 | What happened | What to do |
 | --- | --- |
-| The wifi drops | Nothing. Students keep working, and answers save automatically once it's back. |
+| The wifi drops | Nothing. Students keep working, and answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if it's back within 15 minutes. |
 | A laptop dies | Row's ⋯, then **Let back in**. They sign in on another computer and keep going. |
 | Fire drill | ⋯, then **Pause quiz**. Everyone gets their exact time back when you click **Resume quiz**. |
 | The quiz started late | ⋯, then **Add time for everyone**. |
