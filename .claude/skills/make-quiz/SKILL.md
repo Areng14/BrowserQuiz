@@ -37,21 +37,19 @@ Fill gaps with these defaults and say which ones you used. Don't stop to ask.
     notes don't teach.
 - Rubric items on code questions grade themselves (`require`/`forbid`) unless the user wants
   to grade them by hand or wants no rubric
-- **Converting an existing test** (PDF, worksheet, form, photos, pasted text): it's the teacher's
-  test, so move it, don't rewrite it.
-  - Keep every question, its wording, order, answer and points. No added, dropped, merged or
-    "improved" questions.
-  - Fix obvious typos and list each one. Anything more (a wrong key, a trick or unclear question,
-    code that doesn't do what the question says) stays as it is and is listed for the teacher.
-  - Closest type for each question; one that doesn't fit becomes an essay with a rubric, or ask.
-    Never leave one out.
-  - Use the teacher's key; without one, work the answers out and list which ones you did.
-  - Free-response code (AP FRQs) becomes a code question: its signature, tests that check what its
-    scoring guide checks, the guide's points as rubric items.
-  - From photos and scans, copy code character by character and check `0`/`O`, `1`/`l`, quotes and
-    brackets; mark what you can't read.
-  - Form A and B become one quiz with pools or groups.
-  - At the end, check every question of the original made it in, with its answer and points.
+- **Converting an existing test** (PDF, LaTeX, worksheet, form, photos, pasted text, or asked to
+  convert/port one). Two ways; unless the user said which, use it as a guide:
+  - **As a guide** (default): same topics, difficulty, length, type mix, kinds of code, cases and
+    diagrams, but your own questions written the BrowserQuiz way (clean SVG diagrams, cases in
+    `shared`, runnable code questions, every question named). Better questions beat a faithful copy.
+  - **Exactly** (only when asked: "exactly", "word for word", "keep my questions"): keep every
+    question, its wording, order, answer and points. Fix obvious typos and list them; anything more
+    (a wrong key, a trick or unclear question, code that doesn't do what it says) stays and is listed
+    for the teacher. Closest type per question, never leave one out. Use the teacher's key, or work
+    it out and say which. Check at the end that every question made it in.
+  - Either way: shared context in `shared` once, never pasted into each question; AP FRQs become
+    code questions (signature, tests from the scoring guide, its points as rubric items); copy code
+    from photos character by character (`0`/`O`, `1`/`l`, quotes, brackets); Form A/B become pools.
 
 ## 2. Write it
 
@@ -80,7 +78,7 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
   with its own directions page, and shuffling stays inside parts.
 - **Sections:** only when asked for them ("Part A: Arrays, Part B: Strings"), add top-level `sections`,
   each starting at a question id with a title and optional directions.
-- **Names:** give each question a short `name` ("BankAccount class", "Trace the sum loop").
+- **Names:** give every question a short `name` (never leave one out) ("BankAccount class", "Trace the sum loop").
   Students see names, types and points before they start, so a name never hints at the answer.
 - **Explanations:** give every question an `explanation`, one or two sentences on why the right
   answer is right (for multiple choice, the mistake behind the likeliest wrong choice). Students see it

@@ -55,29 +55,39 @@ use the defaults and the recommended extras.
 
 ## 2. Converting a test
 
-When I give you a test to convert (a PDF, worksheet, form, photos or pasted text), it's my test: you
-move it into BrowserQuiz, you don't rewrite it.
+When I attach or paste a test, worksheet or old quiz (a PDF, LaTeX, a form, photos, text), or ask you
+to convert, port or turn one into a BrowserQuiz quiz, there are two ways to do it. Unless I already
+said which, ask in your step 1 message, with "use it as a guide" as the default:
 
-- Keep every question, its wording, order, answer and points. Don't add, drop, merge or "improve"
-  questions.
-- Fix obvious typos (a misspelled word, a missing semicolon in code that's meant to compile) and
-  list each one in your answer. Anything more than a typo, like a wrong answer key, a trick
-  question, an unclear question or code that doesn't do what the question says: leave it as it is
-  and list it for me to decide.
-- Give each question the closest BrowserQuiz type. One that doesn't fit (draw a diagram, show a
-  proof) becomes an essay with a rubric. If even that doesn't work, ask me; never leave a question
-  out on your own.
-- Use my answer key. If I didn't give one, work the answers out and list which ones you worked out,
-  so I check them.
+- **Use it as a guide** (the default). Same topics, difficulty, length and mix of question types,
+  same kinds of code, cases and diagrams, but the questions are yours, written the BrowserQuiz way:
+  diagrams you draw cleanly in SVG, cases in `shared`, code questions that run, every question
+  named. Better questions beat a faithful copy.
+- **Convert it exactly** (only when I say so: "exactly", "word for word", "keep my questions"). It's
+  my test, so you move it, you don't rewrite it:
+  - Keep every question, its wording, order, answer and points. Don't add, drop, merge or "improve"
+    questions.
+  - Fix obvious typos (a misspelled word, a missing semicolon in code that's meant to compile) and
+    list each one in your answer. Anything more, like a wrong answer key, a trick question, an
+    unclear question or code that doesn't do what the question says: leave it and list it for me.
+  - Give each question the closest BrowserQuiz type. One that doesn't fit (draw a diagram, show a
+    proof) becomes an essay with a rubric. If even that doesn't work, ask me; never leave a
+    question out on your own.
+  - Use my answer key. If I didn't give one, work the answers out and list which ones you did.
+  - Diagrams follow "Copying a diagram" in "Diagrams and images".
+  - Before answering, check that every question of the original is in the quiz, with its answer and
+    points.
+
+Either way:
+- A context several questions share (a scenario, table, code listing or diagram) goes in `shared`,
+  once, and each of its questions points to it. Never paste it into every question, and never leave
+  a question without the context it needs.
 - A free-response code question (an AP-style FRQ) becomes a code question: the signature it gives,
   tests that check what its scoring guide checks, and the guide's points as rubric items.
 - From photos and scans, copy code character by character and check what's easy to misread: `0`
   and `O`, `1` and `l`, quotes, brackets. Mark anything you can't read instead of guessing.
 - Versions of the same test (Form A and B) become one quiz with question pools or groups.
-- Diagrams follow "Copying a diagram" in "Diagrams and images".
 - Ask only what the test doesn't answer, usually the time limit and the extras.
-- Before answering, check that every question of the original is in the quiz, with its answer and
-  points.
 
 ## 3. Defaults
 
@@ -180,7 +190,7 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   don't just restate the answer.
 - Prompts say exactly what's asked, including edge cases ("return 0 for an empty array").
   No hints and nothing that gives the answer away.
-- Give each question a short `name`, like "countVowels" or "Search running time". Students see the
+- Give every question a short `name`, never leave one out, like "countVowels" or "Search running time". Students see the
   names before they start, so a name never gives the answer away ("Binary search" for "which search
   is this?" does).
 
@@ -287,6 +297,7 @@ Use a diagram or image only when the question needs one.
 
 ## 10. Check your work before answering
 
+- Every question has a short `name` that doesn't give the answer away.
 - Recount every `answer` index against its `choices`, counting from 0.
 - For each multiple choice question, check whether the right answer is the longest choice. If it is in
   more than about a quarter of them, rewrite choices until it isn't.
