@@ -11,10 +11,11 @@ const Kind = require('../../public/teacher/imagekind.js');
 const M = require('../../public/student/mathexpr.js');
 const Pools = require('./pools');
 const PK = require('./pseudo/keys');
+const { LIMITS, LANGS, readLang, langName, QID, RESERVED, PART_TYPES, BLANK, normOutput, normBlank, normCell, fillTemplate, QuizError, fail } = require('./quizload/common');
+const { checkValue, elementType, checkType, checkIdent, checkParams, RANGE_TYPES, isRange, rangeLength, checkArgs } = require('./quizload/values');
+const { putVars, checkVars } = require('./quizload/vars');
+const { markdownImages, svgBlocks } = require('./quizload/markdown');
 
-// mathChars: the math and graph answers a quiz has checked when it's saved, counted once per row of random
-// values. Checking runs on the one server thread, at up to about 2 seconds per million characters.
-const LIMITS = { uploadBytes: 25 * 1024 * 1024, files: 500, questions: 300, arrayLen: 1000, mathChars: 1000000 };
 let mathLeft = Infinity; // what normalizeQuiz has left of LIMITS.mathChars
 function spendMath(list) {
   mathLeft -= list.reduce((n, a) => n + a.length, 0);
@@ -24,37 +25,6 @@ function spendMath(list) {
   throw e;
 }
 const ASSET_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
-const LANGS = T.LANGS;
-// Languages a question's code can be read in (output, trace and fill): the runner's, and AP CSP pseudocode,
-// which runs here (pseudo/), for students to read and never to write.
-const READ_LANGS = [...LANGS, PK.LANG];
-const readLang = (l) => (PK.isPseudo(l) ? PK.LANG : READ_LANGS.includes(l) ? l : null);
-const langName = (l) => T.LANG_NAMES[l] || l;
-const IDENT = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
-const QID = /^[A-Za-z0-9_-]{1,40}$/;
-const RESERVED = new Set(('abstract assert boolean break byte case catch char class const continue default do double else enum extends final finally float for goto if implements import instanceof int interface long native new package private protected public return short static strictfp super switch synchronized this throw throws transient try void volatile while true false null var record yield sealed permits '
-  + 'and as async await def del elif except from global in is lambda nonlocal not or pass raise with None True False print '
-  + '__proto__ constructor prototype Main BQJ bqh solution support').split(/\s+/));
-const PART_TYPES = ['single', 'multi', 'text', 'math', 'graph', 'code', 'output', 'trace', 'fill', 'essay'];
-const BLANK = /_{3,}/g;
-
-// Program output, compared ignoring trailing spaces on each line and blank lines at the start and end.
-// (trimEnd and a loop, not patterns that could take long on a crafted answer)
-const normOutput = (s) => {
-  const t = String(s == null ? '' : s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd()).join('\n');
-  let a = 0;
-  let b = t.length;
-  while (a < b && t[a] === '\n') a++;
-  while (b > a && t[b - 1] === '\n') b--;
-  return t.slice(a, b);
-};
-// A fill-in blank or a trace cell: spacing doesn't matter. Cells also accept "abc" for abc.
-const normBlank = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
-const normCell = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').replace(/^"(.*)"$/, '$1');
-const fillTemplate = (code, blanks) => { let i = 0; return code.replace(BLANK, () => String(blanks[i++] == null ? '' : blanks[i - 1])); };
-
-class QuizError extends Error {}
-const fail = (msg) => { throw new QuizError(msg); };
 
 function loadQuizFile(buf) {
   if (!Buffer.isBuffer(buf) || buf.length === 0) fail('The upload was empty.');
@@ -97,108 +67,6 @@ function loadQuizFile(buf) {
 // has to really be a png, jpg, gif or webp (imagekind.js), and is served as what it is, whatever its name says.
 const imageProblem = (ext, bytes) => (ext === '.svg' ? SVG.problem(bytes.toString('utf8')) : Kind.mime(bytes) ? null : Kind.NOT_IMAGE);
 const imageMime = (ext, bytes) => (ext === '.svg' ? ASSET_TYPES[ext] : Kind.mime(bytes));
-
-// ---------- values ----------
-// Types and their values live in public/teacher/types.js, shared with the quiz maker.
-const { checkValue, elementType } = T;
-function checkType(where, t, allowVoid, D) {
-  const c = T.canon(t);
-  if (allowVoid && c === 'void') return c;
-  if (!T.isValueType(c, D)) fail(`${where}: "${t}" isn't a type. Use ${T.HELP}${allowVoid ? ', or void' : ''}.`);
-  return c;
-}
-
-function checkIdent(where, name) {
-  if (typeof name !== 'string' || !IDENT.test(name) || RESERVED.has(name)) fail(`${where}: "${name}" isn't a usable name.`);
-  return name;
-}
-function checkParams(where, params, D) {
-  if (!Array.isArray(params)) fail(`${where}: params must be a list.`);
-  const seen = new Set();
-  return params.map((p, i) => {
-    const name = checkIdent(`${where}.params[${i}]`, p && p.name);
-    if (seen.has(name)) fail(`${where}: duplicate parameter "${name}".`);
-    seen.add(name);
-    return { name, type: checkType(`${where}.params[${i}]`, p.type, false, D) };
-  });
-}
-// A big argument made in the sandbox instead of written out: { "range": [start, stop, step?] } is
-// start, start+step, ... up to (not including) stop, like Python's range. For int[], long[] and list<int>.
-const RANGE_TYPES = ['int[]', 'long[]', 'list<int>'];
-const MAX_RANGE = 10000000;
-const isRange = (v) => !!v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.range);
-function rangeLength([start, stop, step]) {
-  return step > 0 ? Math.max(0, Math.ceil((stop - start) / step)) : Math.max(0, Math.ceil((start - stop) / -step));
-}
-function checkRange(where, type, v) {
-  const r = v.range;
-  if (!RANGE_TYPES.includes(type)) fail(`${where}: range only works for ${RANGE_TYPES.join(', ')}.`);
-  if (r.length < 2 || r.length > 3 || !r.every(Number.isSafeInteger)) fail(`${where}: range needs [start, stop] or [start, stop, step], all whole numbers.`);
-  const [start, stop, step = 1] = r;
-  if (step === 0) fail(`${where}: a range's step can't be 0.`);
-  const n = rangeLength([start, stop, step]);
-  if (n > MAX_RANGE) fail(`${where}: a range can have at most ${MAX_RANGE.toLocaleString('en-US')} numbers.`);
-  const last = start + (n - 1) * step;
-  if (type !== 'long[]' && n && [start, last].some((x) => x < -2147483648 || x > 2147483647)) fail(`${where}: range goes past the int limits.`);
-  return { range: [start, stop, step] };
-}
-function checkArgs(where, params, args, D) {
-  if (!Array.isArray(args) || args.length !== params.length) fail(`${where}: needs ${params.length} argument(s).`);
-  return args.map((a, i) => {
-    if (isRange(a) && RANGE_TYPES.includes(params[i].type)) return checkRange(`${where}: argument ${i + 1}`, params[i].type, a);
-    if (!checkValue(params[i].type, a, D)) fail(`${where}: argument ${i + 1} isn't a valid ${params[i].type}.`);
-    return a;
-  });
-}
-
-// ---------- random values ----------
-// A question's `vars`: rows of values ({ "x": 7, "out": "1" }). Each student gets one row, put in for
-// {{x}} everywhere in the question's text, answers included, so different students see different numbers.
-// Not on code, fill or essay questions: their hidden tests, runs and grading don't change per student.
-const VAR_NAME = /^[A-Za-z_][A-Za-z0-9_]{0,19}$/;
-const VAR_REF = /\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}/g;
-const VAR_TYPES = new Set(['single', 'multi', 'text', 'math', 'graph', 'output', 'trace']);
-function putVars(v, row) {
-  if (typeof v === 'string') return v.replace(VAR_REF, (m, name) => (Object.hasOwn(row, name) ? row[name] : m));
-  if (Array.isArray(v)) return v.map((x) => putVars(x, row));
-  if (v && typeof v === 'object') {
-    const out = {};
-    for (const [k, x] of Object.entries(v)) if (k !== 'vars') out[k] = putVars(x, row);
-    return out;
-  }
-  return v;
-}
-function checkVars(where, q, type) {
-  if (!VAR_TYPES.has(type)) fail(`${where}: random values (vars) work on single, multi, text, math, graph, output and trace questions.`);
-  const rows = q.vars;
-  if (!Array.isArray(rows) || rows.length < 2 || rows.length > 30) fail(`${where}: vars must be a list of 2 to 30 rows, like [{ "x": 3 }, { "x": 5 }].`);
-  let names = null;
-  const out = rows.map((row, r) => {
-    if (!row || typeof row !== 'object' || Array.isArray(row)) fail(`${where}: vars row ${r + 1} must be an object, like { "x": 3 }.`);
-    const keys = Object.keys(row);
-    if (!keys.length || keys.length > 10) fail(`${where}: each vars row needs 1 to 10 values.`);
-    for (const k of keys) if (!VAR_NAME.test(k)) fail(`${where}: "${k}" in vars isn't a name (letters, digits and _, starting with a letter).`);
-    if (names && (keys.length !== names.length || keys.some((k) => !names.includes(k)))) fail(`${where}: every vars row needs the same names (${names.join(', ')}).`);
-    names = names || keys;
-    const clean = {};
-    for (const k of keys) {
-      const v = row[k];
-      if (!['string', 'number', 'boolean'].includes(typeof v)) fail(`${where}: vars row ${r + 1}: "${k}" must be text or a number.`);
-      clean[k] = String(v).slice(0, 200);
-    }
-    return clean;
-  });
-  const used = new Set();
-  const scan = (v) => {
-    if (typeof v === 'string') for (const m of v.matchAll(VAR_REF)) used.add(m[1]);
-    else if (Array.isArray(v)) v.forEach(scan);
-    else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) if (k !== 'vars') scan(x);
-  };
-  scan(q);
-  if (!used.size) fail(`${where}: it has vars, but nothing uses them. Write {{${names[0]}}} where a value goes.`);
-  for (const n of used) if (!names.includes(n)) fail(`${where}: {{${n}}} isn't one of its vars (${names.join(', ')}).`);
-  return out;
-}
 
 const CALCULATORS = ['scientific', 'graphing'];
 // A part's or a question's own calculator, over the quiz's: "none", "scientific" or "graphing" (unset: the quiz's)
@@ -433,41 +301,6 @@ function normalizeQuiz(raw, assetNames) {
   // Diagrams written into the text (```svg blocks) are checked like svg files.
   for (const { where, svg } of svgBlocks(quiz)) { const why = SVG.problem(svg); if (why) fail(`${where}: a diagram (svg block) ${why}`); }
   return quiz;
-}
-
-// Every assets/ image a quiz's text shows as Markdown: prompts, choices, explanations, shared material
-// and directions. Works on a raw quiz.json too.
-const MD_IMAGE = /!\[[^\]\n]{0,1000}\]\((?:\.\/)?(assets\/[A-Za-z0-9_.-]{1,100}\.(?:png|jpe?g|gif|webp|svg))\)/gi;
-function markdownImages(quiz) {
-  const texts = [];
-  const qs = quiz && Array.isArray(quiz.questions) ? quiz.questions : [];
-  for (const q of qs) if (q && typeof q === 'object') texts.push(q.prompt, q.explanation, ...(Array.isArray(q.choices) ? q.choices : []));
-  for (const m of quiz && Array.isArray(quiz.shared) ? quiz.shared : []) if (m) texts.push(m.text);
-  if (quiz && quiz.directions && typeof quiz.directions === 'object') texts.push(...Object.values(quiz.directions));
-  for (const sec of quiz && Array.isArray(quiz.sections) ? quiz.sections : []) if (sec) texts.push(sec.directions);
-  const out = new Set();
-  for (const t of texts) if (typeof t === 'string') for (const m of t.matchAll(MD_IMAGE)) out.add(m[1]);
-  return out;
-}
-
-// The ```svg blocks in a quiz's text, with where each is.
-function svgBlocks(quiz) {
-  const texts = [];
-  (quiz.questions || []).forEach((q, i) => { for (const t of [q.prompt, q.explanation, ...(q.choices || [])]) texts.push([`Question ${i + 1}`, t]); });
-  for (const m of quiz.shared || []) texts.push([`Shared material ${m.id}`, m.text]);
-  for (const t of Object.values(quiz.directions || {})) texts.push(['Directions', t]);
-  for (const sec of quiz.sections || []) texts.push([`Section "${sec.title}"`, sec.directions]);
-  const out = [];
-  for (const [where, t] of texts) {
-    if (typeof t !== 'string') continue;
-    // line by line: a pattern over the whole text could take long with many unclosed ```svg lines
-    let open = null;
-    for (const line of t.split('\n')) {
-      if (open) { if (/^```\s*$/.test(line)) { out.push({ where, svg: open.join('\n') }); open = null; } else open.push(line); }
-      else if (/^```[ \t]*svg[ \t]*$/i.test(line)) open = [];
-    }
-  }
-  return out;
 }
 
 // output (predict what it prints), trace (trace table), fill (fill in the blanks), essay (teacher-graded).
