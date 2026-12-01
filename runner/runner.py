@@ -485,12 +485,44 @@ def run_scan(lang, scan, sources, objs, include, files, uid, job, env):
         outs.append(out)
     try:
         if lang == "c":
-            return "\n".join(sorted(set("ref " + m.group(1) for m in re.finditer(r"^\s*[Uwv] (\S+)$", outs[0], re.M))))
+            refs = set(m.group(1) for m in re.finditer(r"^\s*[Uwv] (\S+)$", outs[0], re.M))
+            return "\n".join(sorted(set("ref " + a for r in refs for a in [r, *c_aliases(r)])))
         if lang == "cpp":
             return cpp_facts(outs[0], outs[1], [files[n] for n in scan[1:]])
         return outs[-1]
     except Exception:  # a shape we don't know: say nothing for the code
         return None
+
+
+# ---- C and C++: the C library's other names for the same function
+_ALIASES = None
+_ALIASES_LOCK = threading.Lock()
+
+
+def c_aliases(name):
+    """Every other name the C library (libc, libm) exports for the function this name is: sqrtf64 and sqrtf32x
+    for sqrt, __strdup for strdup, index for strchr. Names at the same address in the same library are the same
+    code, so a ban on one is a ban on them all."""
+    global _ALIASES
+    with _ALIASES_LOCK:
+        if _ALIASES is None:
+            _ALIASES = {}
+            try:
+                ctypes.CDLL(ctypes.util.find_library("m"))
+                with open("/proc/self/maps") as f:
+                    libs = sorted(set(ln.split()[-1] for ln in f if re.search(r"/lib(c|m)\.so\.6$", ln.strip())))
+                nm = shutil.which("nm")
+                for lib in libs if nm else []:
+                    out = subprocess.run([nm, "-D", "--defined-only", lib], capture_output=True, text=True, timeout=30).stdout
+                    at = {}
+                    for m in re.finditer(r"^([0-9a-f]+) [TtWwiI] ([^\s@]+)", out, re.M):
+                        at.setdefault(m.group(1), set()).add(m.group(2))
+                    for group in at.values():
+                        for n in group:
+                            _ALIASES.setdefault(n, set()).update(group - {n})
+            except Exception:  # without the list, the server's own normalizing is what's left (bans.js cName)
+                pass
+    return sorted(_ALIASES.get(name.split("@")[0], ()))
 
 
 # ---- C++: who calls what, from the object's relocations
@@ -605,6 +637,8 @@ def cpp_facts(elf, pre, raw):
             targets = [(cpp_path(n), "D") for i in names_of_section[target] for v, z, n in in_section.get(i, [])]
         else:
             targets = [(cpp_path(target), "D" if by_name.get(target) else "U")]
+            if not by_name.get(target):
+                targets += [(a, "U") for a in c_aliases(target)]  # sqrtf64 is sqrt
         for t, kind in targets:
             if t:
                 for o in owners:

@@ -376,17 +376,25 @@ const lower = (x) => String(x).toLowerCase();
 const fl = (names) => names.flatMap((n) => [n, n + 'f', n + 'l']); // C's sqrt, sqrtf, sqrtl
 const isSort = (n) => /sort/i.test(n) && !/^_*is_sorted/i.test(n);
 const DL = ['dlopen', 'dlsym', 'dlvsym', 'dlmopen', 'dladdr', 'dlinfo', 'dl_iterate_phdr'];
+// Starting another program (another compiler's or Python's code, which isn't checked), or any system call by
+// its number (syscall(SYS_execve, ...)).
+const C_PROC = ['fork', 'vfork', 'clone', 'clone3', 'execv', 'execve', 'execvp', 'execvpe', 'execl', 'execle', 'execlp', 'fexecve', 'execveat',
+  'posix_spawn', 'posix_spawnp', 'system', 'popen', 'syscall'];
+// glibc's other names for a C function: __isoc99_scanf, __printf_chk, __strdup, and the _FloatN ones of the
+// math functions (sqrtf64 is sqrt, fmaxf32x fmax). (The runner also lists every name the library has for the
+// same code: runner.py c_aliases.)
+const cName = (n) => n.replace(/@.*$/, '').replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1').replace(/^_+(?:libc_)?/, '')
+  .replace(/^(\w+?)f(?:16|32|64|128)x?$/, '$1');
 
 // C: the library functions the student's own compiled file refers to (nm -u).
 const C_KIN = { sort: ['qsort', 'qsort_r'], qsort: ['qsort', 'qsort_r'], abs: ['abs', 'labs', 'llabs', 'fabs', 'imaxabs'], max: ['fmax'], min: ['fmin'] };
 function cHits(entries, facts) {
-  // glibc's other names for the same function: __isoc99_scanf, __printf_chk
-  const refs = new Set(facts.lines.filter((l) => l.startsWith('ref ')).map((l) => l.slice(4).replace(/@.*$/, '').replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1')));
+  const refs = new Set(facts.lines.filter((l) => l.startsWith('ref ')).flatMap((l) => [l.slice(4).replace(/@.*$/, ''), cName(l.slice(4))]));
   const hits = entries.filter((entry) => {
     const name = entry.split('.').pop();
     return fl(C_KIN[name] || [name]).some((n) => refs.has(n));
   });
-  hits.push(...DL.filter((n) => refs.has(n)));
+  hits.push(...DL.filter((n) => refs.has(n)), ...C_PROC.filter((n) => refs.has(n)));
   return hits;
 }
 
@@ -405,9 +413,9 @@ function cppHits(entries, facts, D) {
     const o = owner.split('::');
     if ((o[0] === 'bq' && o.length > 1) || owner === 'main' || given.has(o[0])) continue; // the tests' code, the given classes'
     const t = target.split('::');
-    // glibc's other names for a C function, as in C (cHits): __strcpy_chk, __isoc23_strtol
-    if (t.length === 1) t[0] = t[0].replace(/^__isoc\d+_/, '').replace(/^__(\w+)_chk$/, '$1');
     if (kind === 'U' || CPP_LIB.includes(t[0])) uses.push(t);
+    // glibc's other names for a C function, as in C (cHits): __strcpy_chk, __isoc23_strtol, sqrtf64
+    if (t.length === 1 && kind === 'U' && cName(t[0]) !== t[0]) uses.push([cName(t[0])]);
   }
   const nameIs = (a) => {
     if (lower(a) === 'sort') return (n) => isSort(n);
@@ -426,7 +434,7 @@ function cppHits(entries, facts, D) {
     const cls = classIs(a);
     return uses.some((p) => name(p[p.length - 1], p) || p.slice(0, -1).some((c) => cls.includes(c)));
   });
-  hits.push(...DL.filter((n) => uses.some((p) => p.length === 1 && p[0] === n)));
+  hits.push(...[...DL, ...C_PROC].filter((n) => uses.some((p) => p.length === 1 && p[0] === n)));
   for (const l of facts.lines) {
     if (l === 'asm') hits.push('asm');
     else if (l === 'linemarker') hits.push('#line');
@@ -596,6 +604,9 @@ function sourceUse(ban, lang, code) {
   const src = ccCodeOnly(code, lang);
   const hits = [];
   if (/^[ \t\f\v]*(?:#|%:)[ \t\f\v]*(?:define|undef)\b/m.test(src)) hits.push('#define');
+  // inline asm can make any system call (start another program), and calls nothing the object shows (C++'s is
+  // the runner's: cpp_source_facts)
+  if (lang === 'c' && /\b(?:asm|__asm|__asm__)\b/.test(src)) hits.push('asm');
   const kin = lang === 'c' ? C_KIN : CPP_KIN;
   const builtins = [...src.matchAll(/\b__builtin_(\w+)/g)].map((m) => m[1].replace(/^__(\w+)_chk$/, '$1'));
   for (const entry of entries) {
