@@ -4,7 +4,7 @@
 //   assets/...       <- images etc. referenced from quiz.json
 const zlib = require('zlib');
 
-const MAX_UNPACKED = 200 * 1024 * 1024; // zip-bomb guard: 200 MB total
+const MAX_UNPACKED = 64 * 1024 * 1024; // zip-bomb guard: 64 MB total (uploads are up to 25 MB, and images hardly shrink)
 const MAX_ENTRIES = 5000;
 
 function readZip(buf) {
@@ -20,6 +20,7 @@ function readZip(buf) {
   if (count > MAX_ENTRIES) throw Object.assign(new Error('too many files in archive'), { code: 'too_many' });
 
   const files = new Map();
+  const spans = []; // where each file's data is: no two may share bytes (an overlapping zip unpacks one file many times)
   let p = cdOffset;
   let total = 0;
   for (let n = 0; n < count; n++) {
@@ -42,6 +43,7 @@ function readZip(buf) {
     if (buf.readUInt32LE(lho) !== 0x04034b50) throw new Error('corrupt local header for ' + name);
 
     const start = lho + 30 + buf.readUInt16LE(lho + 26) + buf.readUInt16LE(lho + 28);
+    spans.push([lho, start + csize]);
     const raw = buf.subarray(start, start + csize);
     let data;
     if (method === 0) data = Buffer.from(raw);
@@ -50,6 +52,8 @@ function readZip(buf) {
     if (data.length !== usize) throw new Error('size mismatch for ' + name);
     files.set(name, data);
   }
+  spans.sort((x, y) => x[0] - y[0]);
+  for (let i = 1; i < spans.length; i++) if (spans[i][0] < spans[i - 1][1]) throw new Error('corrupt zip: files overlap');
   return files;
 }
 

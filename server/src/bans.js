@@ -593,11 +593,44 @@ function sourceUse(ban, lang, code) {
     const ns = 'std|bq|__gnu_cxx|__cxxabiv1';
     for (const m of text.matchAll(/\b(\w+)?\s*\bnamespace\s*(\w+)/g)) if (m[1] !== 'using' && ns.split('|').includes(m[2])) hits.push('own code in namespace ' + m[2]);
     for (const m of text.matchAll(new RegExp(`\\b(?:struct|class|union)\\s+(?:::\\s*)?(${ns})\\s*::`, 'g'))) hits.push('own code in namespace ' + m[1]);
-    const special = new RegExp(`\\btemplate\\s*<\\s*>\\s*[^;{}()]*?(?<![\\w:])(?:::\\s*)?(${ns})\\s*::\\s*(?:\\w+\\s*(?:<[^;{}()]*>)?\\s*::\\s*)*`
-      + '(?:\\w+|operator\\s*[^\\s(]+)\\s*(?:<[^;{}()]*>)?\\s*\\(', 'g');
-    for (const m of text.matchAll(special)) hits.push('own code in namespace ' + m[1]);
+    for (const n of specializedIn(text, ns.split('|'))) hits.push('own code in namespace ' + n);
   }
   return [...new Set(hits)];
+}
+
+// A function specialization in a library's namespace without opening it (template<> void std::swap(...)):
+// the student's code under the library's name. The same check as runner.py cpp_source_facts, in one pass
+// over each declaration (a regex with nested repeats could take forever on crafted code).
+function specializedIn(text, names) {
+  const found = [];
+  const head = /\btemplate\s*<\s*>/g;
+  let m;
+  while ((m = head.exec(text))) {
+    const start = head.lastIndex;
+    let i = start;
+    const end = Math.min(text.length, i + 4000);
+    while (i < end && !';{}()'.includes(text[i])) i++;
+    head.lastIndex = Math.max(start, i); // a template<> inside this one is part of it
+    if (text[i] !== '(') continue;
+    let decl = text.slice(start, i);
+    const op = /\boperator\s*[^\s\w]*\s*$/.exec(decl); // operator<, operator== ...: not template brackets
+    if (op) decl = decl.slice(0, op.index) + 'operator';
+    let flat = '';
+    let depth = 0;
+    for (const c of decl) {
+      if (c === '<') depth++;
+      else if (c === '>' && depth) depth--;
+      else if (!depth) flat += c;
+    }
+    // a library's name starting the qualified name the declaration ends with
+    let tries = 0;
+    for (const n of flat.matchAll(/(?<![\w:])(?:::\s*)?(\w+)/g)) {
+      if (!names.includes(n[1])) continue;
+      if (/^\s*::\s*(?:\w+\s*::\s*)*\w+\s*$/.test(flat.slice(n.index + n[0].length))) { found.push(n[1]); break; }
+      if (++tries >= 8) break;
+    }
+  }
+  return found;
 }
 
 // C or C++ source as the compiler reads it: lines that end in a backslash joined, comments one space, string

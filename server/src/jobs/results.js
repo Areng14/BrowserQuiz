@@ -134,7 +134,7 @@ function cleanCc(text, lang, q) {
     }
     const u = /undefined reference to [`'](?:Solution::)?(\w+)/.exec(line);
     if (u) { known.push(`Missing ${lang === 'c' ? 'function' : 'method'} ${u[1]}`); cur = null; continue; }
-    if (/^In file included from|^\s+from |: In (?:member |static member )?function|: At global scope|: In instantiation|: In constructor|: In lambda|^compilation terminated|^collect2|\bld\b.*:|ld returned/.test(line)) { cur = null; continue; }
+    if (/^In file included from|^\s+from |: In (?:member |static member )?function|: At global scope|: In instantiation|: In constructor|: In lambda|^compilation terminated|^collect2|\bld\b[^:]*:|ld returned/.test(line)) { cur = null; continue; }
     if (cur) cur.push(line);
   }
   const mine = [...new Set(blocks.map((b) => b.join('\n').trimEnd()))];
@@ -238,7 +238,9 @@ function cleanCs(text, q) {
 // at: the number the program gave tests[0] (one run of a job built with more tests: coderun.js, runEach).
 function readResults(q, lang, tests, res, marker, at = 0) {
   if (res.status === 'compile_error') {
-    const raw = res.stderr || res.stdout;
+    // compiler output quotes the student's code: cut short before any pattern reads it, so a crafted
+    // line can't make a regex slow
+    const raw = String(res.stderr || res.stdout || '').slice(0, 65536).split('\n').map((l) => l.slice(0, 600)).join('\n');
     const message = isC(lang) ? cleanCc(raw, lang, q) : lang === 'go' ? cleanGo(raw, q) : lang === 'rust' ? cleanRust(raw, q)
       : lang === 'csharp' ? cleanCs(raw, q) : cleanJava(raw);
     return { status: 'compile_error', message };

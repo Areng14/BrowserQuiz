@@ -59,12 +59,27 @@ const SKIP_LINE = /^\s*(?:import\b|#|package\b|using\b|use\b|from\s+\S+\s+import
 function sites(code, lang, within) {
   const m = mask(code, lang);
   const out = [];
-  const lineOf = (at) => code.slice(code.lastIndexOf('\n', at - 1) + 1, code.indexOf('\n', at) < 0 ? code.length : code.indexOf('\n', at));
+  // each line looked at once (a site's line found by where lines start), so one long line isn't read again
+  // for every site on it
+  const starts = [0];
+  for (let k = code.indexOf('\n'); k >= 0; k = code.indexOf('\n', k + 1)) starts.push(k + 1);
+  const skipLine = new Map();
+  const lineOf = (at) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= at) lo = mid; else hi = mid - 1; }
+    return lo;
+  };
+  const skipped = (at) => {
+    const n = lineOf(at);
+    if (!skipLine.has(n)) skipLine.set(n, SKIP_LINE.test(code.slice(starts[n], n + 1 < starts.length ? starts[n + 1] - 1 : code.length)));
+    return skipLine.get(n);
+  };
   const prevChar = (s, at) => { let k = at - 1; while (k >= 0 && /[ \t]/.test(s[k])) k--; return s[k] || ''; };
   const nextChar = (s, at) => { let k = at; while (k < s.length && /[ \t]/.test(s[k])) k++; return s[k] || ''; };
   const add = (at, from, to, kind) => {
     if (within && !within.some(([a, b]) => at >= a && at + from.length <= b)) return;
-    if (SKIP_LINE.test(lineOf(at))) return;
+    if (skipped(at)) return;
     out.push({ at, from, to, kind });
   };
   for (const x of m.matchAll(OPS)) {
@@ -172,8 +187,9 @@ function methodProbes(q, tests) {
   const seen = new Set(tests.map((t) => JSON.stringify(t.args)));
   const out = [];
   const push = (args) => {
+    if (out.length >= MAX_PROBES) return;
     const key = JSON.stringify(args);
-    if (out.length >= MAX_PROBES || seen.has(key) || !args.every((a, j) => T.checkValue(ps[j].type, a, D))) return;
+    if (seen.has(key) || !args.every((a, j) => T.checkValue(ps[j].type, a, D))) return;
     seen.add(key);
     out.push({ args, weight: 1 });
   };
@@ -182,8 +198,8 @@ function methodProbes(q, tests) {
   if (!bases.length) { if (cands.some((c) => !c.length)) return []; bases.push(cands.map((c) => c[Math.min(1, c.length - 1)])); }
   // one argument at a time, the small values first
   const most = Math.max(0, ...cands.map((c) => c.length));
-  for (let k = 0; k < most; k++) for (const base of bases.slice(0, 3)) ps.forEach((p, j) => { if (cands[j][k] !== undefined) push(Object.assign(base.slice(), { [j]: cands[j][k] })); });
-  for (const base of bases) ps.forEach((p, j) => { for (const v of variants(p.type, base[j], D)) push(Object.assign(base.slice(), { [j]: v })); });
+  for (let k = 0; k < most && out.length < MAX_PROBES; k++) for (const base of bases.slice(0, 3)) ps.forEach((p, j) => { if (cands[j][k] !== undefined && out.length < MAX_PROBES) push(Object.assign(base.slice(), { [j]: cands[j][k] })); });
+  for (const base of bases) ps.forEach((p, j) => { if (out.length < MAX_PROBES) for (const v of variants(p.type, base[j], D)) push(Object.assign(base.slice(), { [j]: v })); });
   // all of them at once, for arguments that go together
   if (cands.every((c) => c.length)) for (let k = 0; k < most; k++) push(cands.map((c) => c[k % c.length]));
   return out;
@@ -206,8 +222,9 @@ function classProbes(q, tests) {
   const seen = new Set();
   const out = [];
   const push = (steps) => {
+    if (out.length >= MAX_PROBES) return;
     const key = JSON.stringify(steps);
-    if (out.length >= MAX_PROBES || seen.has(key)) return;
+    if (seen.has(key)) return;
     seen.add(key);
     out.push({ steps, weight: 1 });
   };
@@ -217,11 +234,12 @@ function classProbes(q, tests) {
   };
   const bases = tests.filter((t) => t.steps.every((s) => (s.new || s.args || []).every(plain))).slice(0, 6).map((t) => t.steps.map(checked));
   for (const steps of bases) { push(steps); push([...steps, ...ending(steps)]); }
-  for (let k = 0; k < 8; k++) {
+  for (let k = 0; k < 8 && out.length < MAX_PROBES; k++) {
     for (const steps of bases) {
-      steps.forEach((st, s) => {
+      steps.slice(0, 30).forEach((st, s) => { // (the first steps are enough to change: it stops at MAX_PROBES)
         const params = st.new ? C.constructor : (methodOf(st) || {}).params || [];
-        params.forEach((p, j) => {
+        params.slice(0, 10).forEach((p, j) => {
+          if (out.length >= MAX_PROBES) return;
           const c = candidates(p.type, D)[k];
           if (c === undefined || !T.checkValue(p.type, c, D)) return;
           const args = Object.assign((st.new || st.args).slice(), { [j]: c });

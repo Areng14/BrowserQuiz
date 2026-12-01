@@ -194,12 +194,14 @@ const TIME_X = [1, 1.25, 1.5, 2];
 const TIME_CELL = /^(1|1\.25|1\.5|2)\s*[x×]$/i;
 const parseTimeX = (v) => { const x = Number(String(v).replace(/[x×\s]/gi, '')); return TIME_X.includes(x) ? x : 1; };
 function parseRosterText(text) {
-  const lines = String(text || '').split(/\r?\n/).map((l, i) => [l, i]).filter(([l]) => l.trim());
+  const lines = String(text || '').split(/\r?\n/).map((l, i) => [l.slice(0, 2000), i]).filter(([l]) => l.trim());
   return parseRosterRows(lines.map(([l, i]) => [(l.includes('\t') ? l.split('\t') : parseCsv(l)[0] || []).map((c) => c.trim().replace(/^"|"$/g, '')), i]));
 }
 // A class from rows of cells ([cells, line index]), pasted or from a CSV file: a header row, if there is one,
 // says which column is which (a name, or first and last; an ID), and without one each row's number is its ID.
 function parseRosterRows(rows) {
+  // no name or ID is this long: cut before any pattern reads a cell
+  rows = rows.map(([cells, i]) => [cells.slice(0, 50).map((c) => String(c).slice(0, 200)), i]);
   const students = [];
   const problems = [];
   const seen = new Map(); // student ID: its line

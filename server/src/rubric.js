@@ -11,13 +11,32 @@ const vm = require('node:vm');
 const MAX_PATTERN = 500;
 const TIMEOUT_MS = 100;
 
+// Java's \\uXXXX escapes as characters (an odd run of backslashes before the u: an even run is escaped
+// backslashes). One pass, so a long run of backslashes can't make it slow.
+function javaEscapes(s) {
+  let out = '';
+  let last = 0;
+  for (let i = s.indexOf('\\'); i >= 0 && i < s.length; i = s.indexOf('\\', i)) {
+    let j = i;
+    while (s[j] === '\\') j++;
+    let k = j;
+    while (s[k] === 'u') k++;
+    if ((j - i) % 2 && k > j && /^[0-9a-fA-F]{4}$/.test(s.slice(k, k + 4))) {
+      out += s.slice(last, i) + s.slice(i + 1, j) + String.fromCharCode(parseInt(s.slice(k, k + 4), 16));
+      last = k + 4;
+      i = k + 4;
+    } else i = j;
+  }
+  return out + s.slice(last);
+}
+
 // Code with comments and the inside of string literals removed. Line breaks stay where they were.
 function stripCode(code, lang) {
   let s = String(code || '');
   // What the compiler sees first: Java turns \uXXXX escapes into characters before anything else (so
   // "// \u000a return x;" is a line of code), and C and C++ join lines that end in a backslash (so a
   // comment can run on to the next line).
-  if (lang === 'java') s = s.replace(/(\\+)(u+)([0-9a-fA-F]{4})/g, (m, bs, us, hex) => (bs.length % 2 ? bs.slice(1) + String.fromCharCode(parseInt(hex, 16)) : m));
+  if (lang === 'java') s = javaEscapes(s);
   if (lang === 'c' || lang === 'cpp') s = s.replace(/\\\r?\n/g, '');
   const py = lang === 'python';
   const js = lang === 'javascript' || lang === 'typescript' || lang === 'go'; // `...` strings

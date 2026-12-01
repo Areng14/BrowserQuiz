@@ -202,10 +202,15 @@
     const [x0, x1, y0, y1] = win;
     const onGrid = (v) => Math.abs(v / step - Math.round(v / step)) < 1e-9;
     const inside = (x, y) => x >= x0 - 1e-9 && x <= x1 + 1e-9 && y >= y0 - 1e-9 && y <= y1 + 1e-9;
-    const xsGrid = [];
-    for (let x = Math.ceil(x0 / step - 1e-9); x * step <= x1 + 1e-9; x++) xsGrid.push(x * step);
-    const ysGrid = [];
-    for (let y = Math.ceil(y0 / step - 1e-9); y * step <= y1 + 1e-9; y++) ysGrid.push(y * step);
+    // counted, not stepped by adding: with huge numbers x + 1 can be x again, and the loop would never end
+    const gridOf = (lo, hi) => {
+      const out = [];
+      const first = Math.ceil(lo / step - 1e-9);
+      for (let i = 0; i <= 1000 && (first + i) * step <= hi + 1e-9; i++) out.push((first + i) * step);
+      return out;
+    };
+    const xsGrid = gridOf(x0, x1);
+    const ysGrid = gridOf(y0, y1);
     const what = `${src}: `;
     if (s.kind === 'point') {
       if (!onGrid(s.x) || !onGrid(s.y)) fail(`${what}the point has to be on the grid (every ${step}).`);

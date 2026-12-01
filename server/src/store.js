@@ -10,14 +10,27 @@ const { putVars, normOutput } = require('./quizfile');
 // ---------- quizzes ----------
 // Quizzes and their images are sealed with their teacher's key (vault.js). Reading one needs that key:
 // without it this throws "locked" (503), and the teacher signing in unlocks it.
+// The quizzes read lately, opened: up to CACHE_BYTES of them (the least recently read go first), so a
+// teacher with a great many quizzes can't fill the server's memory.
 const quizCache = new Map();
+const cacheSize = new Map();
+const CACHE_BYTES = 64 * 1024 * 1024;
+let cached = 0;
 function getQuiz(id) {
-  if (quizCache.has(id)) return quizCache.get(id);
+  if (quizCache.has(id)) { const quiz = quizCache.get(id); quizCache.delete(id); quizCache.set(id, quiz); return quiz; }
   const row = q('SELECT json, enc, owner_id FROM quizzes WHERE id = ?').get(id);
   if (!row) return null;
   const quiz = JSON.parse(row.enc ? V.openText(V.needKey(row.owner_id), row.json, V.quizAad(id)) : row.json);
+  for (const [k] of quizCache) { if (cached + row.json.length <= CACHE_BYTES) break; forgetQuiz(k); }
   quizCache.set(id, quiz);
+  cacheSize.set(id, row.json.length);
+  cached += row.json.length;
   return quiz;
+}
+function forgetQuiz(id) {
+  cached -= cacheSize.get(id) || 0;
+  cacheSize.delete(id);
+  quizCache.delete(id);
 }
 function plainAsset(quizId, row, ownerId) {
   return { path: row.path, mime: row.mime, bytes: row.enc ? V.open(V.needKey(ownerId), row.bytes, V.assetAad(quizId, row.path)) : Buffer.from(row.bytes) };
@@ -363,5 +376,5 @@ function perStudent(quiz) {
 module.exports = {
   watched,
   notices, notes, getQuiz, getAsset, listAssets, storedResult, getAttempt, attemptByToken, save, forget, record, back, awayNow, logEvent, qNumber, makeLayout, quizFor, perStudent, attempts,
-  CLIENT_EVENTS, SERVER_EVENTS, quizCache,
+  CLIENT_EVENTS, SERVER_EVENTS, quizCache: { delete: forgetQuiz, clear: () => { for (const k of [...quizCache.keys()]) forgetQuiz(k); }, has: (id) => quizCache.has(id) },
 };

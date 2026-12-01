@@ -20,9 +20,9 @@ const C_KW = new Set(('auto break case char const continue default do double els
 const GO_KW = new Set('break case chan const continue default defer else fallthrough for func go goto if import interface map package range return select struct switch type var nil true false iota make len append'.split(' '));
 const RS_KW = new Set('as break const continue crate else enum extern false fn for if impl in let loop match mod move mut pub ref return self Self static struct super trait true type unsafe use where while dyn Some None Ok Err Vec String Box Option'.split(' '));
 const CS_KW = new Set('abstract as base bool break case catch char class const continue default do double else enum false finally for foreach if in int interface is long new null object out override private protected public readonly ref return static string struct switch this throw true try using var virtual void while List Dictionary'.split(' '));
-const JAVA_RE = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|([A-Za-z_$][\w$]*)|(\d[\w.]*)|(>>>=?|<<=|>>=|==|!=|<=|>=|&&|\|\||\+\+|--|->|::|[-+*/%&|^]=|<<|>>|\S)/g;
-const JS_RE = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*`)|(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|([A-Za-z_$][\w$]*)|(\d[\w.]*)|(>>>=?|<<=|>>=|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\+\+|--|=>|[-+*/%&|^]=|<<|>>|\S)/g;
-const PY_RE = /("""[\s\S]*?"""|'''[\s\S]*?'''|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#[^\n]*)|([A-Za-z_]\w*)|(\d[\w.]*)|(\*\*=?|\/\/=?|==|!=|<=|>=|->|<<|>>|[-+*/%&|^@]=|\S)/g;
+const JAVA_RE = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|([A-Za-z_$][\w$]*)|(\d[\w.]*)|(>>>=?|<<=|>>=|==|!=|<=|>=|&&|\|\||\+\+|--|->|::|[-+*/%&|^]=|<<|>>|\S)/g;
+const JS_RE = /("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*'|`(?:\\.|[^`\\])*(?:`|$))|(\/\/[^\n]*|\/\*[\s\S]*?(?:\*\/|$))|([A-Za-z_$][\w$]*)|(\d[\w.]*)|(>>>=?|<<=|>>=|===|!==|==|!=|<=|>=|&&|\|\||\?\?|\?\.|\+\+|--|=>|[-+*/%&|^]=|<<|>>|\S)/g;
+const PY_RE = /("""[\s\S]*?(?:"""|$)|'''[\s\S]*?(?:'''|$)|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')|(#[^\n]*)|([A-Za-z_]\w*)|(\d[\w.]*)|(\*\*=?|\/\/=?|==|!=|<=|>=|->|<<|>>|[-+*/%&|^@]=|\S)/g;
 
 // [generic, exact] tokens, and the comments (which copying often keeps word for word)
 function tokenize(code, lang) {
@@ -32,6 +32,7 @@ function tokenize(code, lang) {
   const toks = [];
   const comments = [];
   let m;
+  code = String(code || '').slice(0, 100000);
   while ((m = re.exec(code))) {
     if (m[2]) { const c = m[2].replace(/^(\/\/|\/\*|#)|\*\/$/g, '').replace(/\s+/g, ' ').trim().toLowerCase(); if (c.length >= 8) comments.push(c); continue; }
     if (m[1]) toks.push(['S', m[1]]);

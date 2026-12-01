@@ -33,7 +33,15 @@ const PART_TYPES = ['single', 'multi', 'text', 'math', 'graph', 'code', 'output'
 const BLANK = /_{3,}/g;
 
 // Program output, compared ignoring trailing spaces on each line and blank lines at the start and end.
-const normOutput = (s) => String(s == null ? '' : s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.replace(/\s+$/, '')).join('\n').replace(/^\n+|\n+$/g, '');
+// (trimEnd and a loop, not patterns that could take long on a crafted answer)
+const normOutput = (s) => {
+  const t = String(s == null ? '' : s).replace(/\r\n?/g, '\n').split('\n').map((l) => l.trimEnd()).join('\n');
+  let a = 0;
+  let b = t.length;
+  while (a < b && t[a] === '\n') a++;
+  while (b > a && t[b - 1] === '\n') b--;
+  return t.slice(a, b);
+};
 // A fill-in blank or a trace cell: spacing doesn't matter. Cells also accept "abc" for abc.
 const normBlank = (s) => String(s == null ? '' : s).replace(/\s+/g, '');
 const normCell = (s) => String(s == null ? '' : s).trim().replace(/\s+/g, ' ').replace(/^"(.*)"$/, '$1');
@@ -272,8 +280,10 @@ function normalizeQuiz(raw, assetNames) {
   if (!Array.isArray(raw.questions) || raw.questions.length === 0) fail('quiz.json needs a non-empty "questions" list.');
   if (raw.questions.length > LIMITS.questions) fail(`A quiz can have at most ${LIMITS.questions} questions.`);
   const ids = new Set();
+  let patternsInQuiz = 0; // text answers like /this/: see the text type below
   raw.questions.forEach((q, i) => {
     const where = `Question ${i + 1}`;
+    let counted = false; // its patterns, counted once (build runs again for each row of random values)
     if (!q || typeof q !== 'object') fail(`${where} must be an object.`);
     const id = q.id == null ? `q${i + 1}` : String(q.id);
     if (!QID.test(id) || ['__proto__', 'constructor', 'prototype'].includes(id)) fail(`${where}: id "${id}" can only use letters, digits, - and _.`);
@@ -310,14 +320,20 @@ function normalizeQuiz(raw, assetNames) {
       if (type === 'text') {
         const ans = Array.isArray(q.answer) ? q.answer : [q.answer];
         if (!ans.length || ans.some((a) => typeof a !== 'string' || !a.trim())) fail(`${where}: answer must be a string or a list of strings.`);
+        if (ans.length > 100) fail(`${where}: up to 100 accepted answers.`);
         out.answer = ans.map((a) => String(a).slice(0, 500));
-        // /like this/ is a pattern: it has to be a working regex that doesn't accept a blank answer.
-        for (const a of out.answer) {
+        // /like this/ is a pattern: it has to be a working regex that doesn't accept a blank answer. Each
+        // one runs on every student's answer, so a question has at most 5 (with a time limit: rubric.js).
+        const patterns = out.answer.filter((a) => /^\/.+\/$/s.test(a.trim()));
+        if (patterns.length > 5) fail(`${where}: up to 5 patterns (/like this/) per question.`);
+        if (!counted) { patternsInQuiz += patterns.length; counted = true; }
+        if (patternsInQuiz > 60) fail(`${where}: up to 60 patterns (/like this/) in a quiz.`);
+        for (const a of patterns) {
           const t = a.trim();
-          if (!/^\/.+\/$/s.test(t)) continue;
-          let re;
-          try { re = new RegExp(t.slice(1, -1), 'i'); } catch (e) { fail(`${where}: the pattern ${t} isn't a valid regex: ${e.message}`); }
-          if (re.test('')) fail(`${where}: the pattern ${t} matches an empty answer. Make it need some text.`);
+          try { new RegExp(t.slice(1, -1), 'i'); } catch (e) { fail(`${where}: the pattern ${t} isn't a valid regex: ${e.message}`); }
+          const empty = R.matches(t.slice(1, -1), '', 'i');
+          if (empty === null) fail(`${where}: the pattern ${t} takes too long to check. Make it simpler.`);
+          if (empty) fail(`${where}: the pattern ${t} matches an empty answer. Make it need some text.`);
         }
         out.caseSensitive = !!q.caseSensitive;
       } else if (type === 'single' || type === 'multi') {
@@ -337,6 +353,8 @@ function normalizeQuiz(raw, assetNames) {
       }
       return out;
     };
+    // each row of random values copies the question: a question that has them stays a sensible size
+    if (q.vars != null && JSON.stringify(q).length > 200000) fail(`${where}: a question with random values can be at most 200,000 characters.`);
     const rows = q.vars != null ? checkVars(where, q, type) : null;
     // A graph's answer with {{x}} in it can't be drawn until a row is put in: the first row stands in
     const out = build(rows && type === 'graph' ? Object.assign({}, q, { answer: putVars(q.answer, rows[0]) }) : q);
@@ -417,7 +435,7 @@ function normalizeQuiz(raw, assetNames) {
 
 // Every assets/ image a quiz's text shows as Markdown: prompts, choices, explanations, shared material
 // and directions. Works on a raw quiz.json too.
-const MD_IMAGE = /!\[[^\]\n]*\]\((?:\.\/)?(assets\/[A-Za-z0-9_.-]{1,100}\.(?:png|jpe?g|gif|webp|svg))\)/gi;
+const MD_IMAGE = /!\[[^\]\n]{0,1000}\]\((?:\.\/)?(assets\/[A-Za-z0-9_.-]{1,100}\.(?:png|jpe?g|gif|webp|svg))\)/gi;
 function markdownImages(quiz) {
   const texts = [];
   const qs = quiz && Array.isArray(quiz.questions) ? quiz.questions : [];
@@ -440,7 +458,12 @@ function svgBlocks(quiz) {
   const out = [];
   for (const [where, t] of texts) {
     if (typeof t !== 'string') continue;
-    for (const m of t.matchAll(/^```\s*svg\s*\n([\s\S]*?)\n```\s*$/gim)) out.push({ where, svg: m[1] });
+    // line by line: a pattern over the whole text could take long with many unclosed ```svg lines
+    let open = null;
+    for (const line of t.split('\n')) {
+      if (open) { if (/^```\s*$/.test(line)) { out.push({ where, svg: open.join('\n') }); open = null; } else open.push(line); }
+      else if (/^```[ \t]*svg[ \t]*$/i.test(line)) open = [];
+    }
   }
   return out;
 }
@@ -462,7 +485,7 @@ function normalizeNewType(where, type, q, quizLang, points) {
     // Optional: worked out by running the code at upload.
     if (q.answer != null) {
       if (typeof q.answer !== 'string') fail(`${where}: answer must be the exact output, as a string.`);
-      out.answer = normOutput(q.answer).slice(0, 5000);
+      out.answer = normOutput(String(q.answer == null ? '' : q.answer).slice(0, 20000)).slice(0, 5000);
     }
   } else if (type === 'trace') {
     out.code = code(false);
@@ -569,6 +592,7 @@ function normalizeGraph(where, q) {
   const step = q.step == null || q.step === '' ? 1 : Number(q.step);
   if (!(step > 0) || !Number.isFinite(step)) fail(`${where}: step must be a number more than 0, like 1 or 0.5.`);
   if (!(win[0] < win[1] && win[2] < win[3])) fail(`${where}: the window is [xmin, xmax, ymin, ymax], each min below its max.`);
+  if (win.some((v) => Math.abs(v) > 1e6) || step < 1e-6) fail(`${where}: the window's numbers go up to 1,000,000, and the step down to 0.000001.`);
   const across = (win[1] - win[0]) / step;
   const high = (win[3] - win[2]) / step;
   if (across < 4 || high < 4 || across > 100 || high > 100) fail(`${where}: the window should be 4 to 100 grid steps across and high (step ${step}).`);

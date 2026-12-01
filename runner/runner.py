@@ -694,15 +694,60 @@ def cpp_source_facts(pre, raw):
     names = "|".join(ns)
     for m in re.finditer(r"\b(?:struct|class|union)\s+(?:::\s*)?(" + names + r")\s*::", text):
         facts.add("namespace " + m.group(1))
-    for m in re.finditer(r"\btemplate\s*<\s*>\s*[^;{}()]*?(?<![\w:])(?:::\s*)?(" + names + r")\s*::\s*(?:\w+\s*(?:<[^;{}()]*>)?\s*::\s*)*"
-                         r"(?:\w+|operator\s*[^\s(]+)\s*(?:<[^;{}()]*>)?\s*\(", text):
-        facts.add("namespace " + m.group(1))
+    for n in specialized_in(text, ns):
+        facts.add("namespace " + n)
     if re.search(r"\b(?:asm|__asm|__asm__|redefine_extname|symver|weakref|ifunc)\b", text):
         facts.add("asm")
     if re.search(r"\b_Z\w+", text):
         facts.add("asm")
     return facts
 
+
+
+# A function specialization in a library's namespace (template<> void std::swap(...)), found in one pass over
+# each declaration: a regex with nested repeats could take forever on crafted code. bans.js specializedIn
+# does the same.
+def specialized_in(text, names):
+    found = []
+    head = re.compile(r"\btemplate\s*<\s*>")
+    pos = 0
+    while True:
+        m = head.search(text, pos)
+        if not m:
+            break
+        i = m.end()
+        end = min(len(text), i + 4000)
+        while i < end and text[i] not in ";{}()":
+            i += 1
+        pos = max(m.end(), i)  # a template<> inside this one is part of it
+        if i >= len(text) or text[i] != "(":
+            continue
+        decl = text[m.end():i]
+        op = re.search(r"\boperator\s*[^\s\w]*\s*$", decl)
+        if op:
+            decl = decl[:op.start()] + "operator"
+        flat = []
+        depth = 0
+        for c in decl:
+            if c == "<":
+                depth += 1
+            elif c == ">" and depth:
+                depth -= 1
+            elif not depth:
+                flat.append(c)
+        flat = "".join(flat)
+        # a library's name starting the qualified name the declaration ends with
+        tries = 0
+        for n in re.finditer(r"(?<![\w:])(?:::\s*)?(\w+)", flat):
+            if n.group(1) not in names:
+                continue
+            if re.match(r"\s*::\s*(?:\w+\s*::\s*)*\w+\s*$", flat[n.end():]):
+                found.append(n.group(1))
+                break
+            tries += 1
+            if tries >= 8:
+                break
+    return found
 
 # ---- Rust: the compile's own MIR, every call already resolved to what it is (bans.js reads it), and what
 # the source does that MIR can't show: unsafe code (where a function could be reached by its address),
