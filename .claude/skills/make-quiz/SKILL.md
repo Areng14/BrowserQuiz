@@ -58,6 +58,9 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
   table), fill (fill in the blanks), essay (teacher-graded), math (a typed math answer, matched by
   value) and graph (drawn on a grid). Prefer output and trace for "what is printed" and tracing
   questions, and math and graph for work students write out or draw.
+- **AP CSP:** code in the exam's pseudocode, `"language": "pseudocode"` (format: "AP CSP pseudocode").
+  Students only read it, so no code questions. Output and trace questions fill in their own `answer`
+  and `rows` on check and upload; check-quiz prints what they worked out, so read it over.
 - **Order** questions single → multi → text → math → graph → output → trace → fill → code → essay. Consecutive questions of one type form a part,
   with its own directions page, and shuffling stays inside parts.
 - **Sections:** only when asked for them ("Part A: Arrays, Part B: Strings"), add top-level `sections`,

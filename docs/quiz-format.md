@@ -30,7 +30,7 @@ dashboard (New quiz) and check how it looks with Preview. Both save this same fo
 | `format` | `1` | Format version. Optional |
 | `title` | `"Untitled quiz"` | Shown to students and on reports |
 | `timeLimitMin` | `0` (no limit) | Minutes, up to 600. The quiz turns itself in at 0:00 |
-| `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"` or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math); blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
+| `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"`, `"pseudocode"` ([AP CSP](#ap-csp-pseudocode)) or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math); blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
 | `shuffleQuestions` | `true` | Shuffle order per student, within each part (see below) |
 | `shuffleChoices` | `true` | Shuffle multiple choice options per student |
 | `lockParts` | `false` | Once a student moves on to a later part, the parts before it are final: they can't go back to them. The page asks first. Not in corrections |
@@ -309,6 +309,7 @@ window: -6, 6, -6, 6
   - C#: statements (top-level, with `System`, `System.Collections.Generic`, `System.Linq` and
     `System.Text`), or a full program.
   - Python, JavaScript, TypeScript: a script.
+  - AP CSP pseudocode: a program (see [AP CSP pseudocode](#ap-csp-pseudocode)).
 - `language`: defaults to the quiz's `language`.
 - `answer` is optional. On upload the code is run and its output becomes the answer. If you
   write an `answer` yourself, it has to match what the code prints.
@@ -350,6 +351,52 @@ window: -6, 6, -6, 6
   - Students get Run examples for the sample tests.
   - The `answer` blanks are the reference solution.
   - The code must be the whole `Solution` class (or the class from `class`).
+
+## AP CSP pseudocode
+
+The AP Computer Science Principles exam's pseudocode: `"language": "pseudocode"` on the quiz or an
+output, trace or fill question, or a block labeled ```` ```pseudocode ````. Students read it; they
+never write it (no code questions).
+
+```pseudocode
+PROCEDURE countAbove(scores, cutoff)
+{
+   count ← 0
+   FOR EACH s IN scores
+   {
+      IF (s > cutoff)
+      {
+         count ← count + 1
+      }
+   }
+   RETURN(count)
+}
+```
+
+- The exam reference sheet: `a ← x`, `DISPLAY(x)`, `INPUT()`, `+ - * /`, `MOD`, `RANDOM(a, b)`,
+  `= ≠ > < ≥ ≤`, `NOT AND OR`, `true false`, `IF (c) { } ELSE { }`, `REPEAT n TIMES { }`,
+  `REPEAT UNTIL (c) { }`, `FOR EACH x IN list { }`, lists from index 1 (`[1, 2]`, `list[i]`,
+  `INSERT(list, i, x)`, `APPEND(list, x)`, `REMOVE(list, i)`, `LENGTH(list)`),
+  `PROCEDURE name(a, b) { RETURN(x) }`, and the robot's `MOVE_FORWARD()`, `ROTATE_LEFT()`,
+  `ROTATE_RIGHT()`, `CAN_MOVE(direction)`. Type `<-`, `!=`, `<=`, `>=` if easier: students see
+  `←`, `≠`, `≤`, `≥`.
+- Students can switch any block between text and the sheet's block form. ```` ```pseudocode blocks ````
+  starts as blocks.
+- `Line 1:` before lines and blanks like `<MISSING CODE>` show as written (they can't run).
+- **Output and trace questions run on the server** (no code runner needed). Leave out the `answer`
+  (output) or the `rows` (trace) and saving fills them in; ones you write have to match. Errors say
+  which line.
+  - A trace table gets a row at the end of each pass through the first loop. Columns are variables,
+    or reads like `nums[2]` and `LENGTH(nums)`. `"traceLine": 8`: a row each time line 8 has run
+    instead (on a loop's line, each pass of that loop).
+  - `"input": [4, "Ann"]`: what `INPUT()` returns, in order. Say it in the prompt too.
+  - No `RANDOM` or robot in them: there's no one answer. Show the robot's grid as an image and ask
+    a choice question.
+- It runs as the sheet says: `a ← b` copies a list; `17 / 5` is `3.4`; `MOD` takes whole numbers
+  `a ≥ 0` and `b > 0`; `+` adds numbers only (no joining text); an index below 1 or past the end
+  stops the program, in `INSERT` too; `DISPLAY` puts a space after each value, so output is one line
+  (`1 2 3`). A list passed to a procedure is the caller's list, and a procedure can use and change
+  the program's variables.
 
 ## Written answers (essay)
 
