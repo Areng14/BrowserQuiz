@@ -267,6 +267,8 @@ function readResults(q, lang, tests, res, marker, at = 0) {
     : records.length && records[0].scan ? records[0].scan : null;
   const compile = records.find((r) => r.compile);
   if (compile) return { status: 'compile_error', message: isJs(lang) ? cleanJs(compile.err) : cleanPy(compile.err), scan };
+  // The scan couldn't parse code that Python then imported and ran: what ran wasn't checked, so it doesn't pass.
+  if (scan && scan.syntax) scan = { fail: true };
   // A Python speed test only counts when the code keeps out of the harness that times it (bans.js).
   const intrudes = tests.some((t) => t.speed) ? B.timingIntrusions(lang, scan) : [];
   // (.NET can't catch a stack overflow: the program stops, and says so on stderr)

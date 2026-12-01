@@ -128,25 +128,33 @@ function javaHits(entries, facts) {
 const PY_KIN = { sort: ['sort', 'sorted'], sorted: ['sort', 'sorted'] };
 const PY_KIN_MODULES = { sort: ['heapq', 'bisect'], sorted: ['heapq', 'bisect'] };
 const MODULE_KIN = { math: ['math', 'cmath'] };
-const PY_ESCAPE_NAMES = ['eval', 'exec', 'compile', 'getattr', 'delattr', '__import__', 'globals', 'locals', 'vars', 'breakpoint', '__builtins__'];
+// (setattr: an attribute set by a name in a string, like getattr's, so __class__ or __annotations__ too)
+const PY_ESCAPE_NAMES = ['eval', 'exec', 'compile', 'getattr', 'setattr', 'delattr', '__import__', 'globals', 'locals', 'vars', 'breakpoint', '__builtins__'];
 const PY_ESCAPE_MODULES = ['builtins', 'importlib', 'pickle', '_pickle', 'marshal', 'shelve', 'copyreg', 'ctypes', 'types', 'inspect', 'gc', '__main__', 'solution',
   // Run a code string, or look a name up from one: the same ways around a ban as eval/exec/getattr, just by
   // a different door. None has a use in a solution, so banning the module is enough (like importlib above).
-  'timeit', 'cProfile', 'profile', 'code', 'codeop', 'runpy', 'pdb', 'bdb', 'pydoc', 'pkgutil', 'xmlrpc',
-  // Start another Python, whose code is a string the scan can't read, or run a .pth file's lines.
-  'subprocess', 'pty', 'site',
+  'timeit', 'cProfile', 'profile', 'code', 'codeop', 'runpy', 'pdb', 'bdb', 'pydoc', 'pkgutil', 'xmlrpc', 'trace', 'doctest', 'rlcompleter', 'turtle',
+  '_interpreters', '_interpqueues', '_interpchannels', '_pyrepl',
+  // Start another program (another Python, whose code is a string or a file the scan can't read), or run a .pth
+  // file's lines: webbrowser runs the one $BROWSER names, multiprocessing and concurrent's pools start Pythons.
+  'subprocess', '_posixsubprocess', 'pty', 'site', 'webbrowser', 'multiprocessing', 'concurrent', 'imaplib', 'venv', 'ensurepip',
   // Work out a type hint written as a string, which can be any code (def f(x: "sorted(a)")).
   'annotationlib'];
 // Parts of modules with honest uses that do the same: logging.config looks a dotted name up from a string.
-const PY_ESCAPE_SUBMODULES = ['logging.config'];
+const PY_ESCAPE_SUBMODULES = ['logging.config', 'asyncio.subprocess'];
+// (__match_args__: what a class pattern by position reads, case P(x); __annotations__: the names a dataclass
+// makes code from)
 const PY_ESCAPE_ATTRS = ['__dict__', '__getattribute__', '__getattr__', '__globals__', '__builtins__', '__self__', '__subclasses__', '__code__', '__closure__',
   '__class__', '__bases__', '__base__', '__mro__', '__func__', '__reduce__', '__reduce_ex__', '_getframe', 'f_locals', 'f_globals', 'f_back', 'f_builtins',
-  'tb_frame', 'gi_frame', 'cr_frame', 'modules'];
-// operator's, which call a method by its name; typing's that work out a type hint written as a string, and
-// string.Formatter's get_field, which looks an attribute up from one; and os's that start another program
-// (another Python, with its code in a string)
-const PY_ESCAPE_HELPERS = ['methodcaller', 'attrgetter', 'get_type_hints', 'ForwardRef', 'evaluate_forward_ref', 'get_field', 'system', 'popen', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp', 'execvpe',
-  'execl', 'execle', 'execlp', 'execlpe', 'spawnv', 'spawnve', 'spawnvp', 'spawnvpe', 'spawnl', 'spawnle', 'spawnlp', 'spawnlpe'];
+  'tb_frame', 'gi_frame', 'cr_frame', 'modules', '__match_args__', '__annotations__', '__annotate__'];
+// operator's, which call a method by its name; typing's that work out a type hint written as a string (and
+// functools' singledispatch, which does that to each function registered), and string.Formatter's get_field,
+// which looks an attribute up from one; and os's and asyncio's that start another program (another Python,
+// with its code in a string)
+const PY_ESCAPE_HELPERS = ['methodcaller', 'attrgetter', 'get_type_hints', 'ForwardRef', 'evaluate_forward_ref', '_eval_type', 'singledispatch', 'singledispatchmethod',
+  'get_field', 'system', 'popen', 'posix_spawn', 'posix_spawnp', 'execv', 'execve', 'execvp', 'execvpe', 'execl', 'execle', 'execlp', 'execlpe',
+  'spawnv', 'spawnve', 'spawnvp', 'spawnvpe', 'spawnl', 'spawnle', 'spawnlp', 'spawnlpe', 'fork_exec',
+  'create_subprocess_exec', 'create_subprocess_shell', 'subprocess_exec', 'subprocess_shell'];
 const topModule = (i) => i.split('.')[0];
 
 function pythonHits(entries, facts, D) {
@@ -174,7 +182,8 @@ function pythonHits(entries, facts, D) {
   for (const m of PY_ESCAPE_SUBMODULES) if (imports.some((i) => i === m || i.startsWith(m + '.'))) hits.push(m);
   for (const t of PY_ESCAPE_ATTRS) if (attrs.has(t)) hits.push(t);
   for (const t of PY_ESCAPE_HELPERS) if (attrs.has(t) || imports.some((i) => i.endsWith('.' + t))) hits.push(t);
-  // A module that isn't Python's own can only be one the code wrote while it ran: what it does isn't checked.
+  // A module that isn't an installed one (or one the job brought) can only be one the code wrote while it
+  // ran: what it does isn't checked.
   for (const m of facts.local || []) hits.push(`import ${m}`);
   return [...new Set(hits)];
 }
@@ -537,21 +546,23 @@ const shown = (entry, lang) => (lang === 'cpp' ? entry.replace('.', '::') : entr
 
 // Speed tests time the code from inside its own process, so in Python they only count when the code keeps
 // out of the harness: no frames, closures or code objects, no swapping module attributes (time.perf_counter,
-// sys.stdout), no harness modules. Returns what it used, or [].
+// sys.stdout), no harness modules, and none of the ways around a ban (code in a string, or in a module it
+// wrote, could do any of those unseen). Returns what it used, or [].
 const PY_INTRUDE_ATTRS = ['_getframe', 'f_back', 'f_locals', 'f_globals', 'f_code', 'f_builtins', 'tb_frame', 'tb_next', 'gi_frame', 'cr_frame', 'ag_frame',
   '__traceback__', 'co_consts', '__code__', '__closure__', 'cell_contents', '__globals__', '__dict__', '__builtins__', '__subclasses__', 'settrace', 'setprofile',
-  'monitoring', 'modules', 'dup', 'dup2', 'fdopen'];
-const PY_INTRUDE_MODULES = ['inspect', 'gc', 'ctypes', '__main__', 'solution', 'bqh', 'bqscan', 'builtins', 'importlib', 'dis', 'faulthandler', 'traceback'];
-const PY_INTRUDE_NAMES = ['eval', 'exec', 'compile', 'globals', 'locals', 'vars', 'getattr', '__import__', 'breakpoint', '__builtins__'];
+  'monitoring', 'modules', 'dup', 'dup2', 'fdopen', ...PY_ESCAPE_ATTRS, ...PY_ESCAPE_HELPERS];
+const PY_INTRUDE_MODULES = ['inspect', 'gc', 'ctypes', '__main__', 'solution', 'bqh', 'bqscan', 'builtins', 'importlib', 'dis', 'faulthandler', 'traceback', ...PY_ESCAPE_MODULES];
+const PY_INTRUDE_NAMES = ['eval', 'exec', 'compile', 'globals', 'locals', 'vars', 'getattr', '__import__', 'breakpoint', '__builtins__', ...PY_ESCAPE_NAMES];
 function timingIntrusions(lang, facts) {
   if (lang !== 'python') return [];
   if (!facts || facts.fail) return ['code the check could not read'];
   if (facts.syntax) return [];
   const used = [];
-  for (const t of PY_INTRUDE_ATTRS) if ((facts.attrs || []).includes(t)) used.push(t);
+  for (const t of PY_INTRUDE_ATTRS) if ((facts.attrs || []).includes(t) || (PY_ESCAPE_HELPERS.includes(t) && (facts.imports || []).some((i) => i.endsWith('.' + t)))) used.push(t);
   for (const m of PY_INTRUDE_MODULES) if ((facts.imports || []).some((i) => topModule(i) === m)) used.push(m);
+  for (const m of PY_ESCAPE_SUBMODULES) if ((facts.imports || []).some((i) => i === m || i.startsWith(m + '.'))) used.push(m);
   for (const n of PY_INTRUDE_NAMES) if ((facts.names || []).includes(n)) used.push(n);
-  used.push(...(facts.stores || []));
+  used.push(...(facts.stores || []), ...(facts.local || []).map((m) => `import ${m}`));
   return [...new Set(used)];
 }
 

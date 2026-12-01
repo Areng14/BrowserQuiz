@@ -3,30 +3,39 @@
 # f-strings, line breaks and look-alike letters (identifiers are NFKC-normalized) are already dealt with.
 #
 #   names    the names it uses that aren't its own, so they're Python's builtins (sorted, max, eval, ...)
-#   attrs    the attributes it reads (nums.sort, math.sqrt), except its own on self
+#   attrs    the attributes it reads (nums.sort, math.sqrt), except its own on self; also those a class
+#            pattern reads (case list(sort=s)), and dunder attributes it sets (C.__bases__ = ...)
 #   imports  what it imports: "math", "math.sqrt", "math.*"
 #   stores   attributes it sets on modules it imported (sys.stdout = ..., time.perf_counter = ...)
-#   local    modules it imports that aren't Python's own: nothing else is installed, so one the code wrote
-#            itself while it ran (where the scan can't see what it does)
+#   local    modules it imports that aren't installed Python ones: so one the code wrote itself while it
+#            ran (where the scan can't see what it does)
 import ast
+import importlib.machinery
+import os
 import symtable
 import sys
-import tokenize
 
-# What the job's folder holds for the code to import, besides its own file
+# What the job's folder can hold for the code to import, besides its own file: only when the job brought it
 JOB_MODULES = {"support", "bqtypes"}
 
 SAFE_DECORATORS = {"staticmethod", "classmethod", "property"}
 TYPE_NAMES = {"list", "dict", "set", "tuple", "frozenset", "type", "List", "Dict", "Set", "Tuple", "Optional", "Union", "Any"}
 FUNCTION_SCOPES = {"function", "annotation", "type alias", "type parameters", "TypeVar bound"}
+# Classes whose pattern takes one thing by position, the value itself (case int(x)), with no attribute read
+SELF_MATCHING = {"bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"}
+# Names Python reads from a class by name, wherever they're written: a dataclass makes code from the names in
+# __annotations__, and a class pattern reads the attributes __match_args__ names
+CLASS_HOOKS = {"__annotations__", "__annotate__", "__match_args__"}
+# Ways to make a class other than a class statement
+CLASS_MAKERS = {"make_dataclass", "new_class", "prepare_class", "resolve_bases", "ABCMeta", "EnumType", "EnumMeta"}
 
 
 def scan(path):
     try:
-        # Read it the way CPython's importer does: honor the BOM and a "# coding:" cookie (PEP 263), so the
-        # scanner sees exactly the source that runs. Reading plain UTF-8 instead let a coding cookie (utf-7,
-        # unicode_escape) or a leading BOM hide a banned call in what looked like a comment to the scanner.
-        with tokenize.open(path) as f:
+        # The bytes, parsed as CPython's importer parses them (compile on the file's bytes: the BOM, a
+        # "# coding:" cookie, and line ends as it sees them), so the scan reads exactly the source that runs.
+        # Decoding it some other way first (tokenize.open splits lines only at \n) let a cookie hide code.
+        with open(path, "rb") as f:
             src = f.read()
         tree = ast.parse(src, path)
         table = symtable.symtable(src, path, "exec")
@@ -37,8 +46,98 @@ def scan(path):
         return {"fail": True}
 
 
+def _bound_by(n):
+    """The names this node binds (or declares global or nonlocal), by any kind of binding."""
+    if isinstance(n, ast.Name):
+        return [] if isinstance(n.ctx, ast.Load) else [n.id]
+    if isinstance(n, ast.arg):
+        return [n.arg]
+    if isinstance(n, ast.alias):
+        return [(n.asname or n.name).split(".")[0]]
+    if isinstance(n, ast.MatchMapping):
+        return [n.rest] if n.rest else []
+    if isinstance(n, (ast.Global, ast.Nonlocal)):
+        return list(n.names)
+    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) \
+            or type(n).__name__ in ("TypeVar", "ParamSpec", "TypeVarTuple"):
+        return [n.name] if n.name else []
+    return []
+
+
+def _bound(tree):
+    """How many times each name is bound anywhere in the code."""
+    count = {}
+    for n in ast.walk(tree):
+        for name in _bound_by(n):
+            count[name] = count.get(name, 0) + 1
+    return count
+
+
+def _own_classes(tree, bound):
+    """The student's classes by name, each with what it defines and its own bases, when self in their methods
+    is sure to be one of their objects whose class and bases are all theirs: every class's bases are their own
+    classes (or object), no class is made some other way, and no method is called with something else as self
+    (Solution.helper(nums)). Otherwise {}: then nothing on self counts as their own (self could be a list, or
+    an object of a class with list and theirs as bases, whose sort is the library's)."""
+    classes = {}
+    for c in ast.walk(tree):
+        if isinstance(c, ast.ClassDef):
+            if c.name in classes or bound.get(c.name, 0) != 1:
+                return {}
+            classes[c.name] = c
+    plain = set()  # their methods that take self
+    for c in classes.values():
+        if c.keywords or any(not (isinstance(b, ast.Name) and (b.id in classes or (b.id == "object" and "object" not in bound))) for b in c.bases):
+            return {}
+        plain.update(m.name for m, _ in _methods(c))
+    parent = {}
+    for n in ast.walk(tree):
+        for ch in ast.iter_child_nodes(n):
+            parent[ch] = n
+    for n in ast.walk(tree):
+        # A class made with any bases: type(name, bases, dict), or the type type(x) gives, called. So type only
+        # as type(x) in a comparison (type(x) == int), and none of the other ways to make one.
+        if isinstance(n, ast.Name) and n.id == "type":
+            call = parent.get(n)
+            if not (isinstance(call, ast.Call) and call.func is n and len(call.args) == 1 and not call.keywords
+                    and isinstance(parent.get(call), ast.Compare)):
+                return {}
+        name = n.id if isinstance(n, ast.Name) else n.attr if isinstance(n, ast.Attribute) else n.name if isinstance(n, ast.alias) else None
+        if name in CLASS_MAKERS:
+            return {}
+        if isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name) and n.value.id in classes and n.attr in plain:
+            return {}  # Solution.helper: a method taken from the class, to call with anything as self
+    info = {}
+    for name, c in classes.items():
+        defs = set()
+        for s in c.body:
+            if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                defs.add(s.name)
+            elif isinstance(s, ast.Assign):
+                defs.update(t.id for t in s.targets if isinstance(t, ast.Name))
+            elif isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name):
+                defs.add(s.target.id)
+        for m, p in _methods(c):
+            for n in ast.walk(m):
+                if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id == p:
+                    defs.add(n.attr)
+        info[name] = (defs, [b.id for b in c.bases if b.id in classes])
+    return info
+
+
+def _methods(c):
+    """A class's own methods that take self (or cls) first, with that parameter's name."""
+    for s in c.body:
+        if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in s.decorator_list)
+            args = s.args.posonlyargs + s.args.args
+            if args and not static:
+                yield s, args[0].arg
+
+
 def _facts(tree, table):
     deleted = {t.id for n in ast.walk(tree) if isinstance(n, ast.Delete) for t in n.targets if isinstance(t, ast.Name)}
+    bound = _bound(tree)
     modules = set()  # names bound to imported modules
     imports = set()
     for n in ast.walk(tree):
@@ -62,39 +161,60 @@ def _facts(tree, table):
         if isinstance(n, ast.Assign) and isinstance(n.value, ast.Name) and n.value.id in modules:
             modules.update(t.id for t in n.targets if isinstance(t, ast.Name))
 
-    # What the student's classes define: methods, class attributes and self.x = ... fields.
-    own, selfs = set(), set()
+    # self.count, self.helper(): their own, when self is sure to be one of their objects (a method's first
+    # parameter, never bound again anywhere in it) and the attribute is defined in its class or the class's
+    # own bases (_own_classes says when that's sure).
+    classes = _own_classes(tree, bound)
+    theirs = set()  # the Attribute nodes that are their own
+
+    def chain(name, seen):
+        if name in seen or name not in classes:
+            return set()
+        seen.add(name)
+        defs, bases = classes[name]
+        out = set(defs)
+        for b in bases:
+            out |= chain(b, seen)
+        return out
     for c in ast.walk(tree):
-        if not isinstance(c, ast.ClassDef):
+        if not isinstance(c, ast.ClassDef) or c.name not in classes:
             continue
-        for s in c.body:
-            if isinstance(s, (ast.FunctionDef, ast.AsyncFunctionDef)):
-                own.add(s.name)
-                static = any(isinstance(d, ast.Name) and d.id == "staticmethod" for d in s.decorator_list)
-                args = s.args.posonlyargs + s.args.args
-                if args and not static:
-                    selfs.add(args[0].arg)
-            elif isinstance(s, ast.Assign):
-                own.update(t.id for t in s.targets if isinstance(t, ast.Name))
-            elif isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name):
-                own.add(s.target.id)
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Store) and isinstance(n.value, ast.Name) and n.value.id in selfs:
-            own.add(n.attr)
+        defs = chain(c.name, set())
+        for m, p in _methods(c):
+            if not all(isinstance(d, ast.Name) and d.id in SAFE_DECORATORS and d.id not in bound for d in m.decorator_list):
+                continue  # a decorator can call it with anything as self
+            inside = list(ast.walk(m))
+            if sum(1 for n in inside if p in _bound_by(n)) != 1:
+                continue  # self = nums, def g(self), [self := x for ...]: not sure to be theirs
+            for n in inside:
+                if isinstance(n, ast.Attribute) and isinstance(n.ctx, ast.Load) and isinstance(n.value, ast.Name) and n.value.id == p and n.attr in defs:
+                    theirs.add(id(n))
 
     attrs, stores = set(), set()
     for n in ast.walk(tree):
+        if isinstance(n, ast.MatchClass):
+            # case list(sort=s) reads nums.sort; case P(x) reads the attribute P.__match_args__ names
+            attrs.update(n.kwd_attrs)
+            if n.patterns and not (isinstance(n.cls, ast.Name) and n.cls.id in SELF_MATCHING and n.cls.id not in bound and len(n.patterns) == 1):
+                attrs.add("__match_args__")
+            continue
+        if isinstance(n, ast.Name) and n.id in CLASS_HOOKS:
+            attrs.add(n.id)
+        elif isinstance(n, ast.Constant) and isinstance(n.value, str) and n.value in CLASS_HOOKS:
+            attrs.add(n.value)
         if not isinstance(n, ast.Attribute):
             continue
         root = n.value
         while isinstance(root, (ast.Attribute, ast.Subscript, ast.Call)):
             root = root.value if not isinstance(root, ast.Call) else root.func
         if isinstance(n.ctx, ast.Load):
-            if isinstance(n.value, ast.Name) and n.value.id in selfs and n.attr in own:
-                continue  # self.count, self.helper(): their own
-            attrs.add(n.attr)
-        elif isinstance(root, ast.Name) and root.id in modules:
-            stores.add(root.id + "." + n.attr)
+            if id(n) not in theirs:
+                attrs.add(n.attr)
+        else:
+            if n.attr.startswith("__") and n.attr.endswith("__"):
+                attrs.add(n.attr)  # C.__bases__ = ..., f.__code__ = ...: the same doors as reading them
+            if isinstance(root, ast.Name) and root.id in modules:
+                stores.add(root.id + "." + n.attr)
 
     # Names that reach Python's builtins: used in a function or at module level and bound nowhere the
     # code can count on. A function's own locals always shadow (Python's rules). A module-level def or
@@ -118,8 +238,29 @@ def _facts(tree, table):
             walk(c)
 
     walk(table)
-    local = {i.split(".")[0] for i in imports if i and not i.startswith(".")} - set(sys.stdlib_module_names) - JOB_MODULES
-    return {"names": sorted(names), "attrs": sorted(attrs), "imports": sorted(imports), "stores": sorted(stores), "local": sorted(local)}
+    tops = {i.split(".")[0] for i in imports if i and not i.startswith(".")}
+    return {"names": sorted(names), "attrs": sorted(attrs), "imports": sorted(imports), "stores": sorted(stores),
+            "local": sorted(m for m in tops if not _installed(m))}
+
+
+# The job's folder, which main.py put last on the import path: a module only found there is one the job
+# brought (support, bqtypes) or one the code wrote. The scan runs before any of the student's code does.
+_JOB = os.path.realpath(os.getcwd())
+
+
+def _installed(name):
+    """Whether an import of this top-level name gets an installed module (Python's own, built in or from its
+    folders), not a file in the job's folder. A name Python knows but this image doesn't have (tkinter) is
+    found only in the job's folder, where the code could have written it."""
+    if name in JOB_MODULES and os.path.isfile(os.path.join(_JOB, name + ".py")):
+        return True  # the job's own, already there before any of the student's code ran
+    if name in sys.builtin_module_names or importlib.machinery.FrozenImporter.find_spec(name) is not None:
+        return True
+    paths = [p for p in sys.path if p and os.path.realpath(p) != _JOB]
+    try:
+        return importlib.machinery.PathFinder.find_spec(name, paths) is not None
+    except Exception:
+        return False
 
 
 _cache = {}
