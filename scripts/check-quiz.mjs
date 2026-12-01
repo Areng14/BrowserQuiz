@@ -177,6 +177,8 @@ function runJob(job) {
   }
 }
 const server = http.createServer((req, res) => {
+  // (the server asks what languages the runner has: this one runs what this computer has)
+  if (req.method === 'GET') { res.setHeader('content-type', 'application/json'); res.end('{}'); return; }
   let body = '';
   req.on('data', (c) => { body += c; });
   req.on('end', () => {
