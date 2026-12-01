@@ -39,6 +39,22 @@ Your quizzes and your students' data are encrypted with your key. Whoever hosts 
     - The server has to read a quiz to grade it, so a host who changes the server's code can get to a quiz while it is unlocked.
     - Admin's first password can come from `.env` (`ADMIN_PASSWORD`), which the host has anyway. Once admin signs in with it, they pick their own password and get their own key, and from then on `.env` opens nothing.
 
+## How long data is kept
+
+The admin sets two times on **Settings** (**Keeping student data**). A check runs every night before the backup, and each time the server starts.
+
+| What | Kept | What goes |
+| --- | --- | --- |
+| **Results** | 1 year after the quiz closes (6 months to 5 years, or never) | The quiz given and everything in it: each student's attempt, answers, scores and grades, integrity status, and the log's entries about it (such as a message to the class). An exam and its corrections go together, at the later date. A quiz left open counts from when it was last used. |
+| **Monitoring** | 90 days after the quiz closes (30 days to 1 year, or never) | Network addresses and browsers, the activity log (what the quiz noticed), mouse trails, typing replays, the browser's device mark, the screen mark, time on each question, and a closed quiz's network lock. Scores and invalidations stay with the results. |
+| **Backups** | No longer than the shorter of the two | Older backups of every kind are deleted. |
+
+- **Not deleted:** quizzes and classes (they're the teacher's), teacher accounts, and the admin's log of what teachers did. A deleted quiz or class that was kept only for old results goes with those results, and so does a student taken off a class.
+- **Teachers are told first.** **Recent** shows when each quiz's results go, and a month before, the dashboard says so, with **Download grades**. Making a time shorter never deletes anything sooner than a month later, and neither does the first start of a server that has this.
+- **Restoring a backup** brings back what was in it. The server deletes again whatever in it is past its time as soon as it starts with it. A backup downloaded and kept somewhere else is out of the server's reach: delete it on the same schedule.
+- **How it's deleted.** Rows and fields are deleted, sealed or not, with no teacher's key needed. Freed space is overwritten with zeros (`secure_delete`), and the write-ahead log is emptied after. The database file only shrinks on a `VACUUM`; until then the space is reused.
+- **What it did** is on **Settings** (**Last checked**), in the server log, and in the admin's log as counts, never names.
+
 ## Privacy and signing in
 
 - **Where data is stored.** Everything is stored in one SQLite database on your server. The pages do not load anything from other sites. Nothing is sent anywhere else, unless a teacher uses AI grading with an API key. Then answers go to that AI provider under a short code, never with names or IDs.
