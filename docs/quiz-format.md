@@ -172,9 +172,9 @@ Links show as their text only, so nothing on the page leads out of the quiz. No 
 </svg>
 ```
 
-- Diagrams follow the student's light or dark theme when they use these colors. Each is swapped for
-  its dark-mode partner. Black and white swap too (black for ink, white for paper), so a plain
-  black-on-white diagram works either way. Any other color stays as it is.
+- Diagrams follow the student's light or dark theme. These colors are swapped for their dark-mode
+  partner exactly, and black and white swap too (black for ink, white for paper). Any other color is
+  adjusted automatically for dark mode, keeping its hue, so use these when the exact shade matters.
 
   | Color | Use it for | Light | Dark |
   | --- | --- | --- | --- |
@@ -187,10 +187,12 @@ Links show as their text only, so nothing on the page leads out of the quiz. No 
   | green | right, done | `#1b7f45` | `#5ccb8a` |
   | red | wrong, removed | `#c0352d` | `#ff7a70` |
   | orange | warnings | `#9a5b00` | `#e2a64a` |
+  | purple | a second highlight | `#6f42c1` | `#b39cf7` |
   | yellow | highlighted fill | `#fff2b3` | `#3a3300` |
   | light blue | highlighted fill | `#cfe2ff` | `#13305a` |
   | light green | highlighted fill | `#c8f0d2` | `#0f3a20` |
   | pink | highlighted fill | `#ffd6e8` | `#47162f` |
+  | light purple | highlighted fill | `#ebe5ff` | `#32245a` |
 
 - Give it a `<title>`: screen readers read it, so say what the diagram shows.
 - Set a `viewBox` and a `width`, so it keeps its size on big screens and shrinks on phones.
