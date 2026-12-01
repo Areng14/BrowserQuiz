@@ -71,4 +71,7 @@ function freshState() {
   };
 }
 
-export { BQ, CODE_ALPHABET, ERRORS, KIND, LANG_NAMES, MONACO_V, PARTS, S, THEME_KEY, api, cfg, resetState, root, setUp };
+// In Safe Exam Browser: it says so in its user agent ("SEB/3.10"), on Windows, Mac and iPad.
+const IN_SEB = /\bSEB\//.test(navigator.userAgent);
+
+export { BQ, CODE_ALPHABET, ERRORS, IN_SEB, KIND, LANG_NAMES, MONACO_V, PARTS, S, THEME_KEY, api, cfg, resetState, root, setUp };

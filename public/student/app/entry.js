@@ -1,6 +1,6 @@
 // Before the quiz: join, name, waiting to be let in, the rules, the start screen.
 
-import { BQ, CODE_ALPHABET, ERRORS, PARTS, S, api, cfg, resetState } from './state.js';
+import { BQ, CODE_ALPHABET, ERRORS, IN_SEB, PARTS, S, api, cfg, resetState } from './state.js';
 import { demoHint, enterFullscreen, errorText, exitFullscreen, h, keysHeld, mount, plural, toast } from './dom.js';
 import { icon, isDark, svgEl, themeButton } from './theme.js';
 import { loadMonaco } from './monaco.js';
@@ -55,14 +55,24 @@ function screenJoin(err, code) {
       input.focus();
     }
   });
-  mount(entry(form, gh));
+  mount(entry(form, IN_SEB ? null : gh)); // not in Safe Exam Browser, where it's a way out to the web
   input.focus();
   code = String(code || '').toUpperCase().replace(CODE_ALPHABET, '');
   if (code.length === 6 && !err) { input.value = code; btn.click(); }
 }
 
 // A quiz that needs Safe Exam Browser: the seb:// (sebs:// on https) link starts SEB with the quiz's settings.
+// Already in SEB with another quiz's settings (the teacher started a new one): quit it, then open the new one.
 function screenSebLaunch(code) {
+  if (IN_SEB) {
+    mount(entry(h('div', { class: 'panel' },
+      h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
+      h('div', { class: 'heading' }, h('h1', { text: 'Quit Safe Exam Browser first' }),
+        h('p', { text: `Then open the quiz again with code ${code}.` })),
+      h('div', { class: 'seb-launch' }, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' }),
+        h('button', { class: 'btn', type: 'button', text: 'Use a different code', onclick: () => screenJoin() })))));
+    return;
+  }
   // The dark or light mode they picked goes along: SEB is a browser of its own, without this one's storage.
   // SEB adds what follows "??" to the quiz's start page (seb.js).
   // Made on the click, in case they switch it on this screen.
@@ -189,6 +199,7 @@ function screenWho(err) {
       S.me = { name: picked.name };
       screenRules();
     } catch (ex) {
+      if (ex && ex.code === 'run_closed') return screenClosed();
       msg.textContent = errorText(ex);
       btn.disabled = false; btn.textContent = 'Continue';
       sid.select();

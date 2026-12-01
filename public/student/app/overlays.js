@@ -1,6 +1,6 @@
 // What covers the quiz: notices, the fullscreen and left-the-quiz screens, exit, turning in, the keys.
 
-import { ERRORS, S, api, resetState } from './state.js';
+import { ERRORS, IN_SEB, S, api, resetState } from './state.js';
 import { enterFullscreen, exitFullscreen, h, mount } from './dom.js';
 import { loadMonaco } from './monaco.js';
 import { beginQuiz, entry, screenJoin } from './entry.js';
@@ -288,7 +288,9 @@ function screenClosed() {
     h('p', { class: 'eyebrow', text: S.run ? S.run.title : 'BrowserQuiz' }),
     h('div', { class: 'heading' },
       h('h1', { text: 'This quiz is closed' })),
-    h('div', {}, h('button', { class: 'btn', type: 'button', text: 'Back to start', onclick: () => { resetState(); screenJoin(); } })))));
+    h('div', {}, IN_SEB
+      ? h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })
+      : h('button', { class: 'btn', type: 'button', text: 'Back to start', onclick: () => { resetState(); screenJoin(); } })))));
 }
 // Page reloaded mid-quiz: one button back in instead of the whole sign-in again.
 // paused: the teacher has the quiz paused, so no clock is running.
