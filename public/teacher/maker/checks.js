@@ -48,6 +48,7 @@ function checker(q, ctx) {
     if (q.type === 'fill') one.language = src.tab();
     delete one.shared;
     delete one.pool;
+    delete one.group;
     return one;
   }
   async function run() {

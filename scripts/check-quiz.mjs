@@ -48,7 +48,7 @@ const TOP = ['format', 'title', 'timeLimitMin', 'shuffleQuestions', 'shuffleChoi
 const QKEYS = ['id', 'type', 'name', 'prompt', 'points', 'image', 'imageAlt', 'shared', 'explanation', 'answer', 'caseSensitive', 'choices', 'shuffleChoices', 'partialCredit', 'mode', 'languages',
   'language', 'code', 'columns', 'rows', 'given',
   'signature', 'class', 'types', 'tests', 'reference', 'compare', 'noRun', 'limits', 'rubric', 'ban', 'starter', 'support',
-  'pool', 'vars', 'calculator', 'form', 'tolerance', 'window', 'step', 'tools'];
+  'pool', 'group', 'vars', 'calculator', 'form', 'tolerance', 'window', 'step', 'tools'];
 function near(word, list) {
   const d = (a, b) => {
     const m = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
@@ -103,6 +103,16 @@ const count = (t) => quiz.questions.filter((q) => q.type === t).length;
 const total = quiz.questions.reduce((s, q) => s + q.points, 0);
 console.log(`${quiz.title}: ${quiz.questions.length} questions, ${total} points${quiz.timeLimitMin ? `, ${quiz.timeLimitMin} min` : ', no time limit'}`);
 console.log(`  ${['single', 'multi', 'text', 'math', 'graph', 'code', 'output', 'trace', 'fill', 'essay'].filter((t) => count(t)).map((t) => `${t} ${count(t)}`).join(', ')}, images ${parsed.assets.size}`);
+// what each student gets from each pool: some of its questions, or some of its groups (pools.js)
+const { unitsOf, perStudent } = require('../server/src/pools.js');
+const pts = (n) => `${n} point${n === 1 ? '' : 's'}`;
+for (const [name, units] of unitsOf(quiz)) {
+  const k = quiz.pools[name];
+  console.log(units[0].group
+    ? `  pool ${name}: each student gets ${k} of ${units.length} groups (${units.map((u) => u.group).join(', ')}), ${units[0].ids.length} questions and ${pts(units[0].points)} each`
+    : `  pool ${name}: each student gets ${k} of ${units.length} questions, ${pts(units[0].points)} each`);
+}
+if (quiz.pools) { const each = perStudent(quiz); console.log(`  each student: ${each.count} questions, ${pts(each.points)}`); }
 for (const q of quiz.questions) {
   if (q.type !== 'code') continue;
   const what = q.mode === 'class' ? `class ${q.class.name}` : `method ${q.signature.name}`;

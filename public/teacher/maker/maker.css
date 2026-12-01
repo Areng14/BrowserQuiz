@@ -356,8 +356,8 @@ th .qe-gridcell { font: 600 13px var(--font); }
 .qe-try-list > li.qe-try-no .qe-try-mark { color: var(--bad); }
 @media (max-width: 700px) { .qe-acc { grid-template-columns: minmax(0, 1fr); } }
 /* ---------- pools and shared material (groups.js): a box in the list with its questions ---------- */
-.qe-group { display: grid; gap: 8px; padding: 8px; list-style: none; background: var(--soft); border: 1px solid color-mix(in srgb, var(--ink-2) 35%, var(--line)); border-radius: 10px; }
-.qe-group-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.qe-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; list-style: none; background: var(--soft); border: 1px solid color-mix(in srgb, var(--ink-2) 35%, var(--line)); border-radius: 10px; }
+.qe-group-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .qe-group-list > .qe-part { margin-top: 8px; }
 .qe-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 42px; padding-left: 8px; color: var(--ink-2); }
 .qe-group-kind { flex: none; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
@@ -379,7 +379,7 @@ div.qe-group-material { padding: 12px; }
   .qe-group-head > .qe-grow { display: none; }
   .qe-group-head > :last-child { order: 1; }
   .qe-group-head > :is(.qe-group-set, .qe-group-count) { order: 2; }
-  .qe-group-head .input.qe-group-name, .qe-group-head .input.qe-group-title { flex: 1 1 160px; width: auto; height: 40px; min-height: 40px; }
+  .qe-group-head .input.qe-group-name, .qe-group-head .input.qe-group-title { flex: 1 1 160px; width: auto; min-width: 0; height: 40px; min-height: 40px; }
   .qe-group-head .input.qe-group-num { height: 40px; min-height: 40px; }
 }
 

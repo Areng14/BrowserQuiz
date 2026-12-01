@@ -9,6 +9,7 @@ const T = require('../../public/teacher/types.js');
 const SVG = require('../../public/student/svg.js');
 const Kind = require('../../public/teacher/imagekind.js');
 const M = require('../../public/student/mathexpr.js');
+const Pools = require('./pools');
 
 // mathChars: the math and graph answers a quiz has checked when it's saved, counted once per row of random
 // values. Checking runs on the one server thread, at up to about 2 seconds per million characters.
@@ -317,6 +318,12 @@ function normalizeQuiz(raw, assetNames) {
         if (!QID.test(pool) || ['__proto__', 'constructor', 'prototype'].includes(pool)) fail(`${where}: pool "${pool}" can only use letters, digits, - and _.`);
         out.pool = pool;
       }
+      // A group in a pool: its questions go together, and the pool picks whole groups (pools.js).
+      if (q.group != null && q.group !== '') {
+        const group = String(q.group);
+        if (!QID.test(group) || ['__proto__', 'constructor', 'prototype'].includes(group)) fail(`${where}: group "${group}" can only use letters, digits, - and _.`);
+        out.group = group;
+      }
       if (type === 'text') {
         const ans = Array.isArray(q.answer) ? q.answer : [q.answer];
         if (!ans.length || ans.some((a) => typeof a !== 'string' || !a.trim())) fail(`${where}: answer must be a string or a list of strings.`);
@@ -375,20 +382,8 @@ function normalizeQuiz(raw, assetNames) {
     }
     quiz.questions.push(out);
   });
-  // Question pools: how many of each pool's questions a student gets (1 unless the quiz says), and every
-  // question in a pool worth the same, so everyone's quiz is out of the same points.
-  const poolQs = new Map();
-  for (const qq of quiz.questions) if (qq.pool) { if (!poolQs.has(qq.pool)) poolQs.set(qq.pool, []); poolQs.get(qq.pool).push(qq); }
-  if (raw.pools != null && (typeof raw.pools !== 'object' || Array.isArray(raw.pools))) fail('"pools" must be an object, like { "loops": 2 }.');
-  if (poolQs.size) {
-    quiz.pools = {};
-    for (const [name, qs] of poolQs) {
-      const want = raw.pools && raw.pools[name] != null ? Number(raw.pools[name]) : 1;
-      if (!Number.isInteger(want) || want < 1) fail(`pools.${name} must be a whole number, 1 or more.`);
-      if (qs.some((qq) => qq.points !== qs[0].points)) fail(`Pool "${name}": its questions must all be worth the same, so every student's quiz is out of the same points.`);
-      quiz.pools[name] = Math.min(want, qs.length);
-    }
-  }
+  // Question pools, and groups in them: how many each student gets, and every student's quiz out of the same points.
+  Pools.checkPools(quiz, raw, fail);
   // Section dividers the teacher put in: each starts at a question, with its own title and directions.
   // Questions before the first one are grouped by type, as without any.
   if (raw.sections != null) {
@@ -425,6 +420,7 @@ function normalizeQuiz(raw, assetNames) {
       quiz.lockParts = true;
       quiz.timedParts = true;
     }
+    Pools.checkSections(quiz, fail);
   }
   // Images written into the text as Markdown, ![alt](assets/name.png), have to be in assets/ too.
   for (const img of markdownImages(quiz)) if (!assetNames.has(img)) fail(`The image "${img}" in the text isn't in the assets folder.`);

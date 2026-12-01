@@ -48,6 +48,7 @@ const NAMES = {
   braces: 'Braces', // a random value, in the quiz maker
   pool: 'Shuffle', // a question pool: each student gets some of its questions
   material: 'BookOpen', // shared material: a case or passage several questions use
+  group: 'Layers', // a group in a pool: questions (a case) that go to a student together
   quizzes: 'FileText',
   classes: 'Users',
   tools: 'Wrench', // the Tools tab

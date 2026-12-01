@@ -1,0 +1,278 @@
+{
+  "format": 1,
+  "title": "Unit exam: reading code (cases)",
+  "timeLimitMin": 30,
+  "language": "python",
+  "pools": {
+    "cases": 2
+  },
+  "sections": [
+    {
+      "before": "b1",
+      "title": "Part A: Basics"
+    },
+    {
+      "before": "fee1",
+      "title": "Part B: Cases",
+      "directions": "Two cases, each with code and three questions about it. The code is beside each question."
+    }
+  ],
+  "shared": [
+    {
+      "id": "fees",
+      "title": "Shipping fees",
+      "text": "An online shop works out what an order costs to ship.\n\n```python\ndef shipping(weight, express):\n    fee = 5\n    if weight > 2:\n        fee += 2 * (weight - 2)\n    if express:\n        fee *= 2\n    return fee\n```"
+    },
+    {
+      "id": "stock",
+      "title": "Library stock",
+      "text": "A library keeps how many copies of each book are on the shelf.\n\n```python\nstock = {\"Dune\": 2, \"Emma\": 0, \"Holes\": 5}\n\ndef lend(title):\n    if stock.get(title, 0) == 0:\n        return False\n    stock[title] -= 1\n    return True\n```"
+    },
+    {
+      "id": "words",
+      "title": "Counting words",
+      "text": "A program counts the long words in a sentence.\n\n```python\ndef long_words(sentence, n):\n    count = 0\n    for word in sentence.split():\n        if len(word) >= n:\n            count += 1\n    return count\n```"
+    },
+    {
+      "id": "grid",
+      "title": "Seat grid",
+      "text": "A theater stores its seats as a grid: 1 is taken, 0 is free.\n\n```python\nseats = [\n    [1, 0, 0, 1],\n    [1, 1, 0, 0],\n    [0, 0, 0, 1],\n]\n\ndef free_in_row(r):\n    return seats[r].count(0)\n```"
+    }
+  ],
+  "questions": [
+    {
+      "id": "b1",
+      "name": "Integer division",
+      "type": "single",
+      "prompt": "What is the value of `17 // 5`?",
+      "choices": [
+        "`3`",
+        "`3.4`",
+        "`2`",
+        "`4`"
+      ],
+      "answer": 0,
+      "explanation": "`//` divides and drops the fraction, so 17 // 5 is 3. Picking 3.4 is plain `/` division."
+    },
+    {
+      "id": "b2",
+      "name": "List index",
+      "type": "single",
+      "prompt": "What does `[4, 8, 15, 16][2]` give?",
+      "choices": [
+        "`8`",
+        "`15`",
+        "`16`",
+        "An error"
+      ],
+      "answer": 1,
+      "explanation": "Indexes start at 0, so index 2 is the third item, 15. Picking 8 counts from 1."
+    },
+    {
+      "id": "b3",
+      "name": "String length",
+      "type": "single",
+      "prompt": "What does `len(\"code\")` give?",
+      "choices": [
+        "`3`",
+        "`4`",
+        "`5`",
+        "`\"code\"`"
+      ],
+      "answer": 1,
+      "explanation": "`len` counts the characters: c, o, d, e is 4."
+    },
+    {
+      "id": "fee1",
+      "name": "Light order",
+      "type": "single",
+      "prompt": "What does `shipping(1, False)` return?",
+      "choices": [
+        "`5`",
+        "`3`",
+        "`10`",
+        "`7`"
+      ],
+      "answer": 0,
+      "explanation": "1 isn't more than 2, so no weight charge, and it isn't express: the fee stays 5.",
+      "pool": "cases",
+      "group": "fees",
+      "shared": "fees"
+    },
+    {
+      "id": "fee2",
+      "name": "Heavy express order",
+      "type": "single",
+      "prompt": "What does `shipping(4, True)` return?",
+      "choices": [
+        "`9`",
+        "`18`",
+        "`13`",
+        "`14`"
+      ],
+      "answer": 1,
+      "explanation": "5 + 2 * (4 - 2) is 9, and express doubles it to 18. Picking 9 forgets the doubling.",
+      "pool": "cases",
+      "group": "fees",
+      "shared": "fees"
+    },
+    {
+      "id": "fee3",
+      "name": "Fee for 3 kg",
+      "type": "text",
+      "prompt": "What does `shipping(3, False)` return? Type the number.",
+      "answer": [
+        "7"
+      ],
+      "explanation": "5 + 2 * (3 - 2) is 7, and it isn't express.",
+      "points": 2,
+      "pool": "cases",
+      "group": "fees",
+      "shared": "fees"
+    },
+    {
+      "id": "stk1",
+      "name": "Lend Emma",
+      "type": "single",
+      "prompt": "What does `lend(\"Emma\")` return, called first?",
+      "choices": [
+        "`True`",
+        "`False`",
+        "`0`",
+        "An error"
+      ],
+      "answer": 1,
+      "explanation": "Emma has 0 copies, so the function returns False before taking one away.",
+      "pool": "cases",
+      "group": "stock",
+      "shared": "stock"
+    },
+    {
+      "id": "stk2",
+      "name": "Unknown title",
+      "type": "single",
+      "prompt": "What does `lend(\"Matilda\")` return?",
+      "choices": [
+        "An error: Matilda isn't a key",
+        "`False`",
+        "`True`",
+        "`None`"
+      ],
+      "answer": 1,
+      "explanation": "`stock.get(title, 0)` gives 0 for a title that isn't there, so it returns False. Picking the error mixes up `get` with `stock[title]`.",
+      "pool": "cases",
+      "group": "stock",
+      "shared": "stock"
+    },
+    {
+      "id": "stk3",
+      "name": "Copies after lending",
+      "type": "text",
+      "prompt": "`lend(\"Holes\")` is called twice. How many copies of Holes are left? Type the number.",
+      "answer": [
+        "3"
+      ],
+      "explanation": "Each call takes one away: 5, then 4, then 3.",
+      "points": 2,
+      "pool": "cases",
+      "group": "stock",
+      "shared": "stock"
+    },
+    {
+      "id": "wrd1",
+      "name": "Count of long words",
+      "type": "single",
+      "prompt": "What does `long_words(\"the cat sat outside\", 4)` return?",
+      "choices": [
+        "`1`",
+        "`0`",
+        "`4`",
+        "`2`"
+      ],
+      "answer": 0,
+      "explanation": "Only \"outside\" has 4 letters or more; \"the\", \"cat\" and \"sat\" have 3.",
+      "pool": "cases",
+      "group": "words",
+      "shared": "words"
+    },
+    {
+      "id": "wrd2",
+      "name": "Every word",
+      "type": "single",
+      "prompt": "What does `long_words(\"a b c\", 1)` return?",
+      "choices": [
+        "`0`",
+        "`1`",
+        "`3`",
+        "`5`"
+      ],
+      "answer": 2,
+      "explanation": "Each one-letter word has length 1, which is `>= 1`, so all 3 count.",
+      "pool": "cases",
+      "group": "words",
+      "shared": "words"
+    },
+    {
+      "id": "wrd3",
+      "name": "Empty sentence",
+      "type": "text",
+      "prompt": "What does `long_words(\"\", 3)` return? Type the number.",
+      "answer": [
+        "0"
+      ],
+      "explanation": "`\"\".split()` is an empty list, so the loop never runs and count stays 0.",
+      "points": 2,
+      "pool": "cases",
+      "group": "words",
+      "shared": "words"
+    },
+    {
+      "id": "grd1",
+      "name": "Free seats in row 0",
+      "type": "single",
+      "prompt": "What does `free_in_row(0)` return?",
+      "choices": [
+        "`2`",
+        "`1`",
+        "`4`",
+        "`3`"
+      ],
+      "answer": 0,
+      "explanation": "Row 0 is [1, 0, 0, 1]: two 0s.",
+      "pool": "cases",
+      "group": "grid",
+      "shared": "grid"
+    },
+    {
+      "id": "grd2",
+      "name": "A seat by row and column",
+      "type": "single",
+      "prompt": "What is `seats[2][3]`?",
+      "choices": [
+        "`0`",
+        "`1`",
+        "An error",
+        "`3`"
+      ],
+      "answer": 1,
+      "explanation": "Row 2 is [0, 0, 0, 1], and its index 3 is 1. Picking an error counts rows and columns from 1.",
+      "pool": "cases",
+      "group": "grid",
+      "shared": "grid"
+    },
+    {
+      "id": "grd3",
+      "name": "Free seats in the last row",
+      "type": "text",
+      "prompt": "What does `free_in_row(2)` return? Type the number.",
+      "answer": [
+        "3"
+      ],
+      "explanation": "Row 2 is [0, 0, 0, 1]: three 0s.",
+      "points": 2,
+      "pool": "cases",
+      "group": "grid",
+      "shared": "grid"
+    }
+  ]
+}
