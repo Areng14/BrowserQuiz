@@ -37,6 +37,21 @@ Fill gaps with these defaults and say which ones you used. Don't stop to ask.
     notes don't teach.
 - Rubric items on code questions grade themselves (`require`/`forbid`) unless the user wants
   to grade them by hand or wants no rubric
+- **Converting an existing test** (PDF, worksheet, form, photos, pasted text): it's the teacher's
+  test, so move it, don't rewrite it.
+  - Keep every question, its wording, order, answer and points. No added, dropped, merged or
+    "improved" questions.
+  - Fix obvious typos and list each one. Anything more (a wrong key, a trick or unclear question,
+    code that doesn't do what the question says) stays as it is and is listed for the teacher.
+  - Closest type for each question; one that doesn't fit becomes an essay with a rubric, or ask.
+    Never leave one out.
+  - Use the teacher's key; without one, work the answers out and list which ones you did.
+  - Free-response code (AP FRQs) becomes a code question: its signature, tests that check what its
+    scoring guide checks, the guide's points as rubric items.
+  - From photos and scans, copy code character by character and check `0`/`O`, `1`/`l`, quotes and
+    brackets; mark what you can't read.
+  - Form A and B become one quiz with pools or groups.
+  - At the end, check every question of the original made it in, with its answer and points.
 
 ## 2. Write it
 
@@ -175,10 +190,20 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
     trick questions, misleading names or planted typos. "NOT" questions say **NOT** in bold.
   - Every hidden test checks something the prompt says (empty input, negatives, ties); a speed
     test means the prompt names the speed needed.
-  - All code is clean, the way students should write it (prompts, choices, starters, references):
-    the language's usual formatting and naming, clear names, braces on every `if` and loop in Java
-    and the C family, no unused variables, dead code or clever one-liners. References are the simple,
-    expected solution. Code students read compiles; output questions print a few short lines.
+  - All code is clean, the way students should write it (prompts, choices, starters, references),
+    and the way the maker's Format button lays it out:
+    - Spaces, never tabs: 4 per level in every language (Go too), 3 in AP CSP pseudocode.
+    - The language's usual style: camelCase in Java, JS, TS and C#, snake_case in Python and Rust;
+      braces on the same line except C# (own line); braces on every `if` and loop in Java and the C
+      family; PEP 8 in Python. One statement per line, clear names, no unused variables, dead code
+      or clever one-liners, comments only where they help.
+    - Lines of at most 80 characters in prompts and choices, 100 in solutions. Code in fenced blocks
+      with its language; names in a sentence in backticks.
+    - Code choices all written the same way: the right one is never the only tidy or commented one.
+    - AP courses use the exam's language: the AP Java subset for CSA, the reference sheet's
+      pseudocode for CSP.
+    References are the simple, expected solution. Code students read compiles; output questions
+    print a few short lines.
   - Short answers and blanks accept every reasonable form. Trace tables: about 8 rows, starting
     values given. Select-all with 3+ correct choices gets `"partialCredit": true`.
   - Points match the work, and the time limit is about 20% more than the questions need.

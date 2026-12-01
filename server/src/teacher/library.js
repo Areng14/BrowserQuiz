@@ -171,11 +171,13 @@ function quizPrompt() {
 // questions (difficulty, length, fairness, checking), so both write questions the same way.
 function questionPrompt() {
   const quiz = readRel('server/prompt/quiz-prompt.md');
-  const part = (from, to) => quiz.slice(quiz.indexOf(from), quiz.indexOf(to)).trim();
+  // sections found by their titles, so renumbering the prompt doesn't break this
+  const at = (title) => { const m = new RegExp(`^## \\d+\\. ${title}`, 'm').exec(quiz); if (!m) throw new Error('quiz prompt: no ' + title); return m.index; };
+  const part = (from, to) => quiz.slice(at(from), at(to)).trim();
   let n = 1;
   // not the quiz-wide settings (pools, sections, turning in early): one question has none of them
   const section = (text, from, to) => text.slice(0, text.indexOf(from)) + text.slice(text.indexOf(to));
-  const rules = [section(part('## 3. Difficulty', '## 8. Check your work'), '**The whole quiz**', '**Every question**'), part('## 8. Check your work', '## 9. Your answer')].join('\n\n')
+  const rules = [section(part('Difficulty', 'Check your work'), '**The whole quiz**', '**Every question**'), part('Check your work', 'Your answer')].join('\n\n')
     .replace(/^## \d+\. /gm, () => `## ${++n}. `);
   const { pool, group, ...sample } = JSON.parse(readRel('examples/sample-exam/quiz.json')).questions.find((x) => x.type === 'single'); // one question has no pool
   return readRel('server/prompt/question-prompt.md').replace('{{RULES}}', () => rules).replace('{{FORMAT}}', promptFormat)

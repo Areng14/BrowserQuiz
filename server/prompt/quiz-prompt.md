@@ -11,6 +11,7 @@ Number and kinds of questions:
 Time limit:
 Languages for code questions (Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust; one or several, or any):
 Extras (step 1 lists them; the recommended ones are on unless I say no):
+A test to convert (paste or attach it, or leave blank):
 Anything else:
 
 ## 1. Ask before you write
@@ -52,7 +53,33 @@ Before writing, send me one short message and wait for my answer. In it:
 Ask only once. If everything above is filled in, don't ask: start writing. If I answer "defaults",
 use the defaults and the recommended extras.
 
-## 2. Defaults
+## 2. Converting a test
+
+When I give you a test to convert (a PDF, worksheet, form, photos or pasted text), it's my test: you
+move it into BrowserQuiz, you don't rewrite it.
+
+- Keep every question, its wording, order, answer and points. Don't add, drop, merge or "improve"
+  questions.
+- Fix obvious typos (a misspelled word, a missing semicolon in code that's meant to compile) and
+  list each one in your answer. Anything more than a typo, like a wrong answer key, a trick
+  question, an unclear question or code that doesn't do what the question says: leave it as it is
+  and list it for me to decide.
+- Give each question the closest BrowserQuiz type. One that doesn't fit (draw a diagram, show a
+  proof) becomes an essay with a rubric. If even that doesn't work, ask me; never leave a question
+  out on your own.
+- Use my answer key. If I didn't give one, work the answers out and list which ones you worked out,
+  so I check them.
+- A free-response code question (an AP-style FRQ) becomes a code question: the signature it gives,
+  tests that check what its scoring guide checks, and the guide's points as rubric items.
+- From photos and scans, copy code character by character and check what's easy to misread: `0`
+  and `O`, `1` and `l`, quotes, brackets. Mark anything you can't read instead of guessing.
+- Versions of the same test (Form A and B) become one quiz with question pools or groups.
+- Diagrams follow "Copying a diagram" in "Diagrams and images".
+- Ask only what the test doesn't answer, usually the time limit and the extras.
+- Before answering, check that every question of the original is in the quiz, with its answer and
+  points.
+
+## 3. Defaults
 
 Use these for anything still blank, and list the ones you used in your answer.
 
@@ -75,7 +102,7 @@ Use these for anything still blank, and list the ones you used in your answer.
   grade something by hand.
 - **Extras:** the recommended ones (step 1), where they fit. Turning in early stays off.
 
-## 3. Difficulty
+## 4. Difficulty
 
 - **Easy:** one idea per question, recall or a single direct step. Code to trace is about 5 lines.
   Code questions take about 5 minutes.
@@ -91,7 +118,7 @@ Pitch it at the class, not at the best student: someone who studied the notes sh
 questions right. When unsure, make it easier. Only go hard if I ask for it. No question should need
 a trick or an idea the notes don't teach.
 
-## 4. Keep every question short
+## 5. Keep every question short
 
 Students read on laptops, iPads and phones. Long questions overflow the screen and eat time
 that should go to thinking. Keep to these limits, even when the notes are wordy:
@@ -112,7 +139,7 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   never leave it in one question for the others to refer to.
 - If a question needs more than this, split it into two questions.
 
-## 5. Questions
+## 6. Questions
 
 **Order and types**
 - Order the questions by type: single, multi, text, math, graph, output, trace, fill, code, essay (inside each
@@ -194,7 +221,7 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   the format), so it grades itself, and leave out items a pattern can't decide. Only if I say I'll
   grade them by hand: rubric items with no `require` or `forbid`, which I tick on the dashboard.
 
-## 6. Keep it fair
+## 7. Keep it fair
 
 Students should lose points for not knowing the material, never for guessing what you meant.
 
@@ -206,11 +233,8 @@ Students should lose points for not knowing the material, never for guessing wha
 - Code questions give the exact signature and say what to return. Every hidden test checks
   something the prompt says: if a test uses an empty array, a negative or a tie, the prompt says
   what to do with it. A speed test means the prompt names the speed needed.
-- All code is clean, the way students should write it: in prompts, choices, starter code and
-  reference solutions. The language's usual formatting, indentation and naming (camelCase in Java,
-  snake_case in Python), clear names, braces on every `if` and loop in Java and the C family, no
-  unused variables or dead code, no clever one-liners, comments only where they help. Reference
-  solutions are the simple, expected solution, not the shortest or most clever one.
+- All code follows "Code format". Reference solutions are the simple, expected solution, not the
+  shortest or most clever one.
 - Code students read compiles. Predict-the-output
   code prints a few short lines, never output where only the spacing differs.
 - Short answer accepts every reasonable way to write it: synonyms, abbreviations, with or
@@ -221,7 +245,28 @@ Students should lose points for not knowing the material, never for guessing wha
 - Points match the work: a 10-minute code question is worth more than a 1-minute recall question.
 - The time limit leaves room to check work, about 20% more than the per-question minutes add up to.
 
-## 7. Diagrams and images
+## 8. Code format
+
+All code, in prompts, choices, starter code and reference solutions, is written the way students
+should write it, and the way BrowserQuiz's Format button lays it out:
+
+- Spaces, never tabs: 4 per level in every language (Go too), 3 in AP CSP pseudocode, as the exam
+  prints it.
+- Each language's usual style: camelCase in Java, JavaScript, TypeScript and C#, snake_case in Python
+  and Rust; braces on the same line in Java, JavaScript, TypeScript, C, C++, Go and Rust, on their own
+  line in C#; braces on every `if` and loop in the C family and Java; PEP 8 in Python.
+- One statement per line, clear names, no unused variables or dead code, no clever one-liners,
+  comments only where they help.
+- Lines of at most 80 characters in prompts and choices, so nothing scrolls sideways, and at most
+  100 in solutions.
+- Code goes in a fenced block with its language (```` ```java ````); a name in a sentence goes in
+  backticks.
+- Code choices are all written the same way: the right one is never the only tidy one, or the only
+  one with a comment.
+- AP courses stick to the exam's language: the AP Java subset for AP CSA, the reference sheet's
+  pseudocode for AP CSP.
+
+## 9. Diagrams and images
 
 Use a diagram or image only when the question needs one.
 
@@ -240,7 +285,7 @@ Use a diagram or image only when the question needs one.
   `"image": "assets/<name>.png"`, and describe it in `"imageAlt"`. Never reference an image you
   aren't including.
 
-## 8. Check your work before answering
+## 10. Check your work before answering
 
 - Recount every `answer` index against its `choices`, counting from 0.
 - For each multiple choice question, check whether the right answer is the longest choice. If it is in
@@ -255,11 +300,11 @@ Use a diagram or image only when the question needs one.
   material it points to? If two questions use the same context, is it in `shared`?
 - Check every diagram you copied against the original, one node, label and arrow at a time.
 - Reread each question against the limits in "Keep every question short", and cut what's over.
-- Reread every piece of code: it compiles, and it's formatted and named cleanly.
+- Reread every piece of code: it compiles, and it follows "Code format".
 - Reread the quiz as a student who studied: if a question would stump most of them, make it easier.
 - Make sure the JSON is valid: double quotes, no trailing commas, no comments, nothing left out.
 
-## 9. Your answer
+## 11. Your answer
 
 If you can create files, make a `.quiz` file:
 - a zip with `quiz.json` at its root and the images in an `assets/` folder
@@ -270,6 +315,8 @@ If you can't create files, answer with the whole `quiz.json` in one ```json code
 without images.
 
 Either way, then list the defaults and recommended extras you used, and any you left out and why.
+If you converted a test, also list the typos you fixed, the answers you worked out, and anything
+you left for me to decide.
 
 ## The format
 
