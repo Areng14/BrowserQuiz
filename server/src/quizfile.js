@@ -10,6 +10,7 @@ const SVG = require('../../public/student/svg.js');
 const Kind = require('../../public/teacher/imagekind.js');
 const M = require('../../public/student/mathexpr.js');
 const Pools = require('./pools');
+const PK = require('./pseudo/keys');
 
 // mathChars: the math and graph answers a quiz has checked when it's saved, counted once per row of random
 // values. Checking runs on the one server thread, at up to about 2 seconds per million characters.
@@ -24,6 +25,10 @@ function spendMath(list) {
 }
 const ASSET_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };
 const LANGS = T.LANGS;
+// Languages a question's code can be read in (output, trace and fill): the runner's, and AP CSP pseudocode,
+// which runs here (pseudo/), for students to read and never to write.
+const READ_LANGS = [...LANGS, PK.LANG];
+const readLang = (l) => (PK.isPseudo(l) ? PK.LANG : READ_LANGS.includes(l) ? l : null);
 const langName = (l) => T.LANG_NAMES[l] || l;
 const IDENT = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 const QID = /^[A-Za-z0-9_-]{1,40}$/;
@@ -222,6 +227,7 @@ function calculatorOf(quiz) {
 function normalizeQuiz(raw, assetNames) {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) fail('quiz.json must be an object.');
   mathLeft = LIMITS.mathChars;
+  PK.budget();
   const g = raw.integrity || {};
   const quiz = {
     format: 1,
@@ -234,7 +240,7 @@ function normalizeQuiz(raw, assetNames) {
     // A timed exam turns in when time is up; with this, students can also turn it in before that.
     turnInEarly: raw.turnInEarly === true,
     // How inline code is highlighted; "none" leaves it plain (say, networking or math quizzes).
-    language: LANGS.includes(raw.language) || raw.language === 'none' ? raw.language : 'java',
+    language: readLang(raw.language) || (raw.language === 'none' ? 'none' : 'java'),
     // One free slip by default: the student gets the "You left the quiz" warning, and the second time counts.
     integrity: { graceStrikes: g.graceStrikes == null || g.graceStrikes === '' ? 1 : Math.max(0, Math.min(10, Math.floor(Number(g.graceStrikes) || 0))) },
     directions: {},
@@ -467,7 +473,9 @@ function svgBlocks(quiz) {
 // output (predict what it prints), trace (trace table), fill (fill in the blanks), essay (teacher-graded).
 function normalizeNewType(where, type, q, quizLang, points) {
   const out = {};
-  const lang = LANGS.includes(q.language) ? q.language : LANGS.includes(quizLang) ? quizLang : 'java';
+  const lang = readLang(q.language) || readLang(quizLang) || 'java';
+  const pseudo = lang === PK.LANG;
+  const pfail = (msg, whole) => { const e = new QuizError(msg); if (whole) e.whole = true; throw e; };
   const code = (need) => {
     if (typeof q.code !== 'string' || !q.code.trim()) {
       if (need) fail(`${where}: needs "code".`);
@@ -483,6 +491,7 @@ function normalizeNewType(where, type, q, quizLang, points) {
       if (typeof q.answer !== 'string') fail(`${where}: answer must be the exact output, as a string.`);
       out.answer = normOutput(String(q.answer == null ? '' : q.answer).slice(0, 20000)).slice(0, 5000);
     }
+    if (pseudo) PK.outputKey(where, q, out, pfail); // run here: fills in the answer, or checks it
   } else if (type === 'trace') {
     out.code = code(false);
     out.language = lang;
@@ -491,6 +500,9 @@ function normalizeNewType(where, type, q, quizLang, points) {
       if (typeof c !== 'string' || !c.trim()) fail(`${where}: column ${i + 1} needs a name.`);
       return c.trim().slice(0, 40);
     });
+    // Pseudocode fills in an empty table from its code (q gets the rows), or checks the one written (below).
+    const ran = pseudo && out.code ? PK.traceKey(where, q, out, pfail) : null;
+    if (ran && ran.q) q = ran.q;
     if (!Array.isArray(q.rows) || q.rows.length < 1 || q.rows.length > 40) fail(`${where}: needs 1 to 40 rows.`);
     out.rows = q.rows.map((r, ri) => {
       if (!Array.isArray(r) || r.length !== out.columns.length) fail(`${where}: row ${ri + 1} needs ${out.columns.length} values, one per column.`);
@@ -499,6 +511,7 @@ function normalizeNewType(where, type, q, quizLang, points) {
         return String(v).trim().slice(0, 200);
       });
     });
+    if (ran && ran.rows) PK.sameRows(where, out, ran.rows, normCell, fail);
     // Cells shown filled in (not graded), as [row, column] counting from 0.
     const given = new Set();
     for (const g of Array.isArray(q.given) ? q.given : []) {
@@ -521,6 +534,7 @@ function normalizeNewType(where, type, q, quizLang, points) {
       return list.map((x) => x.slice(0, 500));
     });
     // With tests, the filled-in code is run and any blanks that work earn credit.
+    if (q.tests && pseudo) fail(`${where}: fill questions in pseudocode can't be graded by running tests. Take out "tests".`);
     if (q.tests) {
       const c = normalizeCode(where, Object.assign({}, q, {
         languages: [lang], reference: { [lang]: fillTemplate(out.code, out.answer.map((a) => a[0])) }, starter: null, support: q.support,

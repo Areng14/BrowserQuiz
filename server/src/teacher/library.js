@@ -19,8 +19,8 @@ const { SESSION_MS, TCH, parseCsv } = require('./common');
 // ---------- quizzes: shared by upload, the quiz maker and preview ----------
 async function checkQuiz(quiz) {
   const hasRefs = quiz.questions.some((qq) => isRun(qq) && Object.keys(qq.reference || {}).length);
-  const outputs = quiz.questions.filter((qq) => qq.type === 'output');
-  if (!quiz.questions.some((qq) => isRun(qq) || qq.type === 'output')) return;
+  const outputs = quiz.questions.filter((qq) => qq.type === 'output' && qq.language !== 'pseudocode'); // pseudocode ran in quizfile.js
+  if (!quiz.questions.some((qq) => isRun(qq)) && !outputs.length) return;
   if (!runnerConfigured()) {
     if (hasRefs || outputs.some((qq) => qq.answer == null)) throw new QuizError('This quiz has code to run, but the code runner is not set up.');
     return;
@@ -114,7 +114,9 @@ function quizSource(quiz) {
       if (qq.code) o.code = qq.code;
       Object.assign(o, { language: qq.language, columns: qq.columns, rows: qq.rows });
       if (qq.given.length) o.given = qq.given;
+      if (qq.traceLine) o.traceLine = qq.traceLine;
     }
+    if (qq.input) o.input = qq.input; // what INPUT() returns, in pseudocode
     if (qq.type === 'fill') {
       Object.assign(o, { code: qq.code, language: qq.language, answer: qq.answer.map((a) => (a.length === 1 ? a[0] : a)) });
       if (qq.run) {

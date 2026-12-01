@@ -35,6 +35,12 @@ function pieces(text, lang, blanks) {
     }
     out.push(cls ? h('span', { class: cls, text: s }) : s);
   };
+  // AP CSP pseudocode: its own tokens (pseudo.js), no Monaco needed
+  if (window.BQPseudo && window.BQPseudo.isName(lang) && report()) {
+    for (const [cls, s] of window.BQPseudo.colors(text)) put(s, cls ? report().PSEUDO_CLASS[cls] : null);
+    out.push('\n');
+    return out;
+  }
   let tokens = null;
   if (mono && lang) { try { tokens = mono.editor.tokenize(text, lang); } catch (e) { tokens = null; } }
   const lines = text.split('\n');
@@ -76,12 +82,24 @@ function colored(ta, langOf, opts) {
   };
   const later = () => { if (!queued) { queued = true; requestAnimationFrame(draw); } };
   live.set(wrapEl, later);
-  ta.addEventListener('input', later);
+  ta.addEventListener('input', (e) => { if (window.BQPseudo && window.BQPseudo.isName(langOf())) symbols(ta, e); later(); });
   ta.addEventListener('scroll', scroll);
   draw(); // the text at once, so it never shows blank
   requestAnimationFrame(() => { if (!fitted) draw(); }); // and its measures as soon as it's placed
   if (!mono) monaco().then((m) => { if (m) later(); });
   return wrapEl;
+}
+// Pseudocode: <- != <= >= become ← ≠ ≤ ≥ as they're typed (not in quotes), the way the exam writes them.
+// Typed over, so Undo takes the symbol back to what was typed.
+const TYPED = { '<-': '←', '!=': '≠', '<=': '≤', '>=': '≥' };
+function symbols(ta, e) {
+  if (e.inputType !== 'insertText' || (e.data !== '-' && e.data !== '=')) return;
+  const at = ta.selectionStart;
+  const sym = TYPED[ta.value.slice(at - 2, at)];
+  const line = ta.value.slice(ta.value.lastIndexOf('\n', at - 1) + 1, at - 2);
+  if (!sym || ta.selectionEnd !== at || (line.match(/["“”]/g) || []).length % 2) return;
+  ta.setSelectionRange(at - 2, at);
+  if (!document.execCommand('insertText', false, sym)) { ta.setRangeText(sym, at - 2, at, 'end'); ta.dispatchEvent(new Event('input')); }
 }
 // Redraws every colored box under root, after something they read (the language) changed.
 function recolor(root) { for (const el of root.querySelectorAll('.qe-hl')) { const f = live.get(el); if (f) f(); } }

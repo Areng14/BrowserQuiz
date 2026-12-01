@@ -87,7 +87,7 @@ function sortable(rows, onMove, handleOf) {
     });
   });
 }
-const snippet = (md) => String(md || '').replace(/```[\w+#-]*/g, ' ').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
+const snippet = (md) => String(md || '').replace(/```[\w+#-]*(?:[ \t]+(?:blocks|text)\b)?/gi, ' ').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
 
 // ---------- the editor ----------
 const IMAGE_MIME = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.gif': 'image/gif', '.webp': 'image/webp', '.svg': 'image/svg+xml' };

@@ -1,8 +1,9 @@
 // Safe Markdown for question prompts, choices and shared material.
 // Builds DOM nodes with textContent only. Never innerHTML, so quiz text can't inject markup.
 // Blocks: paragraphs, # headings, - / 1. lists, > quotes, --- lines, | tables |, ```fenced code```, $$math$$,
-// ```svg diagrams (svg.js: shown as an image, in the page's light or dark colors), and ```graph blocks:
-// a graph drawn from equations and points (graph.js).
+// ```svg diagrams (svg.js: shown as an image, in the page's light or dark colors), ```graph blocks:
+// a graph drawn from equations and points (graph.js), and ```pseudocode (AP CSP, pseudoview.js): as text,
+// or ```pseudocode blocks for the reference sheet's block form, with a switch between the two.
 // Inline: `code`, **bold**, *italic*, ~~struck~~, $math$, [links](url) (shown as their text, so a click
 // can't take a student out of the quiz), ![images](assets/x.png), and \ to escape a character.
 // opts.lang tags code (inline and unlabeled fences) so the app can syntax-highlight it.
@@ -76,6 +77,7 @@
         el = document.createElement('code');
         el.textContent = tok.slice(1, -1);
         if (lang) el.dataset.lang = lang;
+        if (window.BQPseudo && window.BQPseudo.isName(lang)) { el.textContent = window.BQPseudo.display(el.textContent); el.dataset.lang = 'pseudocode'; }
       } else if (m[3]) el = mathEl(tok.slice(2, -2).trim(), true);
       else if (m[4]) el = mathEl(tok.slice(1, -1), false);
       else if (m[5]) { el = document.createElement('strong'); inline(tok.slice(2, -2), el, lang); }
@@ -100,7 +102,7 @@
   // ---------- blocks ----------
   const UL = /^\s*[-*+]\s+/;
   const OL = /^\s*\d+[.)]\s+/;
-  const FENCE = /^```\s*([\w+#-]*)\s*$/;
+  const FENCE = /^```\s*([\w+#-]*)(?:[ \t]+(blocks|text))?\s*$/i; // ```pseudocode blocks
   const HEADING = /^(#{1,3})\s+(.*?)\s*#*\s*$/;
   const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
   const QUOTE = /^\s*>\s?/;
@@ -155,11 +157,15 @@
           frag.append(window.BQGraph.block(buf.join('\n')));
           continue;
         }
+        const fenceLang = (fence[1] || lang || '').toLowerCase();
+        if (window.BQPseudo && window.BQPseudo.view && window.BQPseudo.isName(fenceLang)) {
+          frag.append(window.BQPseudo.view(buf.join('\n'), { blocks: (fence[2] || '').toLowerCase() === 'blocks' }));
+          continue;
+        }
         const pre = document.createElement('pre');
         pre.className = 'md-code';
         const code = document.createElement('code');
         code.textContent = buf.join('\n');
-        const fenceLang = (fence[1] || lang || '').toLowerCase();
         if (fenceLang) code.dataset.lang = fenceLang;
         pre.append(code);
         frag.append(pre);

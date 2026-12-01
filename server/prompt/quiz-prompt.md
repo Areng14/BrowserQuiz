@@ -61,6 +61,8 @@ Use these for anything still blank, and list the ones you used in your answer.
   no code questions unless I ask for them. Concept, scenario and calculation questions fit better.
   A quiz about TCP handshakes doesn't need a method to write. Write math in LaTeX (`$x^2$`), as the
   format shows.
+- **AP Computer Science Principles:** write code in the exam's pseudocode (`"language": "pseudocode"`,
+  the format's "AP CSP pseudocode"), and no code questions. Skip robot questions: they need a drawn grid.
 - **Math quizzes:** when the answer is something students work out and write (simplify, expand,
   solve), use a `math` question rather than short answer or multiple choice. When they graph
   something, use a `graph` question. Set `"calculator"` only if I ask for one.
@@ -163,7 +165,8 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   varies.
 - Wrong choices come from real mistakes in the quiz's language or topic. In Java: integer
   division, off-by-one, `==` vs `.equals`, aliasing, short-circuiting, precedence. In Python:
-  mutable default arguments, `is` vs `==`, off-by-one in `range`. In networking: off-by-one
+  mutable default arguments, `is` vs `==`, off-by-one in `range`. In AP CSP pseudocode: lists
+  starting at 0, `REMOVE` shifting later items, `REPEAT UNTIL` running one pass too many. In networking: off-by-one
   subnet sizes, mixing up layers. Use the equivalent mistakes for any other language or topic.
 - No "all/none of the above".
 - Multi-line code goes in the prompt as labeled segments (Segment I, II, …). For "I only /

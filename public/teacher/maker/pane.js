@@ -179,7 +179,7 @@ function settingsPane() {
       showQuizEditor(ed.currentId, { quiz: r.quiz, missing: r.missingImages });
     } catch (e) { if (e.message !== 'login') pasteMsg.textContent = e.message; }
   });
-  const langSel = h('select', { class: 'input' }, Object.entries(Object.assign({}, LANGS, { none: 'None' })).map(([v, t]) => h('option', { value: v, text: t, selected: ed.quiz.language === v })));
+  const langSel = h('select', { class: 'input' }, Object.entries(Object.assign({}, LANGS, { pseudocode: 'AP CSP pseudocode', none: 'None' })).map(([v, t]) => h('option', { value: v, text: t, selected: ed.quiz.language === v })));
   langSel.addEventListener('change', () => { ed.quiz.language = langSel.value; touch(); });
   // a calculator students can open during the quiz
   const calcSel = h('select', { class: 'input' }, [['', 'None'], ['scientific', 'Scientific'], ['graphing', 'Graphing']].map(([v, t]) => h('option', { value: v, text: t, selected: (ed.quiz.calculator || '') === v })));

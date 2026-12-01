@@ -83,7 +83,8 @@ function problemsOf(q) {
   if (q.type === 'trace') {
     const t = readTrace(q);
     if (t.columns.some((c) => !c)) out.push('Name every column.');
-    if (!t.rows.length) out.push('Fill in the table.');
+    const filled = (q.language || ed.quiz.language) === 'pseudocode' && (q.code || '').trim(); // saving fills it in from the code
+    if (!t.rows.length) { if (!filled) out.push('Fill in the table.'); }
     else if (t.rows.some((row) => row.some((v) => !v))) out.push('Fill in every cell, or clear the whole row.');
     else if (t.given.length >= t.rows.length * t.columns.length) out.push('Leave at least one cell for students.');
   }

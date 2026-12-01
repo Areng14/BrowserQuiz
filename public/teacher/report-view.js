@@ -523,9 +523,19 @@
     if (type.startsWith('identifier')) return 'tk-ident';
     return '';
   }
+  // AP CSP pseudocode (pseudo.js) has its own tokens, in the student app's classes (sy-*): these are theirs here.
+  const PSEUDO_CLASS = { 'sy-k': 'tk-keyword', 'sy-c': 'tk-control', 'sy-s': 'tk-string', 'sy-n': 'tk-number', 'sy-m': 'tk-comment', 'sy-f': 'tk-fn', 'sy-i': 'tk-ident', 'pc-ar': 'pc-ar' };
+  const pseudoPieces = (text) => window.BQPseudo.colors(text).map(([cls, piece]) => (cls ? h('span', { class: PSEUDO_CLASS[cls], text: piece }) : piece));
   // Colors every code[data-lang] under root. Text goes in through textContent only.
   function highlight(root) {
-    const els = [...root.querySelectorAll('code[data-lang]:not([data-hl])')];
+    let els = [...root.querySelectorAll('code[data-lang]:not([data-hl])')];
+    if (window.BQPseudo) {
+      for (const el of els.filter((x) => window.BQPseudo.isName(x.dataset.lang))) {
+        el.setAttribute('data-hl', '');
+        el.replaceChildren(...pseudoPieces(window.BQPseudo.display(el.textContent)));
+      }
+      els = els.filter((x) => !x.hasAttribute('data-hl'));
+    }
     if (!els.length) return Promise.resolve();
     return loadMonaco().then((m) => {
       for (const el of els) {
@@ -637,5 +647,5 @@
       "Correct answers given in under a quarter of the class's typical time on that question.");
   }
 
-  window.BQReport = { question, student, classOverview, similarCode, sameWrong, fastRight, highlight, h, loadMonaco, tokenClass };
+  window.BQReport = { question, student, classOverview, similarCode, sameWrong, fastRight, highlight, h, loadMonaco, tokenClass, PSEUDO_CLASS };
 })();

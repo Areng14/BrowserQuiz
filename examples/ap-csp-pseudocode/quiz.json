@@ -1,0 +1,100 @@
+{
+  "format": 1,
+  "title": "AP CSP: Reading pseudocode",
+  "timeLimitMin": 30,
+  "language": "pseudocode",
+  "questions": [
+    {
+      "id": "c1", "name": "Count above",
+      "type": "single",
+      "prompt": "What is displayed when this program runs?\n\n```pseudocode\nPROCEDURE countAbove(scores, cutoff)\n{\n   count ← 0\n   FOR EACH s IN scores\n   {\n      IF (s > cutoff)\n      {\n         count ← count + 1\n      }\n   }\n   RETURN(count)\n}\n\nnums ← [72, 95, 88, 64, 91]\nAPPEND(nums, 99)\nDISPLAY(countAbove(nums, 90))\n```",
+      "choices": ["2", "3", "4", "6"],
+      "answer": 1,
+      "explanation": "After `APPEND`, `nums` is `[72, 95, 88, 64, 91, 99]`. Three of them (95, 91 and 99) are greater than 90."
+    },
+    {
+      "id": "c2", "name": "Swap",
+      "type": "single",
+      "prompt": "The program below is meant to swap the values of `first` and `second`. What is displayed?\n\n```pseudocode blocks\nfirst ← 100\nsecond ← 200\ntemp ← second\nsecond ← first\nfirst ← temp\nDISPLAY(first)\nDISPLAY(second)\n```",
+      "choices": ["100 200", "200 100", "200 200", "100 100"],
+      "answer": 1,
+      "shuffleChoices": false,
+      "explanation": "`temp` keeps the old value of `second` (200) before `second` is overwritten, so the swap works."
+    },
+    {
+      "id": "c3", "name": "Missing condition",
+      "type": "single",
+      "prompt": "The procedure `isEven` is meant to return `true` when `num` is even and `false` otherwise. Which can replace `<MISSING CONDITION>`?\n\n```pseudocode\nPROCEDURE isEven(num)\n{\n   IF (<MISSING CONDITION>)\n   {\n      RETURN(true)\n   }\n   RETURN(false)\n}\n```",
+      "choices": ["`num MOD 2 = 0`", "`num MOD 2 = 1`", "`num / 2 = 0`", "`num MOD 0 = 2`"],
+      "answer": 0,
+      "explanation": "`a MOD b` is the remainder when `a` is divided by `b`. An even number leaves a remainder of 0 when divided by 2."
+    },
+    {
+      "id": "c4", "name": "Equivalent loops",
+      "type": "multi",
+      "points": 2,
+      "prompt": "Which of these code segments display `10`? Select all that apply.",
+      "choices": [
+        "```pseudocode\nx ← 0\nREPEAT 5 TIMES\n{\n   x ← x + 2\n}\nDISPLAY(x)\n```",
+        "```pseudocode\nx ← 0\nREPEAT UNTIL (x > 10)\n{\n   x ← x + 2\n}\nDISPLAY(x)\n```",
+        "```pseudocode\nx ← 0\nFOR EACH n IN [1, 2, 3, 4]\n{\n   x ← x + n\n}\nDISPLAY(x)\n```",
+        "```pseudocode\nx ← 1\nREPEAT 4 TIMES\n{\n   x ← x * 2\n}\nDISPLAY(x)\n```"
+      ],
+      "answer": [0, 2],
+      "explanation": "The first adds 2 five times. The second stops once `x` is more than 10, so it displays 12. The third adds 1 + 2 + 3 + 4. The fourth doubles 1 four times, which is 16."
+    },
+    {
+      "id": "o1", "name": "List operations",
+      "type": "output",
+      "points": 2,
+      "prompt": "What is displayed when this program runs? Lists start at index 1.",
+      "code": "letters ← [\"a\", \"b\", \"c\", \"d\"]\nREMOVE(letters, 2)\nINSERT(letters, 1, \"z\")\nAPPEND(letters, \"e\")\nDISPLAY(LENGTH(letters))\nDISPLAY(letters[2])\nDISPLAY(letters[4])",
+      "explanation": "After `REMOVE(letters, 2)`: a, c, d. After `INSERT(letters, 1, \"z\")`: z, a, c, d. After `APPEND`: z, a, c, d, e. That's 5 items, with `a` at index 2 and `d` at index 4."
+    },
+    {
+      "id": "o2", "name": "Repeat until",
+      "type": "output",
+      "points": 2,
+      "prompt": "What is displayed when this program runs?",
+      "code": "n ← 6\nsteps ← 0\nREPEAT UNTIL (n = 1)\n{\n   IF (n MOD 2 = 0)\n   {\n      n ← n / 2\n   }\n   ELSE\n   {\n      n ← 3 * n + 1\n   }\n   steps ← steps + 1\n}\nDISPLAY(steps)",
+      "explanation": "n goes 6, 3, 10, 5, 16, 8, 4, 2, 1: eight steps."
+    },
+    {
+      "id": "o3", "name": "Input",
+      "type": "output",
+      "prompt": "The user enters `4` and then `7`. What is displayed?",
+      "code": "a ← INPUT()\nb ← INPUT()\nIF (a > b)\n{\n   DISPLAY(a - b)\n}\nELSE\n{\n   DISPLAY(b - a)\n}\nDISPLAY(a * b)",
+      "input": [4, 7],
+      "explanation": "4 is not greater than 7, so it displays 7 - 4 = 3, then 4 * 7 = 28."
+    },
+    {
+      "id": "t1", "name": "Running total",
+      "type": "trace",
+      "points": 3,
+      "prompt": "Fill in `item` and `total` at the end of each pass through the loop.",
+      "code": "total ← 0\nFOR EACH item IN [5, 3, 8, 2]\n{\n   IF (item > 4)\n   {\n      total ← total + item\n   }\n   ELSE\n   {\n      total ← total - 1\n   }\n}",
+      "columns": ["item", "total"],
+      "given": [[0, 0], [0, 1]],
+      "explanation": "5 and 8 are added; 3 and 2 each take 1 away."
+    },
+    {
+      "id": "t2", "name": "Nested loops",
+      "type": "trace",
+      "points": 3,
+      "prompt": "Fill in `row`, `col` and `count` each time the line `count ← count + row * col` has run.",
+      "code": "count ← 0\nrow ← 1\nREPEAT 2 TIMES\n{\n   col ← 1\n   REPEAT 3 TIMES\n   {\n      count ← count + row * col\n      col ← col + 1\n   }\n   row ← row + 1\n}",
+      "columns": ["row", "col", "count"],
+      "traceLine": 8,
+      "given": [[0, 0], [0, 1], [0, 2]]
+    },
+    {
+      "id": "f1", "name": "Find the largest",
+      "type": "fill",
+      "points": 2,
+      "prompt": "Complete `largest` so that it returns the largest number in `numList`.",
+      "code": "PROCEDURE largest(numList)\n{\n   max ← numList[___]\n   FOR EACH num IN numList\n   {\n      IF (num ___ max)\n      {\n         max ← num\n      }\n   }\n   RETURN(max)\n}",
+      "answer": ["1", [">", "≥", ">="]],
+      "explanation": "Lists start at index 1, so `numList[1]` is the first item. A number greater than `max` becomes the new `max`."
+    }
+  ]
+}

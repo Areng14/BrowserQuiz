@@ -75,6 +75,13 @@ async function save() {
             q._ui.auto = s.answer;
             if (i === ed.sel) ed.pane.querySelectorAll('textarea[data-out]').forEach((ta) => { ta.value = s.answer || ''; grow(ta); });
           }
+          if (q.type === 'trace' && s.language === 'pseudocode') { // the rows the code made
+            const fresh = withUi(s)._ui;
+            q.rows = s.rows;
+            q.given = s.given || [];
+            Object.assign(q._ui, { cells: fresh.cells, auto: fresh.auto });
+            if (i === ed.sel) renderPane();
+          }
           if (q.type !== 'code' && !(q.type === 'fill' && q._ui.run && s.tests)) return;
           const fresh = withUi(s)._ui;
           q._ui.sample = fresh.sample;
