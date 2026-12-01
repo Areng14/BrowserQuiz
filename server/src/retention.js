@@ -179,7 +179,7 @@ async function run() {
     const ids = monitoringDue(cutoff);
     await clearMonitoring(ids);
     done.monitored = ids.length;
-    done.networkLocks = q("UPDATE runs SET ip_lock = NULL WHERE status = 'closed' AND ip_lock IS NOT NULL AND closed_at <= ?").run(cutoff).changes;
+    done.networkLocks = q("UPDATE runs SET ip_lock = NULL, lock_host = NULL WHERE status = 'closed' AND ip_lock IS NOT NULL AND closed_at <= ?").run(cutoff).changes;
   }
   // backups: no older than the shorter window (one still in its month's notice doesn't count yet)
   const ages = ['results', 'monitoring'].filter((k) => s[k] != null && now >= (s[k + 'Since'] || 0) + WARN_MS).map((k) => s[k] * DAY);
