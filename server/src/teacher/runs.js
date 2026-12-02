@@ -44,8 +44,11 @@ module.exports = function runRoutes(r) {
       sebConfig = made.xml;
       sebQuit = made.quitPassword;
     }
-    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, seb_key, seb_config, seb_quit) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, body.quizId, body.rosterId, code, body.ipLock ? clientIp(req) : null, body.practice ? 'practice' : 'exam', Date.now(), me.id, sebKey, sebConfig, sebQuit);
+    // Locked from the start: keep the name the teacher used too, as the lock action does, so a page on another
+    // site pointed at this server (DNS rebinding) can't drive a student's browser through the lock.
+    const lockHost = body.ipLock ? String(req.headers.host || '').toLowerCase().slice(0, 200) : null;
+    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, lock_host, mode, created_at, owner_id, seb_key, seb_config, seb_quit) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, body.quizId, body.rosterId, code, body.ipLock ? clientIp(req) : null, lockHost, body.practice ? 'practice' : 'exam', Date.now(), me.id, sebKey, sebConfig, sebQuit);
     audit(me, 'open-run', null, code);
     json(res, 200, { id, code });
   });

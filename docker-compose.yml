@@ -5,7 +5,8 @@
 #
 # pull downloads the ready-made images (where it can't, up builds them here instead). Plain HTTP on port 8080
 # (good for trying it out). For a real class, put it behind HTTPS:
-#   set DOMAIN in .env, then: docker compose --profile https up -d
+#   set DOMAIN, APP_BIND=127.0.0.1 and TRUST_PROXY=1 in .env, then: docker compose --profile https up -d
+# (without TRUST_PROXY=1 every student looks like the proxy, so the network lock lets anyone in)
 services:
   app:
     image: ghcr.io/areng14/browserquiz-app:latest
