@@ -13,11 +13,11 @@ function printSlips(className, students, ids, joinUrl) {
   const slips = h('div', { class: 'pin-slips' }, students.map((st) => h('div', { class: 'pin-slip' },
     h('div', { class: 'ps-stub' }, h('img', { src: '/icon.svg', alt: '', width: 24, height: 24 })),
     h('div', { class: 'ps-main' },
-      h('div', { class: 'ps-top' }, h('b', { text: 'BrowserQuiz' }), h('span', { text: className })),
-      h('div', { class: 'ps-name', text: st.name }),
-      h('div', { class: 'ps-label', text: 'Your PIN' }),
-      h('div', { class: 'ps-pin', text: ids[st.id] == null ? '—' : ids[st.id] }),
-      site ? h('div', { class: 'ps-site' }, 'Sign in at ', h('b', { text: site })) : null))));
+      h('div', { class: 'ps-who' },
+        h('div', { class: 'ps-top' }, h('b', { text: 'BrowserQuiz' }), h('span', { text: className })),
+        h('div', { class: 'ps-name', text: st.name }),
+        site ? h('div', { class: 'ps-site' }, 'Sign in at ', h('b', { text: site })) : null),
+      h('div', { class: 'ps-code' }, h('div', { class: 'ps-label', text: 'Your PIN' }), h('div', { class: 'ps-pin', text: ids[st.id] == null ? '—' : ids[st.id] }))))));
   document.body.append(slips);
   document.body.classList.add('print-slips');
   const done = () => { slips.remove(); document.body.classList.remove('print-slips'); };
