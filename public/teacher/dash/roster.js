@@ -5,12 +5,16 @@ import { ICONS, actionsHead, api, ask, h, icon, iconButton, labeled, mount, plur
 import { moreMenu } from './cells.js';
 import { guard, setHash, shell, showHome } from './home.js';
 
-// One slip per student, to cut out and hand out: their name and PIN. Printed on its own, then gone.
-function printSlips(className, students, ids) {
+// One slip per student, to cut out and hand out: BrowserQuiz, their class, name and PIN, and where to sign
+// in (joinUrl, when the server knows it). Printed on its own, then gone.
+function printSlips(className, students, ids, joinUrl) {
+  const site = String(joinUrl || '').replace(/^https?:\/\//, '');
   const slips = h('div', { class: 'pin-slips' }, students.map((st) => h('div', { class: 'pin-slip' },
+    h('div', { class: 'ps-top' }, h('span', { class: 'ps-brand' }, h('img', { src: '/icon.svg', alt: '', width: 16, height: 16 }), 'BrowserQuiz'),
+      h('span', { class: 'ps-class', text: className })),
     h('div', { class: 'ps-name', text: st.name }),
-    h('div', { class: 'ps-pin' }, 'PIN ', h('b', { text: ids[st.id] == null ? '—' : ids[st.id] })),
-    h('div', { class: 'ps-class', text: className }))));
+    h('div', { class: 'ps-pin' }, h('span', { text: 'PIN' }), h('b', { text: ids[st.id] == null ? '—' : ids[st.id] })),
+    site ? h('div', { class: 'ps-site' }, 'Sign in at ', h('b', { text: site })) : null)));
   document.body.append(slips);
   document.body.classList.add('print-slips');
   const done = () => { slips.remove(); document.body.classList.remove('print-slips'); };
@@ -64,6 +68,7 @@ async function showRoster(id, { rename = false } = {}) {
     }))), [], { by: 'Student', dir: 1 })) : null;
   // Students' IDs are fetched only when the teacher asks, and hidden again with one click (a projector).
   let ids = null;
+  let joinUrl = null; // where students sign in, for the slips
   const fillIds = () => {
     for (const [sid, cell] of idCells) {
       const v = ids[sid];
@@ -77,7 +82,7 @@ async function showRoster(id, { rename = false } = {}) {
   const loadIds = async (btn) => {
     if (ids) return true;
     btn.disabled = true;
-    try { ids = (await api(`/api/t/rosters/${encodeURIComponent(id)}/ids`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return false; } finally { btn.disabled = false; }
+    try { ({ ids, joinUrl } = await api(`/api/t/rosters/${encodeURIComponent(id)}/ids`)); } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return false; } finally { btn.disabled = false; }
     fillIds();
     return true;
   };
@@ -94,14 +99,14 @@ async function showRoster(id, { rename = false } = {}) {
   const printIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'printer', 'Print PINs');
   printIds.addEventListener('click', async () => {
     if (!(await loadIds(printIds))) return;
-    printSlips(roster.name, [...roster.students].sort((a, b) => a.name.localeCompare(b.name)), ids);
+    printSlips(roster.name, [...roster.students].sort((a, b) => a.name.localeCompare(b.name)), ids, joinUrl);
   });
   // Every student gets a new random PIN: for a class whose IDs got around, or that was made with school IDs
   const newPins = async () => {
     const ok = await ask.confirm({ title: 'New PINs for everyone?', text: 'Their old PINs stop working. A quiz already started goes on.', ok: 'Make new PINs', danger: true });
     if (!ok) return;
     msg.textContent = '';
-    try { ids = (await post(`/api/t/rosters/${encodeURIComponent(id)}/new-pins`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return; }
+    try { ({ ids, joinUrl } = await post(`/api/t/rosters/${encodeURIComponent(id)}/new-pins`)); } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return; }
     fillIds();
     showPins(true);
   };

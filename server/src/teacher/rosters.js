@@ -6,7 +6,7 @@ const crypto = require('node:crypto');
 const { tx, q } = require('../db');
 const P = require('../people');
 const { hashSid } = require('../student');
-const { audit, getRoster, parseCsv, requireTeacher } = require('./common');
+const { audit, getRoster, joinOrigin, parseCsv, requireTeacher } = require('./common');
 const { parseRosterRows, parseRosterText, parseTimeX, retireRoster } = require('./library');
 
 // A random 6-digit PIN (no leading zero, which sign-in would also read without) that's not in `taken`, a set
@@ -81,7 +81,7 @@ module.exports = function rosterRoutes(r) {
     const ids = {};
     for (const s of q('SELECT id, sid_seal FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id)) ids[s.id] = P.openSid(me.id, s.id, s.sid_seal);
     audit(me, 'show-ids', null, roster.name); // IDs sign students in: who looked at them is on record
-    json(res, 200, { ids });
+    json(res, 200, { ids, joinUrl: joinOrigin(req) }); // joinUrl: where students sign in, for the printed slips
   });
 
   r.post('/api/t/rosters/:id/edit', async (req, res, p) => {
@@ -138,7 +138,7 @@ module.exports = function rosterRoutes(r) {
       }
     });
     audit(me, 'new-pins', null, roster.name);
-    json(res, 200, { ids });
+    json(res, 200, { ids, joinUrl: joinOrigin(req) });
   });
 
   r.post('/api/t/rosters/:id/delete', async (req, res, p) => {
