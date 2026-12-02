@@ -259,6 +259,8 @@ input[type="file"].input { padding: 6px 10px; }
   .t-run td:first-child { flex: 1 1 0; }
   .t-run td:nth-child(2) { flex: none; }
   .t-run td:nth-child(3) { flex: 1 1 100%; }
+  .t-class-table tr { position: relative; padding-right: 56px; } /* a class's trash button sits by the name, not on a line of its own */
+  .t-class-table td.t-actions { position: absolute; top: 8px; right: 12px; flex: none; padding-top: 0; }
   .t-detail > .t-row:first-child { position: sticky; top: 0; z-index: 1; margin: -16px -16px 0; padding: 10px 16px; background: var(--bg); border-bottom: 1px solid var(--line); border-radius: 6px 6px 0 0; }
   .t-detail .t-events { max-height: none; }
 }
@@ -285,7 +287,7 @@ input[type="file"].input { padding: 6px 10px; }
 .btn.t-split-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; }
 @media (pointer: coarse) { .btn.t-split-icon { width: 40px; } }
 /* a heading with more buttons than fit beside it on a phone: the buttons go under it */
-@media (max-width: 420px) { .t-head.t-head-wrap { flex-wrap: wrap; row-gap: 12px; } .t-head.t-head-wrap > h1 { flex-basis: 100%; } .t-section > .t-head.t-head-wrap > :not(h1) { margin-block: 0; } }
+@media (max-width: 420px) { .t-head.t-head-wrap { flex-wrap: wrap; row-gap: 12px; } .t-head.t-head-wrap > :is(h1, h2) { flex-basis: 100%; } .t-section > .t-head.t-head-wrap > :not(h1, h2) { margin-block: 0; } }
 .t-dialog-x svg { flex: none; width: 18px; height: 18px; }
 .t-dialog-foot { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 12px 20px; border-top: 1px solid var(--line); background: var(--soft); }
 .t-dialog-foot .t-ai-count { margin-right: auto; }
@@ -670,3 +672,16 @@ th.num .t-sort { flex-direction: row-reverse; }
 .t-check-head:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 /* A student row's buttons (Start, Watch, End quiz, Un-invalidate): one width, the widest one's, so they line up down the column */
 .t-run td.t-actions > .btn:not(.t-menu-btn):not(.t-icon-only) { min-width: 118px; justify-content: center; text-align: center; }
+
+/* A class's PINs as slips to cut out (roster.js printSlips): only on paper, and then nothing else is */
+.pin-slips { display: none; }
+@media print {
+  body.print-slips > :not(.pin-slips) { display: none !important; }
+  body.print-slips { background: #fff; color: #000; }
+  body.print-slips .pin-slips { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .pin-slip { border: 1px dashed #888; padding: 14px 16px; break-inside: avoid; font: 14px/1.4 system-ui, sans-serif; color: #000; }
+  .pin-slip .ps-name { font-weight: 600; font-size: 16px; }
+  .pin-slip .ps-pin { margin-top: 6px; font-size: 15px; }
+  .pin-slip .ps-pin b { font: 600 20px/1 ui-monospace, monospace; letter-spacing: 0.08em; }
+  .pin-slip .ps-class { margin-top: 6px; font-size: 12px; color: #555; }
+}

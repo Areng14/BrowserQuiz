@@ -35,6 +35,7 @@ const NAMES = {
   megaphone: 'Megaphone',
   pencil: 'Pencil', // edit; the scratchpad and its pen
   eye: 'Eye', // preview
+  printer: 'Printer', // print a class's PINs
   sliders: 'SlidersVertical', // settings
   copy: 'Copy',
   download: 'Download',

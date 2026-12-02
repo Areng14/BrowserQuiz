@@ -1,8 +1,22 @@
 // The roster maker: a class from a pasted list or a CSV.
 
 import { dash } from './state.js';
-import { actionsHead, api, ask, h, labeled, mount, plural, post, sortableTable, tip } from './core.js';
+import { ICONS, actionsHead, api, ask, h, icon, iconButton, labeled, mount, plural, post, sortableTable, tip } from './core.js';
+import { moreMenu } from './cells.js';
 import { guard, setHash, shell, showHome } from './home.js';
+
+// One slip per student, to cut out and hand out: their name and PIN. Printed on its own, then gone.
+function printSlips(className, students, ids) {
+  const slips = h('div', { class: 'pin-slips' }, students.map((st) => h('div', { class: 'pin-slip' },
+    h('div', { class: 'ps-name', text: st.name }),
+    h('div', { class: 'ps-pin' }, 'PIN ', h('b', { text: ids[st.id] == null ? '—' : ids[st.id] })),
+    h('div', { class: 'ps-class', text: className }))));
+  document.body.append(slips);
+  document.body.classList.add('print-slips');
+  const done = () => { slips.remove(); document.body.classList.remove('print-slips'); };
+  window.addEventListener('afterprint', done, { once: true });
+  window.print();
+}
 
 // ---------- roster maker ----------
 // rename: a class just made from a CSV, named after the file: its name starts selected, to keep or type over
@@ -20,21 +34,26 @@ async function showRoster(id, { rename = false } = {}) {
   const removing = new Set();
   const timeChanges = {}; // roster student id -> 1 | 1.25 | 1.5 | 2: extra time on every timed quiz
   const name = h('input', { class: 'input', id: 'class-name', value: roster.name, placeholder: 'Period 3' });
-  const add = h('textarea', { class: 'input t-textarea', id: 'class-add', rows: 8, spellcheck: 'false', placeholder: 'Ava Martinez, 204511\nDiego Ramos, 204651' });
+  const add = h('textarea', { class: 'input t-textarea', id: 'class-add', rows: 8, spellcheck: 'false', placeholder: 'Ava Martinez, 204511\nDiego Ramos' });
   const msg = h('p', { class: 't-error', role: 'alert' });
   const save = h('button', { class: 'btn primary', type: 'button', text: 'Save' });
   const idCells = new Map(); // roster student id -> the cell its ID goes in, once the teacher shows IDs
-  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-ids-off' },
+  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-class-table t-ids-off' },
     h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'PIN' }), h('th', { text: 'Time' }), actionsHead())),
     h('tbody', {}, roster.students.map((st) => {
       const row = h('tr', {});
       const idCell = h('td', { 'data-label': 'PIN' });
       idCells.set(st.id, idCell);
-      const btn = h('button', { class: 'btn small outline-danger', type: 'button', text: 'Remove', 'aria-label': `Remove ${st.name}` });
+      // A trash can, and once pressed an undo arrow (plain, not red) until Save
+      const btn = iconButton(h('button', { class: 'btn small outline-danger', type: 'button', 'aria-label': `Remove ${st.name}` }), 'trash', 'Remove');
       btn.addEventListener('click', () => {
-        if (removing.has(st.id)) { removing.delete(st.id); btn.textContent = 'Remove'; btn.setAttribute('aria-label', `Remove ${st.name}`); row.classList.remove('t-removed'); }
-        else { removing.add(st.id); btn.textContent = 'Undo'; btn.setAttribute('aria-label', `Undo removing ${st.name}`); row.classList.add('t-removed'); }
-        btn.classList.toggle('outline-danger', !removing.has(st.id)); // Undo is plain
+        const gone = !removing.has(st.id);
+        if (gone) removing.add(st.id); else removing.delete(st.id);
+        row.classList.toggle('t-removed', gone);
+        btn.classList.toggle('outline-danger', !gone);
+        btn.firstChild.replaceWith(icon(ICONS[gone ? 'undo' : 'trash'], 18));
+        btn.setAttribute('aria-label', gone ? `Undo removing ${st.name}` : `Remove ${st.name}`);
+        tip.text(btn, gone ? 'Undo' : 'Remove');
       });
       const time = h('select', { class: 'input t-time-x', 'aria-label': `Time for ${st.name}` },
         [[1, 'Standard time'], [1.25, '1.25× time'], [1.5, '1.5× time'], [2, '2× time']].map(([v, t]) => h('option', { value: String(v), text: t, selected: Number(st.timeX || 1) === v })));
@@ -45,33 +64,55 @@ async function showRoster(id, { rename = false } = {}) {
     }))), [], { by: 'Student', dir: 1 })) : null;
   // Students' IDs are fetched only when the teacher asks, and hidden again with one click (a projector).
   let ids = null;
+  const fillIds = () => {
+    for (const [sid, cell] of idCells) {
+      const v = ids[sid];
+      cell.dataset.sort = v == null ? '' : v;
+      if (v != null) { cell.textContent = v; continue; }
+      const none = h('span', { class: 't-muted', text: '—', tabindex: '0' });
+      tip(none, none, "This PIN wasn't kept (it was added before PINs were), so it can't be shown.");
+      cell.replaceChildren(none);
+    }
+  };
+  const loadIds = async (btn) => {
+    if (ids) return true;
+    btn.disabled = true;
+    try { ids = (await api(`/api/t/rosters/${encodeURIComponent(id)}/ids`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return false; } finally { btn.disabled = false; }
+    fillIds();
+    return true;
+  };
+  const showPins = (show) => {
+    list.querySelector('table').classList.toggle('t-ids-off', !show);
+    labeled(showIds, 'eye', show ? 'Hide PINs' : 'Show PINs');
+  };
   const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show PINs');
   showIds.addEventListener('click', async () => {
-    const table = list.querySelector('table');
-    const show = table.classList.contains('t-ids-off');
-    if (show && !ids) {
-      showIds.disabled = true;
-      try { ids = (await api(`/api/t/rosters/${encodeURIComponent(id)}/ids`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; showIds.disabled = false; return; }
-      showIds.disabled = false;
-      for (const [sid, cell] of idCells) {
-        const v = ids[sid];
-        cell.dataset.sort = v == null ? '' : v;
-        if (v != null) { cell.textContent = v; continue; }
-        const none = h('span', { class: 't-muted', text: '—', tabindex: '0' });
-        tip(none, none, "This PIN wasn't kept (it was added before PINs were), so it can't be shown.");
-        cell.replaceChildren(none);
-      }
-    }
-    table.classList.toggle('t-ids-off', !show);
-    labeled(showIds, 'eye', show ? 'Hide PINs' : 'Show PINs');
+    const show = list.querySelector('table').classList.contains('t-ids-off');
+    if (show && !(await loadIds(showIds))) return;
+    showPins(show);
   });
+  const printIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'printer', 'Print PINs');
+  printIds.addEventListener('click', async () => {
+    if (!(await loadIds(printIds))) return;
+    printSlips(roster.name, [...roster.students].sort((a, b) => a.name.localeCompare(b.name)), ids);
+  });
+  // Every student gets a new random PIN: for a class whose IDs got around, or that was made with school IDs
+  const newPins = async () => {
+    const ok = await ask.confirm({ title: 'New PINs for everyone?', text: 'Their old PINs stop working. A quiz already started goes on.', ok: 'Make new PINs', danger: true });
+    if (!ok) return;
+    msg.textContent = '';
+    try { ids = (await post(`/api/t/rosters/${encodeURIComponent(id)}/new-pins`)).ids; } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return; }
+    fillIds();
+    showPins(true);
+  };
   save.addEventListener('click', async () => {
     save.disabled = true;
     msg.textContent = '';
     try {
-      if (id) await post(`/api/t/rosters/${encodeURIComponent(id)}/edit`, { name: name.value, add: add.value, remove: [...removing], time: timeChanges });
-      else await post('/api/t/rosters', { name: name.value, text: add.value });
-      showHome('classes');
+      const r = id ? await post(`/api/t/rosters/${encodeURIComponent(id)}/edit`, { name: name.value, add: add.value, remove: [...removing], time: timeChanges })
+        : await post('/api/t/rosters', { name: name.value, text: add.value });
+      // PINs were made for names given without one: back to the class, where they can be shown and printed
+      if (r && r.made) { add.value = ''; removing.clear(); showRoster(id || r.id); } else showHome('classes');
     } catch (e) { if (e.message !== 'login') msg.textContent = e.message; save.disabled = false; }
   });
   // Pasted students, a new name or extra time aren't dropped without asking: Cancel, the sidebar, Back, reload
@@ -82,10 +123,12 @@ async function showRoster(id, { rename = false } = {}) {
   const page = h('section', { class: 't-section' },
     h('h1', { text: id ? 'Edit class' : 'New class' }),
     h('label', { class: 'field', for: 'class-name' }, h('span', { class: 'field-label', text: 'Class name' }), name),
-    id ? h('div', { class: 't-head' }, h('h2', { text: plural(roster.students.length, 'student') }), list ? showIds : null) : null,
+    id ? h('div', { class: 't-head t-head-wrap' }, h('h2', { text: plural(roster.students.length, 'student') }),
+      list ? showIds : null, list ? printIds : null,
+      list ? moreMenu(`More for ${roster.name}`, `class:${id}`, [{ text: 'New PINs for everyone', danger: true, onclick: newPins }]) : null) : null,
     list,
     tip(h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label', text: id ? 'Add students: name, PIN (one per line)' : 'Students: name, PIN (one per line)' }), add), add,
-      'Students pick their name and type their PIN to sign in: their school ID, or one you make up.'),
+      'Students pick their name and type their PIN to sign in: their school ID, or one you make up. A name on its own gets a random PIN.'),
     h('div', { class: 't-row' }, save, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: async () => { if (await leaveOk()) showHome('classes'); } })),
     msg);
   mount(shell('classes', page));

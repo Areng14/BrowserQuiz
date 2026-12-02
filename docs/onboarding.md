@@ -35,12 +35,12 @@ Open **Settings** from the menu under your name. Each section has its own save b
 Students sign in by picking their name and typing their PIN, hidden as they type it. The class holds both.
 
 1. Go to **Classes** and click **New class**.
-2. Paste one student per line, as `name, PIN`. You can paste straight from a spreadsheet.
+2. Paste one student per line, as `name, PIN`, or just the name and BrowserQuiz makes a random 6-digit PIN. You can paste straight from a spreadsheet.
 3. Click **Save**.
 
 To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. The class is named after the file, so rename it if you need to and click **Save**.
 
-**Which PIN to use.** The school student ID, or one you make up for each student. It's what stops someone signing in as someone else, so use something classmates don't know: a class number or computer number is easy to guess. **Show PINs** on a class shows them again if a student forgets.
+**Which PIN to use.** A PIN is what stops someone signing in as someone else, so use something classmates don't know. Classmates often know each other's school IDs, and a class number or computer number is easy to guess, so the made-up PINs are the safest. **Print PINs** on a class prints a slip for each student to hand out, and **Show PINs** shows them again if a student forgets. If PINs got around, **New PINs for everyone** in the class's **⋯** menu replaces them all; a quiz already started goes on.
 
 **Extra time.** For a student with an accommodation, pick 1.25×, 1.5× or 2× next to their name, or add it as a third column (`Ava Martinez, 204511, 1.5x`). It applies to every timed quiz from then on.
 

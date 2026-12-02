@@ -248,8 +248,10 @@ function parseRosterRows(rows) {
     }
     name = String(name || '').trim().slice(0, 80);
     sid = String(sid || '').trim().slice(0, 40);
-    // Two students with one ID could each sign in as the other: a typo, or a line pasted twice
-    if (!name || !sid) problems.push(`Line ${i + 1} needs a name and a PIN.`);
+    // A name alone gets a PIN made for it (teacher/rosters.js fillPins). Two students with one ID could each
+    // sign in as the other: a typo, or a line pasted twice
+    if (!name) problems.push(`Line ${i + 1} needs a name.`);
+    else if (!sid) students.push({ name, sid: '', timeX });
     else if (seen.has(sid)) problems.push(`Line ${i + 1} has the same PIN as line ${seen.get(sid) + 1}.`);
     else { seen.set(sid, i); students.push({ name, sid, timeX }); }
   }

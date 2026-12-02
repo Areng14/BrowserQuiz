@@ -300,7 +300,7 @@ function classesTab(data) {
   const rosterMsg = h('p', { class: 't-error', role: 'alert' });
   const rosterBtn = labeled(h('button', { class: 'btn small', type: 'button' }), 'upload', 'Upload class');
   const rosterWords = rosterBtn.lastChild; // changed on its own, so the tip after it stays
-  tip(rosterBtn, rosterBtn, "A spreadsheet saved as CSV, one student on each row: their name (or first and last name) and a PIN. Students type their PIN to sign in: their school ID, or one you make up.");
+  tip(rosterBtn, rosterBtn, "A spreadsheet saved as CSV, one student on each row: their name (or first and last name) and a PIN. Students type their PIN to sign in: their school ID, or one you make up. Leave the PIN out and a random one is made.");
   rosterBtn.addEventListener('click', () => rosterFile.click());
   rosterFile.addEventListener('change', async () => {
     const f = rosterFile.files[0];

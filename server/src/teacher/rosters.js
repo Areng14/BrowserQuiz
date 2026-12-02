@@ -9,6 +9,23 @@ const { hashSid } = require('../student');
 const { audit, getRoster, parseCsv, requireTeacher } = require('./common');
 const { parseRosterRows, parseRosterText, parseTimeX, retireRoster } = require('./library');
 
+// A random 6-digit PIN (no leading zero, which sign-in would also read without) that's not in `taken`, a set
+// of PIN hashes: each one signs in only its own student.
+function newPin(taken) {
+  for (;;) {
+    const pin = String(crypto.randomInt(100000, 1000000));
+    const hash = hashSid(pin);
+    if (!taken.has(hash)) { taken.add(hash); return pin; }
+  }
+}
+// Students listed without a PIN get one. taken: the hashes of PINs already in the class. Returns how many.
+function fillPins(students, taken) {
+  for (const s of students) if (s.sid) taken.add(hashSid(s.sid));
+  let made = 0;
+  for (const s of students) if (!s.sid) { s.sid = newPin(taken); made++; }
+  return made;
+}
+
 module.exports = function rosterRoutes(r) {
   // New class from a CSV file ({ csv }) or the roster maker's pasted list ({ text }).
   r.post('/api/t/rosters', async (req, res) => {
@@ -32,6 +49,7 @@ module.exports = function rosterRoutes(r) {
     }
     if (problems.length) return json(res, 400, { error: 'bad_roster', message: problems.slice(0, 5).join(' ') });
     if (students.length > 500) return json(res, 400, { error: 'bad_roster', message: 'A class can have at most 500 students.' });
+    const made = fillPins(students, new Set());
     const id = crypto.randomUUID();
     tx(() => {
       q('INSERT INTO rosters (id, name, created_at, owner_id) VALUES (?, ?, ?, ?)').run(id, name, Date.now(), me.id);
@@ -41,7 +59,7 @@ module.exports = function rosterRoutes(r) {
       }
     });
     audit(me, 'create-roster', null, `${name} (${students.length})`);
-    json(res, 200, { id, name, students: students.length });
+    json(res, 200, { id, name, students: students.length, made });
   });
 
   // Roster maker: a class can be renamed and students added or removed. Their IDs aren't in this: they
@@ -73,9 +91,11 @@ module.exports = function rosterRoutes(r) {
     const { students, problems } = parseRosterText(body.add || '');
     const remove = Array.isArray(body.remove) ? body.remove.map(String) : [];
     // An ID already in the class (and staying in it): two students with one ID could sign in as each other
+    let made = 0;
     if (students.length) {
       const taken = new Set(q('SELECT id, sid_hash FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id).filter((x) => !remove.includes(x.id)).map((x) => x.sid_hash));
-      for (const s of students) if (taken.has(hashSid(s.sid))) problems.push(`${s.name}: that PIN is already in this class.`);
+      for (const s of students) if (s.sid && taken.has(hashSid(s.sid))) problems.push(`${s.name}: that PIN is already in this class.`);
+      if (!problems.length) made = fillPins(students, taken);
     }
     if (problems.length) return json(res, 400, { error: 'bad_roster', message: problems.slice(0, 5).join(' ') });
     // the same cap as a new class
@@ -100,7 +120,25 @@ module.exports = function rosterRoutes(r) {
       }
     });
     audit(me, 'edit-roster', null, `${roster.name}: +${students.length} -${remove.length}`);
-    json(res, 200, { ok: true });
+    json(res, 200, { ok: true, made });
+  });
+
+  // New PINs for the whole class: each student's old one stops signing in (a quiz already started goes on).
+  // The new ones come back, as /ids gives them.
+  r.post('/api/t/rosters/:id/new-pins', async (req, res, p) => {
+    const me = requireTeacher(req);
+    const roster = getRoster(me, p.id);
+    const ids = {};
+    tx(() => {
+      const taken = new Set();
+      for (const s of q('SELECT id FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id)) {
+        const pin = newPin(taken);
+        q('UPDATE roster_students SET sid_hash = ?, sid_seal = ? WHERE id = ?').run(hashSid(pin), P.sealSid(me.id, s.id, pin), s.id);
+        ids[s.id] = pin;
+      }
+    });
+    audit(me, 'new-pins', null, roster.name);
+    json(res, 200, { ids });
   });
 
   r.post('/api/t/rosters/:id/delete', async (req, res, p) => {
