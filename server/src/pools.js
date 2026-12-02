@@ -1,3 +1,4 @@
+'use strict';
 // Question pools: each student gets some of a pool's picks, chosen at random. A pick is one question, or a whole
 // group: questions with the same "group" go together, in order, so a student gets every question of each group
 // picked, or none of them. A pool can have both. A pool's "units" are its picks. Every unit in a pool has as many
