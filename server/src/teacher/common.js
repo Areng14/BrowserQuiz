@@ -50,7 +50,8 @@ const keyChecks = new Map(); // teacher id -> times they had a key checked
 
 const TCH = 'tch';
 const SESSION_MS = 12 * 3600 * 1000;
-const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+// Join codes are letters only, and the PINs BrowserQuiz makes are digits only, so one is never typed for the other.
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ';
 const LET_IN_MS = 10 * 60000; // how long "Let back in" stays open
 
 // The signed-in teacher, or 401. Someone on a temporary password can only set their own (opts.setup).

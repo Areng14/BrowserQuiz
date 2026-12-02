@@ -115,7 +115,7 @@
       auto.checked = !!st.autoAdmit;
       if (!a) {
         name.textContent = 'No one has joined yet';
-        sub.textContent = 'Join code K7QX4M';
+        sub.textContent = 'Join code KTQXHM';
         pills.replaceChildren();
         [vStrikes, vWarn, vBeat, vRuns].forEach((d) => { d.textContent = '–'; });
         admit.hidden = true; restore.hidden = true; reason.hidden = true; scoreCard.hidden = true;

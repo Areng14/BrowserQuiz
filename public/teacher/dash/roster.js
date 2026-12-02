@@ -9,12 +9,15 @@ import { guard, setHash, shell, showHome } from './home.js';
 // in (joinUrl, when the server knows it). Printed on its own, then gone.
 function printSlips(className, students, ids, joinUrl) {
   const site = String(joinUrl || '').replace(/^https?:\/\//, '');
+  // A ticket: a blue stub with the logo, a tear line, then the slip
   const slips = h('div', { class: 'pin-slips' }, students.map((st) => h('div', { class: 'pin-slip' },
-    h('div', { class: 'ps-top' }, h('span', { class: 'ps-brand' }, h('img', { src: '/icon.svg', alt: '', width: 16, height: 16 }), 'BrowserQuiz'),
-      h('span', { class: 'ps-class', text: className })),
-    h('div', { class: 'ps-name', text: st.name }),
-    h('div', { class: 'ps-pin' }, h('span', { text: 'PIN' }), h('b', { text: ids[st.id] == null ? '—' : ids[st.id] })),
-    site ? h('div', { class: 'ps-site' }, 'Sign in at ', h('b', { text: site })) : null)));
+    h('div', { class: 'ps-stub' }, h('img', { src: '/icon.svg', alt: '', width: 24, height: 24 })),
+    h('div', { class: 'ps-main' },
+      h('div', { class: 'ps-top' }, h('b', { text: 'BrowserQuiz' }), h('span', { text: className })),
+      h('div', { class: 'ps-name', text: st.name }),
+      h('div', { class: 'ps-label', text: 'Your PIN' }),
+      h('div', { class: 'ps-pin', text: ids[st.id] == null ? '—' : ids[st.id] }),
+      site ? h('div', { class: 'ps-site' }, 'Sign in at ', h('b', { text: site })) : null))));
   document.body.append(slips);
   document.body.classList.add('print-slips');
   const done = () => { slips.remove(); document.body.classList.remove('print-slips'); };

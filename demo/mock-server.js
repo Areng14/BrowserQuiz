@@ -5,7 +5,7 @@
   'use strict';
   const BQ = (window.BQ = window.BQ || {});
 
-  const JOIN_CODE = 'K7QX4M';
+  const JOIN_CODE = 'KTQXHM';
   const ROSTER = [
     { id: 'r1', name: 'Ava Martinez', sid: '204511' },
     { id: 'r2', name: 'Jordan Lee', sid: '204587' },
