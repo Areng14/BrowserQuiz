@@ -33,7 +33,7 @@ Before writing, send me one short message and wait for my answer. In it:
       questions with numbers to change (calculations, output, tracing, math), not ones about a concept.
     - **Question pools:** each student gets a random few questions from a bigger set, so neighbors'
       screens don't match. Means writing extra questions. Not for a quiz under 5 questions. With
-      cases (a scenario and a few questions about it), the pool picks whole cases.
+      cases (a scenario and a few questions about it), the pool picks whole cases as groups.
     - **Locked parts:** once a student moves on to the next part, they can't go back. Only for a quiz
       with parts, and not when a later part needs an earlier one.
   - **The rest**, off unless I ask:
@@ -161,7 +161,7 @@ Wherever it makes a question better (never just to show it off):
   flowchart, attack path) is drawn as an SVG diagram, not described in words.
 - A scenario, log, table, code listing or diagram with several questions is a case in `shared`.
 - Numbers that could change get random values, so neighbors' answers differ.
-- Enough multiple choice for a pool gets one, and 3 or more cases get a pool of groups.
+- Enough multiple choice for a pool gets one, and 3 or more cases get a pool that picks whole groups.
 - Math answers use `math` (any equivalent form is accepted) and graphs use `graph`, not text.
 - "Pick all that apply" uses select-all with partial credit, and code with a missing piece uses
   `fill`.
@@ -181,12 +181,13 @@ Wherever it makes a question better (never just to show it off):
 **The whole quiz**
 - Question pools, unless I said no (Extras): put the multiple choice questions in one pool, with
   about half again as many as each student gets (write 9 for 6 each), all worth the same and about
-  as hard as each other. Not for a quiz under 5 questions.
+  as hard as each other. Not for a quiz under 5 questions. A pool's picks are questions on their own
+  or whole groups, and every pick in a pool has the same number of questions and the same points.
 - Cases: when my source has cases (a scenario, table, code listing or diagram with 2 to 4 questions
   about it), keep each one whole: its scenario in `shared`, its questions next to each other. With
-  pools on and 3 or more cases, put them in a pool of groups (Groups in a pool) and write one more
-  case than each student gets, every case with the same number of questions and the same total
-  points, in a section of its own.
+  pools on and 3 or more cases, give each case's questions the same `group` in one pool (Groups in a
+  pool) and write one more case than each student gets, every case with the same number of questions
+  and the same total points, in a section of its own. A group needs no shared material.
 - Add `sections` only if I ask for named parts. When there are sections, set `"lockParts": true`
   unless I said no or a later part needs an earlier one.
 - Set `"turnInEarly": true` only if I ask that students can turn in before time is up.

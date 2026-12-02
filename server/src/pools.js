@@ -1,8 +1,7 @@
-'use strict';
-// Question pools: each student gets some of a pool's questions, picked at random. A pool can also pick whole
-// groups (cases): questions with the same "group" go together, in order, so a student gets every question of
-// each group picked, or none of them. A pool's "units" are what it picks from: its groups, or else its
-// questions one by one. Every unit in a pool is worth the same, so everyone's quiz is out of the same points.
+// Question pools: each student gets some of a pool's picks, chosen at random. A pick is one question, or a whole
+// group: questions with the same "group" go together, in order, so a student gets every question of each group
+// picked, or none of them. A pool can have both. A pool's "units" are its picks. Every unit in a pool has as many
+// questions and is worth as much, so everyone's quiz is out of the same points.
 
 // pool name -> its units, in quiz order: [{ group, ids, points }]
 function unitsOf(quiz) {
@@ -18,6 +17,18 @@ function unitsOf(quiz) {
 }
 
 const round = (x) => Math.round(x * 100) / 100;
+
+// A unit's name in a message: its group's, or its question's id
+const unitName = (u) => (u.group ? `group "${u.group}"` : `question "${u.ids[0]}"`);
+const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+// The value most of a pool's units have (the first unit's on a tie), and the first unit that has it
+function usual(units, of) {
+  const tally = new Map();
+  for (const u of units) tally.set(of(u), (tally.get(of(u)) || 0) + 1);
+  let best = of(units[0]);
+  for (const [v, n] of tally) if (n > tally.get(best)) best = v;
+  return units.find((u) => of(u) === best);
+}
 
 // quizfile.js: the pools and groups of a quiz being loaded (quiz.questions already normalized, each with its
 // pool and group), and quiz.pools from raw.pools: how many units each student gets. fail(message) throws.
@@ -43,15 +54,13 @@ function checkPools(quiz, raw, fail) {
   for (const [name, units] of pools) {
     const want = raw.pools && raw.pools[name] != null ? Number(raw.pools[name]) : 1;
     if (!Number.isInteger(want) || want < 1) fail(`pools.${name} must be a whole number, 1 or more.`);
-    const grouped = units.filter((u) => u.group);
-    if (grouped.length && grouped.length < units.length) fail(`Pool "${name}": give every question in it a "group", or none of them.`);
-    if (grouped.length) {
-      const [a] = units;
-      const off = units.find((u) => u.ids.length !== a.ids.length);
-      if (off) fail(`Pool "${name}": group "${off.group}" has ${off.ids.length} question${off.ids.length === 1 ? '' : 's'} and group "${a.group}" has ${a.ids.length}. Every group in a pool needs the same number, so every student gets as many.`);
-      const worth = units.find((u) => round(u.points) !== round(a.points));
-      if (worth) fail(`Pool "${name}": group "${worth.group}" is worth ${round(worth.points)} points and group "${a.group}" ${round(a.points)}. Every group in a pool needs the same total, so every student's quiz is out of the same points.`);
-    } else if (units.some((u) => u.points !== units[0].points)) fail(`Pool "${name}": its questions must all be worth the same, so every student's quiz is out of the same points.`);
+    // every pick the same size, then the same points, as most of them are
+    const size = usual(units, (u) => u.ids.length);
+    const off = units.find((u) => u.ids.length !== size.ids.length);
+    if (off) fail(`Pool "${name}": ${unitName(off)} has ${plural(off.ids.length, 'question')} and ${unitName(size)} has ${size.ids.length}. Every pick in a pool (a question on its own, or a group) needs the same number of questions, so every student gets as many.`);
+    const worth = usual(units, (u) => round(u.points));
+    const bad = units.find((u) => round(u.points) !== round(worth.points));
+    if (bad) fail(`Pool "${name}": ${unitName(bad)} is worth ${plural(round(bad.points), 'point')} and ${unitName(worth)} ${round(worth.points)}. Every pick in a pool needs the same points, so every student's quiz is out of the same points.`);
     quiz.pools[name] = Math.min(want, units.length);
   }
 }
@@ -90,8 +99,15 @@ function perStudent(quiz) {
   return { count, points: round(points) };
 }
 
+// store.makeLayout: for each question, its pool when that pool has groups (else null). Such a pool shuffles its picks
+// on their own, whatever their questions' types, so its groups stay where the pool sits.
+function groupedPoolOf(quiz) {
+  const pools = new Set(quiz.questions.filter((qq) => qq.group).map((qq) => qq.pool));
+  return (qq) => (qq && pools.has(qq.pool) ? qq.pool : null);
+}
+
 // The key that keeps questions together when shuffled: a group's, or else the shared material they use (all of it,
 // in order). null: a question on its own.
 const blockKey = (qq) => (qq.group ? `group:${qq.pool}/${qq.group}` : [].concat(qq.shared || []).join('+') || null);
 
-module.exports = { unitsOf, checkPools, checkSections, leftOut, perStudent, blockKey };
+module.exports = { unitsOf, checkPools, checkSections, leftOut, perStudent, blockKey, groupedPoolOf };

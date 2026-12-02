@@ -37,30 +37,13 @@ function touch(q) {
 }
 const nextId = () => { let n = ed.quiz.questions.length + 1; while (ed.quiz.questions.some((q) => q.id === `q${n}`)) n++; return `q${n}`; };
 
-// A question in a pool of groups (pools.js, as the server checks): every group the same size and worth the
-// same as the pool's first. Said on a group's last question, where adding or taking one away fixes it.
-function groupProblems(q, first) {
-  if (!q.group) return [`Put it in a group, like the rest of pool "${q.pool}".`];
-  const qs = ed.quiz.questions;
-  const of = (x) => qs.filter((y) => y.pool === x.pool && y.group === x.group);
-  const mine = of(q);
-  if (mine[mine.length - 1] !== q || first.group === q.group) return [];
-  const theirs = of(first);
-  const pts = (list) => Math.round(list.reduce((t, x) => t + (Number(x.points) || 0), 0) * 100) / 100;
-  if (mine.length !== theirs.length) return [`This group has ${mine.length} question${mine.length === 1 ? '' : 's'} and the pool's first has ${theirs.length}. Every group in a pool needs as many.`];
-  if (pts(mine) !== pts(theirs)) return [`This group is worth ${pts(mine)} points and the pool's first ${pts(theirs)}. Every group in a pool needs the same total.`];
-  return [];
-}
 function problemsOf(q) {
   const out = [];
   if (!q.prompt.trim()) out.push('Write the prompt.');
   if (!(Number(q.points) > 0)) out.push('Points must be more than 0.');
   if (q.pool) {
     if (!/^[A-Za-z0-9_-]{1,40}$/.test(q.pool)) out.push('A pool name can only use letters, digits, - and _.');
-    const first = ed.quiz.questions.find((x) => x.pool === q.pool);
-    if (first && first.group) out.push(...groupProblems(q, first));
-    else if (q.group) out.push(`Pool "${q.pool}" picks single questions. Take it out of the pool, or put it in a pool of groups.`);
-    else if (first && Number(first.points) !== Number(q.points)) out.push(`Make it worth ${Number(first.points) || 0}, like the rest of pool "${q.pool}", so every student's quiz is out of the same points.`);
+    // a pool whose picks aren't all the same size and points says so in its heading (groups.js offPick)
   }
   if (q.image && imageMissing(q.image)) out.push(`Add the image file for ${q.image}.`);
   const sharedOf = [].concat(q.shared || []).map((id) => (ed.quiz.shared || []).find((x) => x.id === id)).filter(Boolean);

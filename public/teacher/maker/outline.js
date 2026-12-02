@@ -8,7 +8,8 @@ import { blank, readCode, readTrace } from './model.js';
 import { FORM_WORDS, M, answersOf, graphShapes, nextId, problemsOf, touch } from './core.js';
 import { assetSrc } from './choices.js';
 import { renderPane } from './pane.js';
-import { crossEdge, groupOf, rowNote, settle } from './groups.js';
+import { crossEdge, dropNear, groupOf, hasGroups, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial } from './groups.js';
+import { rowNote } from './boxes.js';
 
 // ---------- a question's row ----------
 const md = () => window.BQ && window.BQ.md;
@@ -96,7 +97,7 @@ function rowBody(i) {
       second),
     thumbOf(q),
     h('span', { class: 'qe-row-end' }, rowNote(q),
-      q.pool && !q.group ? null : h('span', { class: 'qe-row-pts', text: plural(Number(q.points) || 0, 'pt') })), // a pool's box says its points (not a pool of groups')
+      q.pool && !q.group && !hasGroups(q.pool) ? null : h('span', { class: 'qe-row-pts', text: plural(Number(q.points) || 0, 'pt') })), // a pool of questions only says its points in its box
   ];
 }
 // Everything a row's insides are drawn from, so a row is only drawn again when one of them changed: each
@@ -128,7 +129,7 @@ function renderOutline() {
   }
   for (const p of ed.parts || []) p.pts.textContent = plural(Math.round(ed.quiz.questions.slice(p.from, p.to).reduce((s, x) => s + (Number(x.points) || 0), 0) * 100) / 100, 'point');
   // What each student gets: with pools, that's fewer questions than are written
-  // (a pool of groups gives whole groups: as many as each student gets of its first group's questions and points)
+  // (a pool gives whole picks, a group or a question on its own: as many as each student gets of its first pick's questions and points)
   const each = { n: 0, pts: 0 };
   const pooled = new Map(); // pool -> its units (groups, or questions): [{ group, n, pts }]
   ed.quiz.questions.forEach((x, i) => {
@@ -251,22 +252,41 @@ function remove(i) {
   ed.closed = true;
   renderPane();
 }
-function moveQuestion(from, to) {
+// Moves a question one step (to: from ± 1), or, dragged (near: { at, after }), next to the row it was dropped
+// by, into that row's box
+function moveQuestion(from, to, near) {
   if (to < 0 || to >= ed.quiz.questions.length || from === to) return;
+  const moved = ed.quiz.questions[from];
+  afterMove(moved, () => {
+    if (near) { dropNear(moved, ed.quiz.questions[near.at], near.after); return; }
+    // One step at the edge of a section crosses the divider: the question changes section and stays put,
+    // instead of jumping over its neighbor. (Not when it's a section's only question.)
+    const at = (i) => ed.quiz.sections.find((d) => d.at === i);
+    const crossUp = to === from - 1 && at(from) && !at(from + 1) && from + 1 < ed.quiz.questions.length;
+    const crossDown = to === from + 1 && at(to) && !at(from);
+    if (crossUp) at(from).at = from + 1;
+    else if (crossDown) at(to).at = from;
+    else if (!crossEdge(moved, from, to)) ed.quiz.questions.splice(to, 0, ed.quiz.questions.splice(from, 1)[0]); // else out of its box, or into the one beside it
+  });
+}
+// A dragged question dropped on a box (boxes.js, data-drop): at the end of it
+function dropOnBox(from, zone) {
+  const q = ed.quiz.questions[from];
+  const d = zone.dataset;
+  afterMove(q, () => {
+    if (d.drop === 'group') toGroup(q, d.pool, d.group);
+    else if (d.drop === 'pool') toPool(q, d.pool);
+    else if (d.drop === 'new') toNewGroup(q, d.pool);
+    else if (d.drop === 'material') toMaterial(q, d.material);
+    else if (d.drop === 'pool-material') toPoolMaterial(q, d.pool, d.material);
+  });
+}
+// Moves `moved` (change()), keeping what's open open and the focus where it was
+function afterMove(moved, change) {
   const cur = ed.quiz.questions[ed.sel];
   const active = document.activeElement;
   const keep = ed.pane.contains(active) && active.id ? active.id : null;
-  const moved = ed.quiz.questions[from];
-  // One step at the edge of a section crosses the divider: the question changes section and stays put,
-  // instead of jumping over its neighbor. (Not when it's a section's only question.)
-  const at = (i) => ed.quiz.sections.find((d) => d.at === i);
-  const crossUp = to === from - 1 && at(from) && !at(from + 1) && from + 1 < ed.quiz.questions.length;
-  const crossDown = to === from + 1 && at(to) && !at(from);
-  const crossed = !crossUp && !crossDown && crossEdge(moved, from, to); // out of its box, or into the one beside it
-  if (crossed) { /* it stays where it is */ } else if (crossUp) at(from).at = from + 1;
-  else if (crossDown) at(to).at = from;
-  else ed.quiz.questions.splice(to, 0, ed.quiz.questions.splice(from, 1)[0]);
-  if (!crossed && Math.abs(to - from) > 1) settle(moved); // a drag: between two of a box's questions it joins, away from its own it leaves
+  change();
   ed.sel = cur ? ed.quiz.questions.indexOf(cur) : ed.sel;
   ed.removed = null;
   touch();
@@ -277,4 +297,4 @@ function moveQuestion(from, to) {
   }
 }
 
-export { addQuestion, closeOpen, duplicate, insertQuestions, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen };
+export { addQuestion, closeOpen, dropOnBox, duplicate, insertQuestions, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen };

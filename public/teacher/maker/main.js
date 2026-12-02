@@ -53,6 +53,7 @@ async function showQuizEditor(id, preset) {
   ed.saving = false;
   ed.tried = false; // Save was pressed with problems left: show them
   ed.removed = null; // the last deleted question, for Undo
+  ed.emptyGroups = []; // groups made in a pool that have no questions yet (groups.js)
   ed.paneTick = null; // repaints the live parts of the open question
   ed.problems = [];
   ed.fromServer = new WeakMap(); // question -> what the server said about it

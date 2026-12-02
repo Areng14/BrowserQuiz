@@ -1,176 +1,314 @@
-// Question pools and shared material as boxes in the question list. A pool's questions sit in one box
-// whose heading says everything about it (its name, how many each student gets, the points each is worth);
-// shared material shows in a box with the questions that use it. A question joins from its ⋯ menu or by
-// being dragged between two of a box's questions, and leaves the same way. A pool can also pick whole
-// groups (cases): each group is a box inside the pool's, with the shared material its questions use. The
-// quiz.json is unchanged: questions keep "pool", "group" and "shared", and "pools" says how many
-// (server: quizfile.js, pools.js).
+// Question pools, groups and shared material: what moving a question in and out of their boxes does to the
+// quiz. A pool gives each student some of its picks, at random: a pick is a question on its own, or a whole
+// group (questions with the same "group", next to each other). A pool can have both, and every pick in it
+// needs as many questions and as many points (server: pools.js). Shared material shows in a box with the
+// questions that use it, and a group can have its own. The quiz.json is unchanged: questions keep "pool",
+// "group" and "shared", and "pools" says how many picks each student gets. The boxes are drawn in boxes.js.
 
-import { ICONS, h, icon, plural } from '../dash/core.js';
-import { moreMenu } from '../dash/cells.js';
+import { plural } from '../dash/core.js';
 import { ed } from './state.js';
-import { grow } from './editing.js';
-import { area, touch } from './core.js';
-import { addImage, addInlineImage, assetSrc, imageEditor } from './choices.js';
-import { colorIn } from './colors.js';
+import { touch } from './core.js';
 
-const POOL_NAME = /[^A-Za-z0-9_-]/g; // what a pool's name can't have (quizfile.js QID)
+const NAME = /[^A-Za-z0-9_-]/g; // what a pool's or a group's name can't have (quizfile.js QID)
+const qs = () => ed.quiz.questions;
 const firstShared = (q) => [].concat(q.shared || [])[0] || null;
 const materialOf = (id) => (ed.quiz.shared || []).find((m) => m.id === id);
 const titleOf = (m) => (m.title || '').trim() || `Shared material ${(ed.quiz.shared || []).indexOf(m) + 1}`;
-const membersOf = (pool) => ed.quiz.questions.filter((x) => x.pool === pool);
-const poolNames = () => [...new Set(ed.quiz.questions.map((x) => x.pool).filter(Boolean))];
-// A pool of groups picks whole groups: its units are its groups, else its questions one by one.
-const grouped = (pool) => membersOf(pool).some((x) => x.group);
-const groupOf = (q) => (q.group ? ed.quiz.questions.filter((x) => x.pool === q.pool && x.group === q.group) : [q]);
-const groupsOf = (pool) => [...new Set(membersOf(pool).map((x) => x.group).filter(Boolean))];
-const unitCount = (pool) => (grouped(pool) ? groupsOf(pool).length : membersOf(pool).length);
-const groupPoints = (list) => Math.round(list.reduce((t, x) => t + (Number(x.points) || 0), 0) * 100) / 100;
-const groupTitle = (pool, group) => {
-  const m = materialOf(firstShared(groupOf({ pool, group })[0]));
-  return m ? titleOf(m) : `Group ${groupsOf(pool).indexOf(group) + 1}`;
-};
-// a group's name in quiz.json: its material's id when it has one, else g1, g2, ...
-function newGroupId(like) {
-  const used = new Set(ed.quiz.questions.map((x) => x.group).filter(Boolean));
+const membersOf = (pool) => qs().filter((x) => x.pool === pool);
+const poolNames = () => [...new Set(qs().map((x) => x.pool).filter(Boolean))];
+const users = (id) => qs().filter((x) => [].concat(x.shared || []).includes(id)).length;
+const round = (x) => Math.round(x * 100) / 100;
+const groupPoints = (list) => round(list.reduce((t, x) => t + (Number(x.points) || 0), 0));
+// a pool with groups picks its groups and its questions on their own alike; one with none is a pool of questions
+const hasGroups = (pool) => membersOf(pool).some((x) => x.group);
+// A pool's box sits in its material's box when all its questions use the same one (or none do). Otherwise,
+// and in a pool with groups, each question on its own shows its material in a box inside the pool's.
+const ownMaterials = (pool) => hasGroups(pool) || new Set(membersOf(pool).map(firstShared)).size > 1;
+const groupOf = (q) => (q.group ? qs().filter((x) => x.pool === q.pool && x.group === q.group) : [q]);
+const membersOfGroup = (pool, group) => qs().filter((x) => x.pool === pool && x.group === group);
+
+// ---------- empty groups ----------
+// A group is its questions, so a new one has none until a question goes in: the editor keeps it here
+// (ed.emptyGroups: [{ pool, group }]) and doesn't save it.
+const empties = () => { ed.emptyGroups = (ed.emptyGroups || []).filter((g) => membersOf(g.pool).length && !membersOfGroup(g.pool, g.group).length); return ed.emptyGroups; };
+const emptyGroupsOf = (pool) => empties().filter((g) => g.pool === pool).map((g) => g.group);
+const keepEmpty = (pool, group) => { if (!empties().some((g) => g.group === group)) ed.emptyGroups.push({ pool, group }); };
+const dropEmpty = (group) => { ed.emptyGroups = empties().filter((g) => g.group !== group); };
+// every group of a pool, in order: those with questions, then the empty ones
+const groupsOf = (pool) => [...new Set(membersOf(pool).map((x) => x.group).filter(Boolean)), ...emptyGroupsOf(pool)];
+const groupNames = () => new Set([...qs().map((x) => x.group).filter(Boolean), ...empties().map((g) => g.group)]);
+// a new group's name: G1, G2, ... (or `like` when it's free)
+function newGroupName(like) {
+  const used = groupNames();
   if (like && !used.has(like)) return like;
   let n = 1;
-  while (used.has(`g${n}`)) n++;
-  return `g${n}`;
+  while (used.has(`G${n}`)) n++;
+  return `G${n}`;
 }
-// how many a pool gives each student, kept to what it has
-function clampPool(name) {
-  const pools = ed.quiz.pools || {};
-  if (!membersOf(name).length) delete pools[name];
-  else if (pools[name] > unitCount(name)) pools[name] = Math.max(1, unitCount(name));
+function newPoolName() {
+  const used = new Set(poolNames());
+  return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((c) => !used.has(c)) || `P${used.size + 1}`;
 }
 
-// ---------- moving a question to its box ----------
+// ---------- a pool's picks, and whether they're fair ----------
+// A pool's picks in quiz order (as pools.js unitsOf): [{ group, list }], group null for a question on its own
+function picksOf(pool) {
+  const out = [];
+  let last = null;
+  for (const x of qs()) {
+    if (x.pool !== pool) continue;
+    if (x.group && last && last.group === x.group) last.list.push(x);
+    else out.push(last = { group: x.group || null, list: [x] });
+  }
+  return out;
+}
+const pickName = (p) => (p.group ? `group ${p.group}` : `question ${qs().indexOf(p.list[0]) + 1}`);
+const upper = (s) => s[0].toUpperCase() + s.slice(1);
+// the value most picks have (the first's on a tie), and the first pick with it
+function usual(picks, of) {
+  const tally = new Map();
+  for (const p of picks) tally.set(of(p), (tally.get(of(p)) || 0) + 1);
+  let best = of(picks[0]);
+  for (const [v, n] of tally) if (n > tally.get(best)) best = v;
+  return picks.find((p) => of(p) === best);
+}
+// What's unfair in a pool, in a sentence that names the pick that's off: null when every pick has as many
+// questions and points as the rest
+function offPick(pool) {
+  const picks = picksOf(pool);
+  if (picks.length < 2) return null;
+  const size = usual(picks, (p) => p.list.length);
+  const off = picks.find((p) => p.list.length !== size.list.length);
+  const has = (p) => (p.group ? `has ${plural(p.list.length, 'question')}` : 'is on its own');
+  if (off) return `${upper(pickName(off))} ${has(off)} and ${pickName(size)} ${size.group && off.group ? `has ${size.list.length}` : has(size)}. Every pick needs the same number of questions.`;
+  const worth = usual(picks, (p) => groupPoints(p.list));
+  const bad = picks.find((p) => groupPoints(p.list) !== groupPoints(worth.list));
+  if (bad) return `${upper(pickName(bad))} is worth ${plural(groupPoints(bad.list), 'point')} and ${pickName(worth)} ${groupPoints(worth.list)}. Every pick needs the same points.`;
+  return null;
+}
+// For Save: the first pool that isn't fair
+function poolProblem() {
+  for (const name of poolNames()) { const text = offPick(name); if (text) return { pool: name, text }; }
+  return null;
+}
+
+// ---------- moving a question ----------
 // Takes the question at `from` out and puts it at `to` (an index once it's out), keeping sections right:
 // it joins the section of the question before it.
 function relocate(from, to) {
-  const qs = ed.quiz.questions;
+  const list = qs();
   if (ed.quiz.sections.some((d) => d.at === from + 1)) ed.quiz.sections = ed.quiz.sections.filter((d) => d.at !== from); // its section had only it
   for (const d of ed.quiz.sections) if (d.at > from) d.at--;
-  const q = qs.splice(from, 1)[0];
+  const q = list.splice(from, 1)[0];
   for (const d of ed.quiz.sections) if (d.at >= to && to > 0) d.at++;
-  qs.splice(to, 0, q);
-  ed.quiz.sections = ed.quiz.sections.filter((d) => d.at < qs.length);
+  list.splice(to, 0, q);
+  ed.quiz.sections = ed.quiz.sections.filter((d) => d.at < list.length);
 }
+// q goes just before or after x
+function placeBy(q, x, after) {
+  if (q === x) return;
+  const from = qs().indexOf(q);
+  let to = qs().indexOf(x) + (after ? 1 : 0);
+  if (from < to) to--;
+  if (to !== from) relocate(from, to);
+}
+// q goes after the last of `list` (the others), or stays put when there are none
+const placeAfterLast = (q, list) => { const rest = list.filter((x) => x !== q); if (rest.length) placeBy(q, rest[rest.length - 1], true); };
 // Moves questions (in order) after the last of the others that share their key: a pool's, or a material's
 function gather(list, keyOf) {
-  const qs = ed.quiz.questions;
   const key = keyOf(list[0]);
   if (!key) return;
   for (const q of list) {
     let last = -1;
-    qs.forEach((x, k) => { if (x !== q && keyOf(x) === key && (!list.includes(x) || list.indexOf(x) < list.indexOf(q))) last = k; });
+    qs().forEach((x, k) => { if (x !== q && keyOf(x) === key && (!list.includes(x) || list.indexOf(x) < list.indexOf(q))) last = k; });
     if (last < 0) continue;
-    const from = qs.indexOf(q);
+    const from = qs().indexOf(q);
     relocate(from, from < last ? last : last + 1);
   }
 }
+function dropMaterial(x, id) {
+  const list = [].concat(x.shared || []).filter((y) => y !== id);
+  if (!list.length) delete x.shared; else x.shared = list.length === 1 ? list[0] : list;
+}
 // q takes the shared material of `from` (a question of the group it joins)
 const shareOf = (q, from) => { const ids = [].concat(from.shared || []); if (ids.length) q.shared = ids.length === 1 ? ids[0] : ids.slice(); else delete q.shared; };
-// q joins the group `x` is in, leaving its own (and its pool's count follows)
-function intoGroupOf(q, x) {
-  const was = q.pool;
-  q.pool = x.pool;
-  q.group = x.group;
-  shareOf(q, x);
-  if (was) clampPool(was);
+// q goes into the box of material `id` (none: no box), leaving the box it was in when others are in it
+function adoptMaterial(q, id) {
+  const s = firstShared(q);
+  if (s === id) return;
+  if (s && users(s) > 1) dropMaterial(q, s);
+  if (id) { const rest = [].concat(q.shared || []).filter((x) => x !== id); q.shared = rest.length ? [id, ...rest].slice(0, 3) : id; }
 }
-// q leaves its group, and so its pool, and the shared material it had from the group
-function outOfGroup(q) {
-  const name = q.pool;
+// how many a pool gives each student, kept to what it has
+function clampPool(name) {
+  const pools = ed.quiz.pools || {};
+  const n = picksOf(name).length;
+  if (!n) delete pools[name];
+  else if (pools[name] > n) pools[name] = n;
+}
+const openPool = (name) => { ed.quiz.pools = Object.assign({}, ed.quiz.pools); if (ed.quiz.pools[name] == null) ed.quiz.pools[name] = 1; };
+// q leaves its group (not its pool), without the shared material it had from the group. keep: a group left
+// with no questions stays, empty, for more to go in.
+function leaveGroup(q, keep) {
+  if (!q.group) return;
   const others = groupOf(q).filter((x) => x !== q);
   for (const id of new Set(others.flatMap((x) => [].concat(x.shared || [])))) dropMaterial(q, id);
-  delete q.pool;
+  if (!others.length && keep && membersOf(q.pool).length > 1) keepEmpty(q.pool, q.group);
   delete q.group;
+}
+function outOfPool(q, keep) {
+  const name = q.pool;
+  if (!name) return;
+  leaveGroup(q, keep);
+  delete q.pool;
   clampPool(name);
 }
-const poolKey = (q) => q.pool || null;
-const groupKey = (q) => (q.group ? `${q.pool}/${q.group}` : null);
-const done = (q) => { touch(q); ed.sel = ed.quiz.questions.indexOf(q); };
+// q joins a group (one with questions, or an empty one), at no particular place yet
+function intoGroup(q, pool, group, keep) {
+  if (q.pool === pool && q.group === group) return;
+  const was = q.pool;
+  const members = membersOfGroup(pool, group).filter((x) => x !== q);
+  leaveGroup(q, keep);
+  if (members.length) shareOf(q, members[0]);
+  else adoptMaterial(q, null); // a new group: the question's own material, if only it uses that, becomes the group's
+  q.pool = pool;
+  q.group = group;
+  dropEmpty(group);
+  openPool(pool);
+  if (was && was !== pool) clampPool(was);
+}
+// q joins a pool on its own (no group), at no particular place yet. In a pool of questions only it takes
+// their points, and their material when the pool sits in that material's box; otherwise it keeps its own.
+function intoPool(q, pool, keep) {
+  const was = q.pool;
+  leaveGroup(q, keep);
+  const like = membersOf(pool).find((x) => x !== q);
+  const own = ownMaterials(pool);
+  q.pool = pool;
+  if (like && !hasGroups(pool)) q.points = like.points;
+  if (like && !own) shareOf(q, like);
+  else { const s = firstShared(q); if (s && !membersOf(pool).some((x) => x !== q && !x.group && firstShared(x) === s)) adoptMaterial(q, null); }
+  openPool(pool);
+  if (was && was !== pool) clampPool(was);
+}
+const done = (q) => { touch(q); ed.sel = qs().indexOf(q); };
 
-// ---------- pools ----------
-function joinPool(q, name) {
-  const others = membersOf(name);
-  q.pool = name;
-  if (others.length) q.points = others[0].points;
-  ed.quiz.pools = Object.assign({}, ed.quiz.pools);
-  if (ed.quiz.pools[name] == null) ed.quiz.pools[name] = 1;
-  // a pool's questions use the same shared material, so the pool stays in one box
-  const like = others[0];
-  if (like) { const ids = [].concat(like.shared || []); if (ids.length) q.shared = ids.length === 1 ? ids[0] : ids.slice(); else delete q.shared; }
-  gather([q], poolKey);
+// ---------- the places a question can go, by dragging or from its ⋯ ----------
+// Dropped on x's row: into the box x is in, before or after it
+function dropNear(q, x, after) {
+  if (q === x) return;
+  if (x.group) intoGroup(q, x.pool, x.group, true);
+  else if (x.pool) { const own = ownMaterials(x.pool); intoPool(q, x.pool, true); if (own) adoptMaterial(q, firstShared(x)); } // a material's box in the pool
+  else { outOfPool(q, true); adoptMaterial(q, firstShared(x)); }
+  placeBy(q, x, after);
+  done(q);
+}
+// into a group, at its end (an empty group's question goes at the end of its pool)
+function toGroup(q, pool, group) {
+  const members = membersOfGroup(pool, group).filter((x) => x !== q);
+  intoGroup(q, pool, group, true);
+  placeAfterLast(q, members.length ? members : membersOf(pool));
+  done(q);
+}
+// into a pool on its own, at the pool's end
+function toPool(q, pool) {
+  intoPool(q, pool, true);
+  placeAfterLast(q, membersOf(pool));
+  done(q);
+}
+// a new group in a pool, with q in it
+function toNewGroup(q, pool) { toGroup(q, pool, newGroupName()); }
+// out of its pool, after the pool's last question
+function toMain(q) {
+  const name = q.pool;
+  const rest = membersOf(name).filter((x) => x !== q);
+  outOfPool(q, true);
+  placeAfterLast(q, rest);
+  done(q);
+}
+// out of its group, still in the pool: after the group's last question, so the group stays in one piece
+function outOfGroup(q) {
+  const rest = groupOf(q).filter((x) => x !== q);
+  leaveGroup(q, true);
+  placeAfterLast(q, rest);
+  done(q);
+}
+// into a shared material's box in the main list
+function toMaterial(q, id) {
+  outOfPool(q, true);
+  adoptMaterial(q, id);
+  placeAfterLast(q, qs().filter((x) => !x.pool && firstShared(x) === id));
+  done(q);
+}
+// into a material's box in a pool with groups: on its own in the pool, with that material
+function toPoolMaterial(q, pool, id) {
+  intoPool(q, pool, true);
+  adoptMaterial(q, id);
+  placeAfterLast(q, membersOf(pool).filter((x) => !x.group && firstShared(x) === id));
   done(q);
 }
 function newPool(q) {
   const name = newPoolName();
-  joinPool(q, name);
-  ed.focusPool = name;
-}
-function leavePool(q) {
-  const name = q.pool;
-  if (q.group) outOfGroup(q);
-  delete q.pool;
-  clampPool(name);
-  // out of the box: after its last question
-  const qs = ed.quiz.questions;
-  let last = -1;
-  qs.forEach((x, k) => { if (x.pool === name) last = k; });
-  const from = qs.indexOf(q);
-  if (last > from) relocate(from, last);
+  outOfPool(q, true);
+  q.pool = name;
+  openPool(name);
+  ed.focusName = `pool:${name}`;
   done(q);
-}
-function breakUp(name) {
-  for (const x of membersOf(name)) { delete x.pool; delete x.group; }
-  if (ed.quiz.pools) delete ed.quiz.pools[name];
-  touch();
 }
 
-// ---------- groups in a pool ----------
-// A question joins a group at its end, with the group's shared material
-function joinGroup(q, pool, group) {
-  intoGroupOf(q, groupOf({ pool, group })[0]);
-  gather([q], groupKey);
-  done(q);
-}
-// The questions in a shared material's box become a group: of a pool of groups there is, or of a new one
-function caseOf(id) {
-  return ed.quiz.questions.filter((x) => !x.pool && firstShared(x) === id);
-}
-function addCase(id, pool) {
-  const list = caseOf(id);
-  if (!list.length) return;
-  const name = pool || newPoolName();
-  const group = newGroupId(id);
-  for (const x of list) { x.pool = name; x.group = group; }
-  ed.quiz.pools = Object.assign({}, ed.quiz.pools);
-  if (ed.quiz.pools[name] == null) ed.quiz.pools[name] = 1;
-  if (pool) gather(list, poolKey);
-  if (!pool) ed.focusPool = name;
+// ---------- groups ----------
+function newEmptyGroup(pool) {
+  const group = newGroupName();
+  empties().push({ pool, group });
+  ed.focusName = `group:${group}`;
   touch();
   ed.rerender();
 }
-// A group out of its pool: its questions stay where they are, in their material's box
-function takeOutGroup(pool, group) {
-  const list = groupOf({ pool, group });
-  // after the pool's last question, so the pool stays in one piece
-  const qs = ed.quiz.questions;
-  let last = -1;
-  qs.forEach((x, k) => { if (x.pool === pool && !list.includes(x)) last = k; });
-  for (const x of list) { delete x.pool; delete x.group; }
-  clampPool(pool);
-  for (const x of list) { const from = qs.indexOf(x); if (last > from) relocate(from, last); }
+function removeEmptyGroup(group) { dropEmpty(group); touch(); ed.rerender(); }
+// A new name for a group (or a pool): letters, digits, - and _, not already used. The reason when it can't be.
+function rename(kind, from, to) {
+  if (!to || to === from) return null;
+  if (kind === 'pool') {
+    if (poolNames().includes(to)) return `There's already a pool called ${to}.`;
+    for (const x of membersOf(from)) x.pool = to;
+    for (const g of empties()) if (g.pool === from) g.pool = to;
+    const pools = Object.assign({}, ed.quiz.pools);
+    if (pools[from] != null) { pools[to] = pools[from]; delete pools[from]; }
+    ed.quiz.pools = pools;
+  } else {
+    if (groupNames().has(to)) return `There's already a group called ${to}.`;
+    for (const x of qs()) if (x.group === from) x.group = to;
+    for (const g of empties()) if (g.group === from) g.group = to;
+  }
+  touch();
+  return null;
+}
+// A group's shared material: a new one for all its questions, or none
+function addMaterial() {
+  ed.quiz.shared = ed.quiz.shared || [];
+  let n = ed.quiz.shared.length + 1;
+  while (ed.quiz.shared.some((m) => m.id === `s${n}`)) n++;
+  ed.quiz.shared.push({ id: `s${n}`, title: '', text: '' });
+  return `s${n}`;
+}
+function addGroupMaterial(pool, group) {
+  const id = addMaterial();
+  for (const x of membersOfGroup(pool, group)) { const rest = [].concat(x.shared || []); x.shared = rest.length ? [id, ...rest].slice(0, 3) : id; }
+  ed.editMaterial = id;
   touch();
   ed.rerender();
 }
-// A copy of a group, after it: its questions and its shared material, to write the next case from
+function removeGroupMaterial(pool, group) {
+  const members = membersOfGroup(pool, group);
+  const id = firstShared(members[0]);
+  for (const x of members) dropMaterial(x, id);
+  touch();
+  ed.rerender();
+}
+// A copy of a group, right after it: its questions (new ids) and its shared material
 function copyGroup(pool, group) {
-  const list = groupOf({ pool, group });
-  const qs = ed.quiz.questions;
+  const list = membersOfGroup(pool, group);
+  const all = qs();
   const m = materialOf(firstShared(list[0]));
   let copy = null;
   if (m) {
@@ -179,80 +317,98 @@ function copyGroup(pool, group) {
     copy = Object.assign(JSON.parse(JSON.stringify(m)), { id: `s${n}`, title: m.title ? `${m.title} (copy)` : '' });
     ed.quiz.shared.push(copy);
   }
-  const id = newGroupId(copy && copy.id);
-  const at = qs.indexOf(list[list.length - 1]) + 1;
-  let n = qs.length + 1;
+  const name = newGroupName(`${group}-copy`);
+  const at = all.indexOf(list[list.length - 1]) + 1;
+  let n = all.length + 1;
   const fresh = list.map((x) => {
     const y = JSON.parse(JSON.stringify(x));
-    while (qs.some((z) => z.id === `q${n}`)) n++;
+    while (all.some((z) => z.id === `q${n}`)) n++;
     y.id = `q${n++}`;
-    y.group = id;
+    y.group = name;
     if (copy) { const ids = [].concat(y.shared).map((s) => (s === m.id ? copy.id : s)); y.shared = ids.length === 1 ? ids[0] : ids; }
     return y;
   });
   for (const d of ed.quiz.sections) if (d.at >= at) d.at += fresh.length;
-  qs.splice(at, 0, ...fresh);
-  if (copy) ed.editMaterial = copy.id;
+  all.splice(at, 0, ...fresh);
   touch();
-  ed.sel = at;
   ed.rerender();
 }
-function newPoolName() {
-  const used = new Set(poolNames());
-  return 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('').find((c) => !used.has(c)) || `P${used.size + 1}`;
+// Its questions stay in the pool, each on its own
+function ungroup(pool, group) {
+  for (const x of membersOfGroup(pool, group)) delete x.group;
+  touch();
+  ed.rerender();
+}
+// Its questions go back to the main list, after the pool's last question (they keep their shared material)
+function takeOutGroup(pool, group) {
+  const list = membersOfGroup(pool, group);
+  const rest = membersOf(pool).filter((x) => !list.includes(x));
+  for (const x of list) { delete x.pool; delete x.group; }
+  clampPool(pool);
+  if (rest.length) for (const x of list.slice().reverse()) placeBy(x, rest[rest.length - 1], true);
+  touch();
+  ed.rerender();
+}
+function breakUp(name) {
+  for (const x of membersOf(name)) { delete x.pool; delete x.group; }
+  if (ed.quiz.pools) delete ed.quiz.pools[name];
+  touch();
+  ed.rerender();
+}
+// The questions in a shared material's box become a group: of a pool there is, or of a new one
+const caseOf = (id) => qs().filter((x) => !x.pool && firstShared(x) === id);
+function addCase(id, pool) {
+  const list = caseOf(id);
+  if (!list.length) return;
+  const name = pool || newPoolName();
+  const group = newGroupName(id);
+  for (const x of list) { x.pool = name; x.group = group; }
+  openPool(name);
+  if (pool) gather(list, (x) => x.pool || null);
+  else ed.focusName = `pool:${name}`;
+  touch();
+  ed.rerender();
 }
 
-// ---------- shared material ----------
-// what a question's material goes with: its group's questions, an (ungrouped) pool's, or it alone
-const withPool = (q) => (q.group ? groupOf(q) : q.pool ? membersOf(q.pool) : [q]);
+// ---------- shared material from a question's ⋯ ----------
+// what a question's material goes with: its group, a pool sitting in a material's box, or the question alone
+const withPool = (q) => (q.group ? groupOf(q) : q.pool && !ownMaterials(q.pool) ? membersOf(q.pool) : [q]);
 function useMaterial(q, id) {
   const group = withPool(q);
   const first = ![].concat(q.shared || []).length;
   for (const x of group) { const list = [].concat(x.shared || []); x.shared = list.length ? [...new Set([...list, id])] : id; }
-  if (first && !q.group) gather(group, firstShared); // a group's questions stay in their group
+  if (first && !q.group && !(q.pool && ownMaterials(q.pool))) gather(group, firstShared); // groups, and questions in a pool's own boxes, stay where they are
   done(q);
-}
-// a new, empty shared material: its id
-function addMaterial() {
-  ed.quiz.shared = ed.quiz.shared || [];
-  let n = ed.quiz.shared.length + 1;
-  while (ed.quiz.shared.some((m) => m.id === `s${n}`)) n++;
-  ed.quiz.shared.push({ id: `s${n}`, title: '', text: '' });
-  return `s${n}`;
 }
 function newMaterial(q) {
   ed.editMaterial = addMaterial();
   useMaterial(q, ed.editMaterial);
-}
-function dropMaterial(x, id) {
-  const list = [].concat(x.shared || []).filter((y) => y !== id);
-  if (!list.length) delete x.shared; else x.shared = list.length === 1 ? list[0] : list;
 }
 function stopMaterial(q, id) {
   for (const x of withPool(q)) dropMaterial(x, id);
   done(q);
 }
 async function removeMaterial(m) {
-  const users = ed.quiz.questions.filter((x) => [].concat(x.shared || []).includes(m.id));
-  if (!(await window.BQAsk.confirm({ title: `Remove ${titleOf(m)}?`, text: users.length ? `Its ${plural(users.length, 'question')} stay, without it.` : null, ok: 'Remove', danger: true }))) return;
-  for (const x of users) { const list = [].concat(x.shared).filter((y) => y !== m.id); if (!list.length) delete x.shared; else x.shared = list.length === 1 ? list[0] : list; }
+  const list = qs().filter((x) => [].concat(x.shared || []).includes(m.id));
+  if (!(await window.BQAsk.confirm({ title: `Remove ${titleOf(m)}?`, text: list.length ? `Its ${plural(list.length, 'question')} stay, without it.` : null, ok: 'Remove', danger: true }))) return;
+  for (const x of list) dropMaterial(x, m.id);
   ed.quiz.shared = ed.quiz.shared.filter((x) => x !== m);
   touch();
   ed.rerender();
 }
 
-// ---------- a question's ⋯ menu: into and out of boxes ----------
+// ---------- a question's ⋯ menu: where it can go, and its material ----------
 function menuItems(q, then) {
   const go = (fn) => () => { fn(); then(); };
   const items = [];
-  if (q.pool) items.push({ text: `Take out of pool ${q.pool}`, onclick: go(() => leavePool(q)) });
-  else {
-    for (const p of poolNames()) {
-      if (!grouped(p)) items.push({ text: `Add to pool ${p}`, onclick: go(() => joinPool(q, p)) });
-      else for (const g of groupsOf(p)) items.push({ text: `Add to group ${groupTitle(p, g)}`, onclick: go(() => joinGroup(q, p, g)) });
-    }
-    items.push({ text: 'New pool', onclick: go(() => newPool(q)) });
+  if (q.pool) items.push({ text: `Take out of pool ${q.pool}`, onclick: go(() => toMain(q)) });
+  if (q.group) items.push({ text: `Take out of group ${q.group}`, onclick: go(() => outOfGroup(q)) });
+  for (const p of poolNames()) {
+    if (q.pool !== p) items.push({ text: `Add to pool ${p}`, onclick: go(() => toPool(q, p)) });
+    for (const g of groupsOf(p)) if (q.group !== g) items.push({ text: `Add to group ${g}`, onclick: go(() => toGroup(q, p, g)) });
+    items.push({ text: `New group in pool ${p}`, onclick: go(() => toNewGroup(q, p)) });
   }
+  if (!q.pool) items.push({ text: 'New pool', onclick: go(() => newPool(q)) });
   const using = [].concat(q.shared || []);
   for (const id of using) { const m = materialOf(id); if (m) items.push({ text: `Stop using ${titleOf(m)}`, onclick: go(() => stopMaterial(q, id)) }); }
   if (using.length < 3) {
@@ -261,179 +417,29 @@ function menuItems(q, then) {
   }
   return items;
 }
-// One step up or down at a box's edge crosses it, as at a section's: the question leaves its box (a pool's
-// first, then its material's), or joins the box it's next to, and stays where it is. True when it did.
+// One step up or down (Alt+Shift+arrows, or Move up and down) at a box's edge crosses it, as at a section's:
+// the question leaves its box, or joins the box it's next to, and stays where it is. True when it did.
 function crossEdge(q, from, to) {
   if (Math.abs(to - from) !== 1) return false;
-  const other = ed.quiz.questions[to];
+  const other = qs()[to];
   if (!other) return false;
-  // a group's edge: into the next group of its pool, or out of the pool; or into the group it's next to
-  if (q.group && other.group && other.pool === q.pool && other.group !== q.group) { intoGroupOf(q, other); return true; }
-  if (q.group && (other.group !== q.group || other.pool !== q.pool)) { outOfGroup(q); return true; }
-  if (!q.pool && other.group) { intoGroupOf(q, other); return true; }
-  if (q.pool && other.pool !== q.pool) {
-    const name = q.pool;
-    delete q.pool;
-    clampPool(name);
+  if (q.group) {
+    if (other.pool === q.pool && other.group === q.group) return false; // inside its group: they swap
+    if (other.group) intoGroup(q, other.pool, other.group); // into the group it's next to
+    else if (other.pool === q.pool) leaveGroup(q); // on its own in its pool
+    else outOfPool(q);
     return true;
   }
+  if (other.group && (!q.pool || other.pool === q.pool)) { intoGroup(q, other.pool, other.group); return true; }
+  if (q.pool && other.pool !== q.pool) { outOfPool(q); return true; }
   if (!q.pool && firstShared(q) && firstShared(other) !== firstShared(q)) { dropMaterial(q, firstShared(q)); return true; }
   if (!q.pool && firstShared(other) && firstShared(q) !== firstShared(other)) { q.shared = firstShared(other); return true; }
-  if (!q.pool && other.pool && !other.group && firstShared(q) === firstShared(other)) {
-    q.pool = other.pool;
-    q.points = other.points;
-    return true;
-  }
+  if (!q.pool && other.pool && firstShared(q) === firstShared(other)) { intoPool(q, other.pool); return true; }
   return false;
 }
-// After a question is dragged: between two of a box's questions it joins that box; away from the rest of
-// its own, it leaves.
-function settle(q) {
-  const qs = ed.quiz.questions;
-  const i = qs.indexOf(q);
-  const prev = qs[i - 1];
-  const next = qs[i + 1];
-  const pools = ed.quiz.pools || {};
-  const sameGroup = (x) => x && x.group && x.group === q.group && x.pool === q.pool;
-  // between two of a group's questions: it joins the group
-  if (prev && next && prev.group && prev.group === next.group && prev.pool === next.pool) { if (!sameGroup(prev)) intoGroupOf(q, prev); return; }
-  if (q.group) {
-    if (sameGroup(prev) || sameGroup(next)) return;
-    // between two groups of its pool: the one before; away from them all: out of the pool
-    const near = [prev, next].find((x) => x && x.group && x.pool === q.pool);
-    if (near) intoGroupOf(q, near);
-    else if (groupOf(q).length > 1) outOfGroup(q);
-    return;
-  }
-  if (q.pool && (!prev || prev.pool !== q.pool) && (!next || next.pool !== q.pool) && membersOf(q.pool).length > 1) {
-    const name = q.pool;
-    delete q.pool;
-    if (pools[name] > membersOf(name).length) pools[name] = membersOf(name).length;
-  } else if (!q.pool && prev && next && prev.pool && prev.pool === next.pool && !prev.group) {
-    q.pool = prev.pool;
-    q.points = prev.points;
-  }
-  const s = firstShared(q);
-  const users = (id) => qs.filter((x) => firstShared(x) === id).length;
-  if (s && !q.pool && (!prev || firstShared(prev) !== s) && (!next || firstShared(next) !== s) && users(s) > 1) dropMaterial(q, s);
-  else if (!s && prev && next && firstShared(prev) && firstShared(prev) === firstShared(next)) q.shared = firstShared(prev);
-}
 
-// ---------- the boxes ----------
-const KINDS = { pool: [ICONS.pool, 'Pool'], material: [ICONS.material, 'Shared material'], group: [ICONS.group, 'Group'] };
-const kindLabel = (kind) => h('span', { class: 'qe-group-kind' }, icon(KINDS[kind][0], 18), KINDS[kind][1]);
-const numBox = (value, label, attrs, on) => {
-  const el = h('input', Object.assign({ class: 'input t-points qe-group-num', type: 'number', value: String(value), 'aria-label': label }, attrs));
-  el.addEventListener('input', () => { on(el.value); touch(); });
-  return el;
+export {
+  NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf,
+  hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, offPick, picksOf, poolNames, poolProblem, removeEmptyGroup,
+  removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,
 };
-// A pool's box: its heading, then its questions, or its groups' boxes (the list the caller fills)
-function poolBox(name, list) {
-  const members = membersOf(name);
-  const cases = grouped(name);
-  const units = unitCount(name);
-  const nameBox = h('input', { class: 'input qe-group-name', value: name, 'aria-label': 'Pool name', maxlength: '40', spellcheck: 'false', autocomplete: 'off' });
-  nameBox.addEventListener('input', () => { nameBox.value = nameBox.value.replace(POOL_NAME, '-'); nameBox.setCustomValidity(''); });
-  nameBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); nameBox.blur(); } else if (e.key === 'Escape') { nameBox.value = name; nameBox.blur(); } });
-  nameBox.addEventListener('change', () => {
-    const to = nameBox.value.replace(/^-+|-+$/g, '');
-    if (!to || to === name) { nameBox.value = name; return; }
-    if (poolNames().includes(to)) { nameBox.setCustomValidity(`There's already a pool called ${to}.`); nameBox.reportValidity(); nameBox.value = name; return; }
-    for (const x of members) x.pool = to;
-    const pools = Object.assign({}, ed.quiz.pools);
-    if (pools[name] != null) { pools[to] = pools[name]; delete pools[name]; }
-    ed.quiz.pools = pools;
-    touch();
-    ed.rerender();
-  });
-  const each = Math.min(units, (ed.quiz.pools || {})[name] || 1);
-  const count = numBox(each, cases ? 'Groups each student gets' : 'Questions each student gets', { min: '1', max: String(units), step: '1' }, (v) => {
-    ed.quiz.pools = Object.assign({}, ed.quiz.pools, { [name]: Math.max(1, Math.min(units, Math.round(Number(v)) || 1)) });
-  });
-  count.addEventListener('change', () => { count.value = String((ed.quiz.pools || {})[name] || 1); });
-  // a pool of groups: each group's points are its questions' (each row says its own)
-  const pts = cases ? null : numBox(members[0] ? members[0].points : 1, 'Points for each question in the pool', { min: '0.5', step: '0.5' }, (v) => { for (const x of members) x.points = Number(v); });
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox, h('span', { class: 'qe-grow' }),
-    h('label', { class: 'qe-group-set' }, 'Each student gets', count, cases ? `of ${plural(units, 'group')}` : `of ${members.length}`),
-    pts ? h('label', { class: 'qe-group-set' }, pts, 'pt each') : null,
-    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Break up pool', onclick: () => { breakUp(name); ed.rerender(); } }]));
-  if (ed.focusPool === name) { ed.focusPool = null; requestAnimationFrame(() => { nameBox.focus(); nameBox.select(); }); }
-  return h('li', { class: `qe-group qe-pool-box${cases ? ' qe-cases' : ''}`, 'data-pool': name, 'aria-label': `Pool ${name}` }, head, list);
-}
-// A shared material's title, and the material as students read it (a click edits it)
-function materialParts(m) {
-  const id = m.id;
-  const title = h('input', { class: 'input qe-group-name qe-group-title', value: m.title || '', placeholder: `Shared material ${(ed.quiz.shared || []).indexOf(m) + 1}`, 'aria-label': 'Shared material title', maxlength: '120' });
-  title.addEventListener('input', () => { m.title = title.value; touch(); });
-  const file = h('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml' });
-  file.addEventListener('change', () => { addImage(m, file.files[0]); file.value = ''; }); // the same file can be picked again
-  const editing = ed.editMaterial === id || (!(m.text || '').trim() && !m.image);
-  let body;
-  if (editing) {
-    const text = area(null, m.text, (v) => { m.text = v; }, { rows: 5, placeholder: 'The case, passage or code these questions use. Markdown works.', 'aria-label': `${titleOf(m)}: text` });
-    const takeImage = (files, e) => { const f = [...(files || [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); if (m.image) addInlineImage(text, f); else addImage(m, f); } };
-    text.addEventListener('paste', (e) => takeImage(e.clipboardData && e.clipboardData.files, e));
-    text.addEventListener('drop', (e) => takeImage(e.dataTransfer && e.dataTransfer.files, e));
-    const doneBtn = h('button', { class: 'btn small', type: 'button', text: 'Done', onclick: () => { ed.editMaterial = null; ed.rerender(); } });
-    body = h('div', { class: 'qe-group-material qe-stack' }, text,
-      m.image ? imageEditor(m, file) : null,
-      h('div', { class: 'qe-line' }, m.image ? null : h('button', { class: 'btn small', type: 'button', text: 'Add image', onclick: () => file.click() }), doneBtn), file);
-    if (ed.editMaterial === id) requestAnimationFrame(() => { grow(text); if (!(m.text || '').trim()) text.focus(); });
-  } else {
-    const view = h('button', { class: 'qe-group-material qe-pview prompt', type: 'button', 'aria-label': `Edit ${titleOf(m)}`, onclick: () => { ed.editMaterial = id; ed.rerender(); const t = ed.pane.querySelector(`.qe-group[data-material="${id}"] textarea`); if (t) t.focus(); } });
-    const md = window.BQ && window.BQ.md;
-    if (m.image) view.append(h('img', { class: 'qe-group-img', src: assetSrc(m.image), alt: m.imageAlt || '' }));
-    view.append(md ? md.render(m.text || '', { lang: ed.quiz.language, assetUrl: assetSrc }) : m.text || '');
-    colorIn(view);
-    body = view;
-  }
-  return { title, body };
-}
-// Shared material's box: its heading, the material, its questions
-function materialBox(id, list) {
-  const m = materialOf(id);
-  if (!m) return h('li', { class: 'qe-group' }, list);
-  const users = ed.quiz.questions.filter((x) => firstShared(x) === id).length;
-  const { title, body } = materialParts(m);
-  // its questions as a group of a pool, which picks whole groups (one in a pool of single questions can't be)
-  const pools = poolNames().filter(grouped);
-  const loose = caseOf(id).length;
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('material'), title, h('span', { class: 'qe-grow' }),
-    h('span', { class: 'qe-group-count', text: plural(users, 'question') }),
-    moreMenu(`More for ${titleOf(m)}`, `qe-material-${id}`, [
-      ...(loose ? pools.map((p) => ({ text: `Add as a group to pool ${p}`, onclick: () => addCase(id, p) })) : []),
-      loose ? { text: 'New pool of groups', onclick: () => addCase(id, null) } : null,
-      { text: 'Remove from quiz', danger: true, onclick: () => removeMaterial(m) },
-    ].filter(Boolean)));
-  return h('li', { class: 'qe-group qe-material-box', 'data-material': id, 'aria-label': titleOf(m) }, head, body, list);
-}
-// A group's box, in its pool's: the shared material its questions use (its title heads the box), then
-// its questions
-function groupBox(pool, group, list) {
-  const members = groupOf({ pool, group });
-  const m = materialOf(firstShared(members[0]));
-  const parts = m ? materialParts(m) : null;
-  const set = (id) => { for (const x of members) { if (id) x.shared = id; else dropMaterial(x, m.id); } touch(); ed.rerender(); };
-  const items = [
-    ...(m ? [{ text: `Stop using ${titleOf(m)}`, onclick: () => set(null) }]
-      : [...(ed.quiz.shared || []).map((x) => ({ text: `Use ${titleOf(x)}`, onclick: () => set(x.id) })),
-        { text: 'New shared material', onclick: () => { ed.editMaterial = addMaterial(); set(ed.editMaterial); } }]),
-    { text: 'Copy group', onclick: () => copyGroup(pool, group) },
-    { text: `Take out of pool ${pool}`, onclick: () => takeOutGroup(pool, group) },
-  ];
-  const label = groupTitle(pool, group);
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), parts ? parts.title : null, h('span', { class: 'qe-grow' }),
-    h('span', { class: 'qe-group-count', text: `${plural(members.length, 'question')}, ${plural(groupPoints(members), 'point')}` }),
-    moreMenu(`More for group ${label}`, `qe-group-${pool}-${group}`, items));
-  return h('li', { class: 'qe-group qe-group-box', 'data-group': group, 'data-material': m ? m.id : null, 'aria-label': `Group ${label}` }, head, parts ? parts.body : null, list);
-}
-
-// On a row: the other materials a question uses (its box shows the first)
-function rowNote(q) {
-  const ids = [].concat(q.shared || []);
-  const rest = ids.slice(1).map(materialOf).filter(Boolean);
-  if (!rest.length) return null;
-  return h('span', { class: 'qe-row-note', text: `Also uses ${rest.map(titleOf).join(', ')}` });
-}
-
-export { crossEdge, firstShared, groupBox, groupOf, groupPoints, groupTitle, materialBox, menuItems, poolBox, rowNote, settle };

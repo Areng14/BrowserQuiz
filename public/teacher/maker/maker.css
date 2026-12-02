@@ -375,6 +375,22 @@ button.qe-group-material:focus-visible { outline: 2px solid var(--accent); outli
 div.qe-group-material { padding: 12px; }
 .qe-group-img { display: block; max-width: 100%; max-height: 240px; margin-bottom: 10px; }
 .qe-row-note { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
+/* a group in its pool: a white box in the pool's grey one; its shared material in a grey box of its own */
+.qe-pool-box { scroll-margin-top: 96px; }
+.qe-group.qe-group-box { background: var(--bg); }
+.qe-group-mat { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 8px 8px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
+.qe-group-warn { margin: -4px 0 0; padding-left: 8px; font-size: 14px; color: var(--bad); }
+.qe-group-hint { margin: 0; padding: 12px; font-size: 14px; color: var(--ink-2); text-align: center; border: 1px dashed var(--line); border-radius: 8px; }
+.qe-narrow-only { display: none; }
+.qe-new-group { display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 48px; font: 600 14px var(--font); color: var(--ink-2); background: none; border: 2px dashed color-mix(in srgb, var(--ink-2) 40%, var(--line)); border-radius: 10px; cursor: pointer; }
+.qe-new-group:hover { color: var(--accent); border-color: var(--accent); }
+.qe-new-group:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* where a dragged question lands: the box it goes into, in the accent colour, and a line where */
+.qe-group.qe-drop-in, .qe-new-group.qe-drop-in { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--soft)); box-shadow: inset 0 0 0 1px var(--accent); }
+.qe-new-group.qe-drop-in { color: var(--accent); }
+.qe-group.qe-drop-after { box-shadow: 0 3px 0 var(--accent); }
+.qe-group.qe-drop-before { box-shadow: 0 -3px 0 var(--accent); }
+.qe-group.qe-drop-in.qe-drop-after { box-shadow: inset 0 0 0 1px var(--accent), 0 3px 0 var(--accent); }
 @media (max-width: 700px) {
   /* the kind on its own line, then the name with ⋯ beside it, then the pool's numbers */
   .qe-group-kind { flex-basis: 100%; }
@@ -383,7 +399,9 @@ div.qe-group-material { padding: 12px; }
   .qe-group-head > :is(.qe-group-set, .qe-group-count) { order: 2; }
   .qe-group-head .input.qe-group-name, .qe-group-head .input.qe-group-title { flex: 1 1 160px; width: auto; min-width: 0; height: 40px; min-height: 40px; }
   .qe-group-head .input.qe-group-num { height: 40px; min-height: 40px; }
+  .qe-group-head .btn.t-menu-btn { width: 40px; height: 40px; min-height: 40px; } /* as tall as the name beside it */
 }
+@media (max-width: 560px) { .qe-wide { display: none; } .qe-narrow-only { display: inline; } }
 
 /* ---------- code boxes colored as they're typed (colors.js) ---------- */
 .qe-hl { position: relative; }

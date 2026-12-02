@@ -52,10 +52,41 @@ function codeKeys(el) {
     }
   });
 }
+// The page scrolls while something is dragged near its top or bottom edge (a long quiz). top(): where the
+// visible area starts, under a sticky bar.
+const edge = { on: false, y: -1, top: () => 0, frame: 0, unmark: null };
+// over nothing that takes the drop (a gap between boxes): nothing is marked, since nothing would happen
+window.addEventListener('dragover', (e) => { edge.y = e.clientY; if (edge.on && !e.qeDone && edge.unmark) edge.unmark(); });
+function edgeScroll(on, top) {
+  edge.on = on;
+  edge.y = -1;
+  if (top) edge.top = top;
+  cancelAnimationFrame(edge.frame);
+  if (!on) return;
+  const step = () => {
+    if (!edge.on) return;
+    const zone = 72;
+    const t = edge.top();
+    let dy = 0;
+    if (edge.y >= 0 && edge.y < t + zone) dy = -Math.ceil((t + zone - edge.y) / 4);
+    else if (edge.y > innerHeight - zone) dy = Math.ceil((edge.y - (innerHeight - zone)) / 4);
+    if (dy) window.scrollBy(0, Math.max(-24, Math.min(24, dy)));
+    edge.frame = requestAnimationFrame(step);
+  };
+  edge.frame = requestAnimationFrame(step);
+}
 // Drag rows to reorder. With handleOf, a row only drags by its handle, so text in it still selects.
-function sortable(rows, onMove, handleOf) {
+// opts, for rows in boxes (the question list): zones are boxes a row can be dropped on anywhere that isn't
+// another row (onZone(from, zone)); boxOf(row) is the box a row is in, and endOf(zone) the row or box a drop
+// on that zone lands after, both shown while dragging. onMove(from, to, { at, after }) also says which row it
+// was dropped by. top() turns on scrolling at the page's edges.
+function sortable(rows, onMove, handleOf, opts = {}) {
   let from = -1;
-  const clear = () => rows.forEach((r) => r.classList.remove('qe-drop-before', 'qe-drop-after', 'qe-dragging'));
+  const zones = opts.zones || [];
+  const marked = [];
+  const unmark = () => { for (const el of marked.splice(0)) el.classList.remove('qe-drop-before', 'qe-drop-after', 'qe-drop-in'); };
+  const mark = (el, cls) => { if (el) { el.classList.add(cls); marked.push(el); } };
+  const clear = () => { unmark(); rows.forEach((r) => r.classList.remove('qe-dragging')); if (opts.top) edgeScroll(false); };
   const after = (row, e) => { const r = row.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
   rows.forEach((row, i) => {
     const handle = handleOf && handleOf(row);
@@ -66,26 +97,50 @@ function sortable(rows, onMove, handleOf) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(i + 1));
       row.classList.add('qe-dragging');
+      if (opts.top) { edgeScroll(true, opts.top); edge.unmark = unmark; }
     });
     row.addEventListener('dragend', (e) => { if (e.target !== row) return; from = -1; clear(); if (handle) row.draggable = false; });
     row.addEventListener('dragover', (e) => {
-      if (from < 0) return;
+      if (from < 0 || e.qeDone) return;
+      e.qeDone = true; // the boxes around it leave it to the row
       e.preventDefault();
-      const a = after(row, e);
-      rows.forEach((r) => r.classList.remove('qe-drop-before', 'qe-drop-after'));
-      row.classList.add(a ? 'qe-drop-after' : 'qe-drop-before');
+      unmark();
+      if (i === from) return;
+      mark(row, after(row, e) ? 'qe-drop-after' : 'qe-drop-before');
+      if (opts.boxOf) mark(opts.boxOf(row), 'qe-drop-in');
     });
     row.addEventListener('drop', (e) => {
-      if (from < 0) return;
+      if (from < 0 || e.qeDone) return;
+      e.qeDone = true;
       e.preventDefault();
-      let to = i + (after(row, e) ? 1 : 0);
+      const a = after(row, e);
+      let to = i + (a ? 1 : 0);
       if (from < to) to--;
       const f = from;
       from = -1;
       clear();
-      if (to !== f) onMove(f, to);
+      if (i !== f) onMove(f, to, { at: i, after: a });
     });
   });
+  for (const zone of zones) {
+    zone.addEventListener('dragover', (e) => {
+      if (from < 0 || e.qeDone) return;
+      e.qeDone = true; // the innermost box takes it
+      e.preventDefault();
+      unmark();
+      mark(zone, 'qe-drop-in');
+      if (opts.endOf) mark(opts.endOf(zone), 'qe-drop-after');
+    });
+    zone.addEventListener('drop', (e) => {
+      if (from < 0 || e.qeDone) return;
+      e.qeDone = true;
+      e.preventDefault();
+      const f = from;
+      from = -1;
+      clear();
+      opts.onZone(f, zone);
+    });
+  }
 }
 const snippet = (md) => String(md || '').replace(/```[\w+#-]*(?:[ \t]+(?:blocks|text)\b)?/gi, ' ').replace(/[`*]/g, '').replace(/\s+/g, ' ').trim().slice(0, 90);
 

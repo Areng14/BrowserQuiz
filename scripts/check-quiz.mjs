@@ -103,14 +103,17 @@ const count = (t) => quiz.questions.filter((q) => q.type === t).length;
 const total = quiz.questions.reduce((s, q) => s + q.points, 0);
 console.log(`${quiz.title}: ${quiz.questions.length} questions, ${total} points${quiz.timeLimitMin ? `, ${quiz.timeLimitMin} min` : ', no time limit'}`);
 console.log(`  ${['single', 'multi', 'text', 'math', 'graph', 'code', 'output', 'trace', 'fill', 'essay'].filter((t) => count(t)).map((t) => `${t} ${count(t)}`).join(', ')}, images ${parsed.assets.size}`);
-// what each student gets from each pool: some of its questions, or some of its groups (pools.js)
+// what each student gets from each pool: some of its picks, each a question on its own or a group (pools.js)
 const { unitsOf, perStudent } = require('../server/src/pools.js');
 const pts = (n) => `${n} point${n === 1 ? '' : 's'}`;
 for (const [name, units] of unitsOf(quiz)) {
   const k = quiz.pools[name];
-  console.log(units[0].group
+  const groups = units.filter((u) => u.group);
+  console.log(groups.length === units.length
     ? `  pool ${name}: each student gets ${k} of ${units.length} groups (${units.map((u) => u.group).join(', ')}), ${units[0].ids.length} questions and ${pts(units[0].points)} each`
-    : `  pool ${name}: each student gets ${k} of ${units.length} questions, ${pts(units[0].points)} each`);
+    : groups.length
+      ? `  pool ${name}: each student gets ${k} of ${units.length} picks (groups ${groups.map((u) => u.group).join(', ')}, and ${units.length - groups.length} questions on their own), ${pts(units[0].points)} each`
+      : `  pool ${name}: each student gets ${k} of ${units.length} questions, ${pts(units[0].points)} each`);
 }
 if (quiz.pools) { const each = perStudent(quiz); console.log(`  each student: ${each.count} questions, ${pts(each.points)}`); }
 for (const q of quiz.questions) {

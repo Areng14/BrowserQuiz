@@ -287,8 +287,8 @@ function shuffle(arr) {
 // Shuffle questions only within each part (same-type run) so the directions still line up. Questions
 // next to each other that use the same shared material move together, in their order, and so do a group's.
 // With question pools, each pool's picks are made first (pools.js): the questions left out aren't in this
-// student's quiz at all. A pool of groups is shuffled on its own, group by group, so its groups stay where the
-// pool sits.
+// student's quiz at all. A pool with groups is shuffled on its own, pick by pick (a group, or a question on its
+// own), so its groups stay where the pool sits.
 function makeLayout(quiz) {
   const skip = Pools.leftOut(quiz, shuffle);
   const order = [];
@@ -304,14 +304,14 @@ function makeLayout(quiz) {
     order.push(...(quiz.shuffleQuestions ? shuffle(blocks) : blocks).flatMap((b) => b.ids));
     run = [];
   };
-  const casePool = (qq) => (qq && qq.group ? qq.pool : null);
+  const casePool = Pools.groupedPoolOf(quiz);
   const sectionStart = new Set((quiz.sections || []).map((sec) => sec.before));
   let prev = null; // the last question this student has
   let newSection = false; // a section started since it (maybe on a question a pool left out)
   for (const qq of quiz.questions) {
     if (sectionStart.has(qq.id)) newSection = true;
     if (skip.has(qq.id)) continue;
-    // shuffling stays inside a section; a pool of groups shuffles its groups, whatever their questions' types
+    // shuffling stays inside a section; a pool with groups shuffles its picks, whatever their questions' types
     const sameCases = casePool(qq) && casePool(prev) === casePool(qq);
     if (run.length && ((prev.type !== qq.type && !sameCases) || newSection || casePool(prev) !== casePool(qq))) flush();
     run.push(qq.id);

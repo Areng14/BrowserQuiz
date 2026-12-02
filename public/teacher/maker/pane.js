@@ -9,7 +9,8 @@ import { grow, sortable } from './editing.js';
 import { FORMS, FORM_TIP, M, VAR_TYPES, answersOf, area, card, check, field, graphShapes, input, problemsOf, touch, typeset } from './core.js';
 import { valuesEditor, withValues } from './values.js';
 import { acceptedEditor } from './answers.js';
-import { firstShared, groupBox, materialBox, menuItems, poolBox } from './groups.js';
+import { firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
+import { groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
 
 // Done: what's open goes back to being a row
@@ -19,7 +20,7 @@ import { promptEditor, rubricEditor } from './prompt.js';
 import { fillEditor, outputEditor, traceEditor } from './code.js';
 import { fillTestsEditor, solutionEditor } from './codeq.js';
 import { aiCard } from './fromai.js';
-import { addQuestion, closeOpen, duplicate, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen } from './outline.js';
+import { addQuestion, closeOpen, dropOnBox, duplicate, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen } from './outline.js';
 import { showQuizEditor } from './main.js';
 
 // ---------- the open question ----------
@@ -40,7 +41,7 @@ function questionPane(q, i) {
     h('span', { class: 'qe-grip', title: 'Drag to move', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
     h('h2', { class: 'qe-n' }, h('span', { class: 'qe-sr', text: 'Question ' }), String(i + 1)),
     h('span', { class: 'qe-type' }, icon(ICONS[q.type], 18), type),
-    h('label', { class: 'qe-pts' }, 'Points', input(q, q.points, (v) => { q.points = Number(v); if (q.pool && !q.group) for (const x of ed.quiz.questions) if (x.pool === q.pool) x.points = q.points; }, { type: 'number', min: '0.5', step: '0.5', class: 'input t-points' })),
+    h('label', { class: 'qe-pts' }, 'Points', input(q, q.points, (v) => { q.points = Number(v); if (q.pool && !q.group && !hasGroups(q.pool)) for (const x of ed.quiz.questions) if (x.pool === q.pool) x.points = q.points; }, { type: 'number', min: '0.5', step: '0.5', class: 'input t-points' })),
     h('span', { class: 'qe-grow' }),
     // Duplicate in view; moving (also by dragging in the list, or Alt+Shift+arrows) and Delete under ⋯
     h('button', { class: 'btn small qe-act', type: 'button', onclick: () => duplicate(i) }, icon(ICONS.copy, 15), 'Duplicate'),
@@ -323,36 +324,50 @@ function renderPane() {
   ed.parts = [];
   let part = null;
   // Questions using the same shared material go in its box, and a pool's in its own box, inside the
-  // material's when its questions use one (groups.js). Each box lasts while the questions keep its key.
-  // A pool of groups is the other way round: the pool's box holds a box for each group, with its material.
-  let mat = null; // { id, list }
-  let pool = null; // { name, list, cases }
-  let grp = null; // { key, list }
-  const into = () => (grp || pool || mat || { list: kids }).list;
+  // material's when its questions use one (groups.js, boxes.js). Each box lasts while the questions keep its key.
+  // A pool with groups is the other way round: its box holds a box for each group, with the group's material,
+  // and its questions on their own (in a box of their material, if they have one). So does a pool whose
+  // questions use different materials.
+  let mat = null; // { id, list }: a material's box in the main list
+  let pool = null; // { name, list, mixed }
+  let grp = null; // { key, list }: a group's box in its pool's
+  let imat = null; // { id, list }: a material's box in a pool's
+  const into = () => (grp || imat || pool || mat || { list: kids }).list;
   const listEl = () => { const ol = h('ol', { class: 'qe-group-list' }); return [ol, { push: (el) => ol.append(el) }]; };
-  const casesOf = (x) => (x && x.pool && x.group ? x.pool : null);
+  const mixedOf = (x) => !!(x && x.pool && hasGroups(x.pool));
+  const lastBox = new Map(); // pool -> its last box, where its empty groups and New group go
   qs.forEach((q, i) => {
     const k = ed.quiz.sections.findIndex((d) => d.at === i);
-    const inCases = casesOf(q);
-    const s = inCases ? null : firstShared(q);
-    if (k >= 0 || (mat && mat.id !== s)) { mat = null; pool = null; }
-    if (pool && (pool.name !== q.pool || pool.cases !== !!inCases)) pool = null;
+    const mixed = mixedOf(q);
+    const own = !!(q.pool && ownMaterials(q.pool));
+    const s = own ? null : firstShared(q);
+    const inner = own && !q.group ? firstShared(q) : null;
+    if (k >= 0 || (mat ? mat.id : null) !== s) { mat = null; pool = null; } // a material's box starts or ends, and a pool's box with it
+    if (pool && (pool.name !== q.pool || pool.mixed !== mixed)) pool = null;
     if (!pool || (grp && grp.key !== q.group)) grp = null;
+    if (!pool || q.group || (imat && imat.id !== inner)) imat = null;
     if (k >= 0) kids.push(openDiv === k ? h('li', { class: 'qe-open qe-open-div', 'data-k': String(k) }, dividerPane(k)) : dividerRow(k));
-    // a part's heading at each change of type; a pool of groups has none inside it (a group mixes types)
-    if (!inCases && (i === 0 || k >= 0 || qs[i - 1].type !== q.type || casesOf(qs[i - 1]))) {
+    // a part's heading at each change of type; a pool with groups has none inside it (its picks mix types)
+    if (!mixed && (i === 0 || k >= 0 || qs[i - 1].type !== q.type || mixedOf(qs[i - 1]))) {
       part = { from: i, to: i + 1, pts: h('span', { class: 'qe-part-pts' }) };
       ed.parts.push(part);
       into().push(h('li', { class: 'qe-part' }, h('h2', { class: 'qe-part-name', text: TYPES[q.type] }), part.pts));
-    } else if (!inCases && part) part.to = i + 1;
+    } else if (!mixed && part) part.to = i + 1;
     if (s && !mat) { const [ol, list] = listEl(); kids.push(materialBox(s, ol)); mat = { id: s, list }; }
-    if (q.pool && !pool) { const [ol, list] = listEl(); into().push(poolBox(q.pool, ol)); pool = { name: q.pool, list, cases: !!inCases }; }
-    if (inCases && !grp) { const [ol, list] = listEl(); pool.list.push(groupBox(q.pool, q.group, ol)); grp = { key: q.group, list }; }
+    if (q.pool && !pool) { const [ol, list] = listEl(); const box = poolBox(q.pool, ol); into().push(box); pool = { name: q.pool, list, mixed }; lastBox.set(q.pool, box); }
+    if (q.group && !grp) { const [ol, list] = listEl(); pool.list.push(groupBox(q.pool, q.group, ol)); grp = { key: q.group, list }; }
+    if (inner && !imat) { const [ol, list] = listEl(); pool.list.push(materialBox(inner, ol, q.pool)); imat = { id: inner, list }; }
     const el = i === openQ ? h('li', { class: 'qe-open', 'data-q': String(i) }, questionPane(q, i)) : rowOf(i);
     rows.push(el);
     into().push(el);
   });
-  sortable(rows, moveQuestion, (row) => row.querySelector('.qe-grip'));
+  for (const [name, box] of lastBox) poolEnd(name, box);
+  // Dragging a row: onto a row, it goes beside it in its box; onto a box, at the box's end
+  const endOf = (zone) => { const list = zone.querySelector(':scope > .qe-group-list'); const items = list ? [...list.children].filter((x) => !x.matches('.qe-part, .qe-group-empty')) : []; return items[items.length - 1] || null; };
+  sortable(rows, moveQuestion, (row) => row.querySelector('.qe-grip'), {
+    zones: kids.flatMap((k) => [...(k.matches('[data-drop]') ? [k] : []), ...k.querySelectorAll('[data-drop]')]),
+    onZone: dropOnBox, endOf, boxOf: (row) => row.parentElement.closest('[data-drop]'), top: () => Math.max(0, ed.bar.getBoundingClientRect().bottom),
+  });
   ed.outline.replaceChildren(...kids);
   const ai = ed.aiOpen ? h('section', { class: 'qe-open qe-open-ai', 'aria-label': 'Question from an AI' }, aiCard(closeOpen)) : null;
   // Settings in a dialog over the list; a quiz with no questions yet shows the kinds to start with

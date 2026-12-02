@@ -57,7 +57,7 @@ Fill gaps with these defaults and say which ones you used. Don't stop to ask.
 students write is a runnable `code` question; code students read is `output` or `trace`; anything
 with a shape (tree, list, array, memory, network, circuit, state machine, flowchart) is an SVG
 diagram; a scenario, log, table or listing with several questions is a case in `shared`; numbers
-that can change get `vars`; enough multiple choice gets a pool, 3+ cases a pool of groups; math uses
+that can change get `vars`; enough multiple choice gets a pool, 3+ cases a pool that picks whole groups; math uses
 `math`/`graph`; select-all gets partial credit; missing-piece code is `fill`. A quiz that could have
 been printed on paper is a missed chance.
 
@@ -115,15 +115,17 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
   questions in one pool with about half again as many as each student gets (write 9 for 6 each), or
   the teacher's own split ("each student gets 2 of these 5"). Give those questions the same `"pool"`,
   set `"pools": { "<name>": 6 }`, and make them worth the same, of one type, next to each other and
-  about as hard as each other.
+  about as hard as each other. `pools` counts picks: a pick is a question on its own, or a whole group.
+  Every pick in a pool has the same number of questions and the same points.
 - **Shared material:** when several questions use the same case, passage or code, write it
   once in top-level `shared` and give each question `"shared": "<id>"`. Keep the set's
   questions next to each other.
-- **Pools of cases:** when the source has cases (a scenario with 2 to 4 questions about it) and
-  pools are on, give each case's questions the same `"group"` and `"pool"`, and `"pools": { "cases": 2 }`
-  picks 2 whole cases per student (write one more case than each gets). Every case in the pool needs
-  the same number of questions and the same total points. Put the pool in a section of its own. See
-  "Groups in a pool" in `docs/quiz-format.md` and `examples/case-study-exam`.
+- **Groups in a pool (cases):** when the source has cases (a scenario with 2 to 4 questions about it)
+  and pools are on, give each case's questions the same `"group"` and `"pool"`, and `"pools": { "cases": 2 }`
+  picks 2 whole cases per student (write one more case than each gets). A group needs no shared
+  material, though a case usually has some. Every case in the pool needs the same number of questions
+  and the same total points. Put the pool in a section of its own. See "Groups in a pool" in
+  `docs/quiz-format.md` and `examples/case-study-exam`.
 - **Multiple choice:** one clearly correct answer. Wrong choices come from real mistakes in the
   quiz's language or topic:
   - Java: integer division, off-by-one errors, `==` vs `.equals`, aliasing, short-circuiting,

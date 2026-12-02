@@ -9,6 +9,7 @@ import { markdownImages, refreshSoon, setStatus } from './core.js';
 import { imageSrc } from './choices.js';
 import { renderPane, sectionTimeProblem, selectDivider } from './pane.js';
 import { addQuestion, moveQuestion, renderOutline, select } from './outline.js';
+import { poolProblem } from './groups.js';
 
 // ---------- save ----------
 // Puts what the server said on the questions it's about; returns the lines that fit nowhere.
@@ -39,6 +40,14 @@ async function save() {
   renderOutline();
   const secTime = sectionTimeProblem();
   if (secTime) { selectDivider(secTime.k); setStatus('Not saved. Fix the section times', true); return null; }
+  // a pool whose picks differ: its heading says how, in red
+  const unfair = poolProblem();
+  if (unfair) {
+    const box = ed.pane.querySelector(`.qe-pool-box[data-pool="${CSS.escape(unfair.pool)}"]`);
+    if (box) box.scrollIntoView({ block: 'start' });
+    setStatus(`Not saved. Fix pool ${unfair.pool}`, true);
+    return null;
+  }
   const left = ed.problems.filter((p) => p.length).length;
   if (left) {
     ed.tried = true;

@@ -49,7 +49,7 @@ object (or the other way round) is an error.
 ```
 
 - `shared`: a **list** of materials, each with its own `id`. Not an object keyed by id.
-- `pools`: an **object** from a pool's name to how many each student gets.
+- `pools`: an **object** from a pool's name to how many picks each student gets.
 - `sections`: a **list**, each with the question id it starts `before`.
 - `questions`: a **list** of questions. What each type needs is below.
 
@@ -69,7 +69,7 @@ object (or the other way round) is an error.
 | `integrity.graceStrikes` | | No longer used: the first time a student leaves the window invalidates the attempt. Older quizzes may still have it. |
 | `directions` | built in | `"quiz"`: your own directions for the whole quiz (Markdown), shown before it starts and with each part's. The type keys replace that part's directions: `{ "quiz": "No calculators.", "single": "...", "code": "..." }` |
 | `shared` | none | A list of shared materials that several questions use: `[{ "id": "caseA", "text": "..." }]` (below) |
-| `pools` | none | How many questions each student gets from each question pool: `{ "loops": 2 }` (below), or how many groups from a pool of groups. A pool not listed gives 1 |
+| `pools` | none | How many picks each student gets from each question pool: `{ "loops": 2 }` (below). A pick is a question, or a whole group. A pool not listed gives 1 |
 | `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types, with its own title and directions (Markdown). Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
 | `questions` | required | A list of questions: `[{ "type": "single", ... }]` |
 
@@ -115,7 +115,8 @@ directions page, and shuffling never moves a question out of its part. Keep same
 questions together.
 
 **Question pools.** Give questions the same `"pool"` and each student gets only some of them,
-picked at random, so a neighbor's screen doesn't help:
+picked at random, so a neighbor's screen doesn't help. A pool picks questions on their own, groups
+(below), or both. Each question on its own, and each group, is one pick:
 
 ```json
 "pools": { "loops": 2 },
@@ -127,13 +128,14 @@ picked at random, so a neighbor's screen doesn't help:
 ```
 
 - Each student gets 2 of l1, l2 and l3. The ones they get stay where the pool's questions are.
-- Every question in a pool is worth the same, so everyone's quiz is out of the same points.
+- Every pick in a pool has the same number of questions and the same points, so everyone's quiz is
+  out of the same points. Here that means every question in the pool is worth the same.
 - Write a pool's questions next to each other, of one type and about as hard as each other.
 - Reports and the CSV show each student only the questions they got.
 
-**Groups in a pool (cases).** A pool can pick whole cases instead of single questions: give each
-case's questions the same `"group"`, and the pool picks groups. A student gets every question of each
-group picked, together and in order, and none of the others:
+**Groups in a pool (cases).** Give questions the same `"group"` and the pool picks them together: a
+student gets every question of each group picked, together and in order, and none of the others. A
+group needs no shared material, but a case usually has some:
 
 ```json
 "pools": { "cases": 2 },
@@ -152,11 +154,12 @@ group picked, together and in order, and none of the others:
 ]
 ```
 
-- Each student gets 2 of the 3 cases, each with its shared material. `pools` counts groups here.
+- Each student gets 2 of the 3 cases, each with its shared material. `pools` counts picks: here, groups.
 - Every group in a pool has the same number of questions and the same total points. Its questions
   can be worth different amounts.
-- A pool has groups for all its questions or for none. A group is in a pool, and its questions are
-  written next to each other.
+- A pool can mix groups and questions on their own, and each is one pick. Since every pick has as many
+  questions, that only works with groups of one question (a question with its own `group`).
+- A group is in a pool, and its questions are written next to each other.
 - A group's questions can be of different types. Put the pool in a section of its own, so each
   student's cases are one part, and start sections only at a group's first question.
 - Shuffling moves whole groups; a group's questions keep their order.
@@ -174,8 +177,8 @@ group picked, together and in order, and none of the others:
 | `imageAlt` | `""` | Alt text for the image |
 | `shared` | none | The `id` of a shared material this question uses, or a list of up to 3 (`["s1", "s2"]`), shown in that order |
 | `explanation` | none | Why the answer is right (Markdown, up to 4000 characters). Students see it with the answer in a practice quiz's review, after turning it in; never during a quiz. It's in reports, and AI grading reads it as your notes |
-| `pool` | none | A question pool's name (letters, digits, `-`, `_`): each student gets some of the pool's questions (see Question pools) |
-| `group` | none | A group's name in its pool (letters, digits, `-`, `_`): the pool picks whole groups (see Groups in a pool) |
+| `pool` | none | A question pool's name (letters, digits, `-`, `_`): each student gets some of the pool's picks (see Question pools) |
+| `group` | none | A group's name in its pool (letters, digits, `-`, `_`): the pool picks the group's questions together (see Groups in a pool) |
 | `calculator` | the section's, or the quiz's | `"none"`, `"scientific"` or `"graphing"`: this question's own calculator, over its section's and the quiz's |
 | `vars` | none | Random values: 2 to 30 rows of values, and each student gets one row (below). `single`, `multi`, `text`, `math`, `graph`, `output` and `trace` only |
 

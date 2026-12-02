@@ -1,0 +1,163 @@
+// The boxes in the question list (what they do is in groups.js). A pool's box says everything about it in its
+// heading (its name, how many picks each student gets, and what's unfair, in red), then holds its picks: its
+// questions and its groups' boxes, and a dashed New group at the end. A group's box has its name, its size and
+// points, its shared material if it has one, and its questions. Shared material in the main list is a box with
+// the questions that use it. Each box is a place to drop a dragged question (data-drop, pane.js).
+
+import { ICONS, h, icon, plural } from '../dash/core.js';
+import { moreMenu } from '../dash/cells.js';
+import { ed } from './state.js';
+import { grow } from './editing.js';
+import { area, touch } from './core.js';
+import { addImage, addInlineImage, assetSrc, imageEditor } from './choices.js';
+import { colorIn } from './colors.js';
+import {
+  NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, firstShared, groupPoints, hasGroups, materialOf, membersOf, membersOfGroup, ownMaterials,
+  newEmptyGroup, offPick, picksOf, poolNames, removeEmptyGroup, removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, ungroup,
+} from './groups.js';
+
+const KINDS = { pool: [ICONS.pool, 'Pool'], material: [ICONS.material, 'Shared material'], group: [ICONS.group, 'Group'] };
+const kindLabel = (kind) => h('span', { class: 'qe-group-kind' }, icon(KINDS[kind][0], 18), KINDS[kind][1]);
+const numBox = (value, label, attrs, on) => {
+  const el = h('input', Object.assign({ class: 'input t-points qe-group-num', type: 'number', value: String(value), 'aria-label': label }, attrs));
+  el.addEventListener('input', () => { on(el.value); touch(); });
+  return el;
+};
+// A pool's or a group's name, as quiz.json has it: letters, digits, - and _ (a space becomes -)
+function nameBox(kind, name, label) {
+  const box = h('input', { class: 'input qe-group-name', value: name, 'aria-label': label, maxlength: '40', spellcheck: 'false', autocomplete: 'off' });
+  box.addEventListener('input', () => { box.value = box.value.replace(NAME, '-'); box.setCustomValidity(''); });
+  box.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); box.blur(); } else if (e.key === 'Escape') { box.value = name; box.blur(); } });
+  box.addEventListener('change', () => {
+    const to = box.value.replace(/^-+|-+$/g, '');
+    const why = rename(kind, name, to);
+    if (why) { box.setCustomValidity(why); box.reportValidity(); }
+    if (why || !to || to === name) { box.value = name; return; }
+    ed.rerender();
+  });
+  if (ed.focusName === `${kind}:${name}`) { ed.focusName = null; requestAnimationFrame(() => { box.focus(); box.select(); }); }
+  return box;
+}
+
+// ---------- a pool ----------
+// Its box: the heading, then its picks (the list the caller fills; poolEnd adds its empty groups and New group)
+function poolBox(name, list) {
+  const members = membersOf(name);
+  const mixed = hasGroups(name);
+  const picks = picksOf(name);
+  const units = picks.length;
+  const allGroups = picks.every((p) => p.group);
+  const each = Math.min(units, (ed.quiz.pools || {})[name] || 1);
+  const count = numBox(each, !mixed ? 'Questions each student gets' : allGroups ? 'Groups each student gets' : 'Picks each student gets', { min: '1', max: String(units), step: '1' }, (v) => {
+    ed.quiz.pools = Object.assign({}, ed.quiz.pools, { [name]: Math.max(1, Math.min(units, Math.round(Number(v)) || 1)) });
+  });
+  count.addEventListener('change', () => { count.value = String((ed.quiz.pools || {})[name] || 1); });
+  // a pool of questions only: one number for their points. With groups, each row says its own.
+  const pts = mixed ? null : numBox(members[0] ? members[0].points : 1, 'Points for each question in the pool', { min: '0.5', step: '0.5' }, (v) => { for (const x of members) x.points = Number(v); });
+  const off = offPick(name);
+  const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
+    h('label', { class: 'qe-group-set' }, 'Each student gets', count, allGroups && mixed ? `of ${plural(units, 'group')}` : `of ${units}`),
+    pts ? h('label', { class: 'qe-group-set' }, pts, 'pt each') : null,
+    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Break up pool', onclick: () => breakUp(name) }]));
+  return h('li', { class: `qe-group qe-pool-box${mixed ? ' qe-cases' : ''}`, 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
+    head, off ? h('p', { class: 'qe-group-warn', text: off }) : null, list);
+}
+// The end of a pool's box: its empty groups (in its list) and the New group slot (click, or drop a question on it)
+function poolEnd(name, box) {
+  const list = box.querySelector(':scope > .qe-group-list');
+  for (const g of ed.emptyGroups || []) if (g.pool === name) list.append(emptyGroupBox(name, g.group));
+  box.append(h('button', { class: 'qe-new-group', type: 'button', 'data-pool': name, 'data-drop': 'new', onclick: () => newEmptyGroup(name) }, icon(ICONS.plus, 16), 'New group'));
+}
+
+// ---------- a group ----------
+function groupBox(pool, group, list) {
+  const members = membersOfGroup(pool, group);
+  const m = materialOf(firstShared(members[0]));
+  const items = [
+    m ? { text: 'Remove shared material', danger: true, onclick: () => dropGroupMaterial(pool, group, m) } : { text: 'Add shared material', onclick: () => addGroupMaterial(pool, group) },
+    { text: 'Copy group', onclick: () => copyGroup(pool, group) },
+    { text: 'Ungroup', onclick: () => ungroup(pool, group) },
+    { text: `Take out of pool ${pool}`, onclick: () => takeOutGroup(pool, group) },
+  ];
+  const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
+    h('span', { class: 'qe-group-count', text: `${plural(members.length, 'question')}, ${plural(groupPoints(members), 'point')}` }),
+    moreMenu(`More for group ${group}`, `qe-group-${pool}-${group}`, items));
+  return h('li', { class: 'qe-group qe-group-box', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${group}` },
+    head, m ? groupMaterial(m) : null, list);
+}
+// Material written for the group goes with it; material other questions use too stays for them
+async function dropGroupMaterial(pool, group, m) {
+  const others = ed.quiz.questions.filter((x) => [].concat(x.shared || []).includes(m.id)).length > membersOfGroup(pool, group).length;
+  if (!others && ((m.text || '').trim() || m.image) && !(await window.BQAsk.confirm({ title: `Remove ${titleOf(m)}?`, text: "The group's questions stay, without it.", ok: 'Remove', danger: true }))) return;
+  removeGroupMaterial(pool, group);
+}
+function groupMaterial(m) {
+  const { title, body } = materialParts(m);
+  return h('div', { class: 'qe-group-mat', 'data-material': m.id }, h('div', { class: 'qe-group-head' }, kindLabel('material'), title), body);
+}
+// A group with no questions yet: a place to drop them
+function emptyGroupBox(pool, group) {
+  const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
+    moreMenu(`More for group ${group}`, `qe-group-${pool}-${group}`, [{ text: 'Remove group', danger: true, onclick: () => removeEmptyGroup(group) }]));
+  return h('li', { class: 'qe-group qe-group-box qe-group-empty', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${group}` },
+    head, h('p', { class: 'qe-group-hint' }, h('span', { class: 'qe-wide', text: 'Drag questions here' }), h('span', { class: 'qe-narrow-only', text: 'No questions yet' })));
+}
+
+// ---------- shared material ----------
+// Its title, and the material as students read it (a click edits it)
+function materialParts(m) {
+  const id = m.id;
+  const title = h('input', { class: 'input qe-group-name qe-group-title', value: m.title || '', placeholder: `Shared material ${(ed.quiz.shared || []).indexOf(m) + 1}`, 'aria-label': 'Shared material title', maxlength: '120' });
+  title.addEventListener('input', () => { m.title = title.value; touch(); });
+  const file = h('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml' });
+  file.addEventListener('change', () => { addImage(m, file.files[0]); file.value = ''; }); // the same file can be picked again
+  const editing = ed.editMaterial === id || (!(m.text || '').trim() && !m.image);
+  let body;
+  if (editing) {
+    const text = area(null, m.text, (v) => { m.text = v; }, { rows: 5, placeholder: 'The case, passage or code these questions use. Markdown works.', 'aria-label': `${titleOf(m)}: text` });
+    const takeImage = (files, e) => { const f = [...(files || [])].find((x) => /^image\//.test(x.type)); if (f) { e.preventDefault(); if (m.image) addInlineImage(text, f); else addImage(m, f); } };
+    text.addEventListener('paste', (e) => takeImage(e.clipboardData && e.clipboardData.files, e));
+    text.addEventListener('drop', (e) => takeImage(e.dataTransfer && e.dataTransfer.files, e));
+    const doneBtn = h('button', { class: 'btn small', type: 'button', text: 'Done', onclick: () => { ed.editMaterial = null; ed.rerender(); } });
+    body = h('div', { class: 'qe-group-material qe-stack' }, text,
+      m.image ? imageEditor(m, file) : null,
+      h('div', { class: 'qe-line' }, m.image ? null : h('button', { class: 'btn small', type: 'button', text: 'Add image', onclick: () => file.click() }), doneBtn), file);
+    if (ed.editMaterial === id) requestAnimationFrame(() => { grow(text); if (!(m.text || '').trim()) text.focus(); });
+  } else {
+    const view = h('button', { class: 'qe-group-material qe-pview prompt', type: 'button', 'aria-label': `Edit ${titleOf(m)}`, onclick: () => { ed.editMaterial = id; ed.rerender(); const t = ed.pane.querySelector(`[data-material="${id}"] textarea`); if (t) t.focus(); } });
+    const md = window.BQ && window.BQ.md;
+    if (m.image) view.append(h('img', { class: 'qe-group-img', src: assetSrc(m.image), alt: m.imageAlt || '' }));
+    view.append(md ? md.render(m.text || '', { lang: ed.quiz.language, assetUrl: assetSrc }) : m.text || '');
+    colorIn(view);
+    body = view;
+  }
+  return { title, body };
+}
+// Shared material's box: its heading, the material, its questions. In a pool (pool: its name) it holds
+// questions of the pool that are on their own (groups.js ownMaterials).
+function materialBox(id, list, pool) {
+  const m = materialOf(id);
+  if (!m) return h('li', { class: 'qe-group' }, list);
+  const count = ed.quiz.questions.filter((x) => firstShared(x) === id && (pool ? x.pool === pool && !x.group : !x.pool || !ownMaterials(x.pool))).length;
+  const { title, body } = materialParts(m);
+  // its questions as a group of a pool
+  const loose = !pool && caseOf(id).length;
+  const head = h('div', { class: 'qe-group-head' }, kindLabel('material'), title, h('span', { class: 'qe-grow' }),
+    h('span', { class: 'qe-group-count', text: plural(count, 'question') }),
+    moreMenu(`More for ${titleOf(m)}`, `qe-material-${id}`, [
+      ...(loose ? poolNames().map((p) => ({ text: `Add as a group to pool ${p}`, onclick: () => addCase(id, p) })) : []),
+      loose ? { text: 'Add as a group to a new pool', onclick: () => addCase(id, null) } : null,
+      { text: 'Remove from quiz', danger: true, onclick: () => removeMaterial(m) },
+    ].filter(Boolean)));
+  return h('li', Object.assign({ class: 'qe-group qe-material-box', 'data-material': id, 'data-drop': pool ? 'pool-material' : 'material', 'aria-label': titleOf(m) }, pool ? { 'data-pool': pool } : {}), head, body, list);
+}
+
+// On a row: the other materials a question uses (its box shows the first)
+function rowNote(q) {
+  const ids = [].concat(q.shared || []);
+  const rest = ids.slice(1).map(materialOf).filter(Boolean);
+  if (!rest.length) return null;
+  return h('span', { class: 'qe-row-note', text: `Also uses ${rest.map(titleOf).join(', ')}` });
+}
+
+export { groupBox, materialBox, poolBox, poolEnd, rowNote };
