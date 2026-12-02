@@ -15,7 +15,10 @@ const firstShared = (q) => [].concat(q.shared || [])[0] || null;
 const materialOf = (id) => (ed.quiz.shared || []).find((m) => m.id === id);
 const titleOf = (m) => (m.title || '').trim() || `Shared material ${(ed.quiz.shared || []).indexOf(m) + 1}`;
 const membersOf = (pool) => qs().filter((x) => x.pool === pool);
-const poolNames = () => [...new Set(qs().map((x) => x.pool).filter(Boolean))];
+// A new pool (Add question > New pool) has no questions until one goes in: the editor keeps it here
+// (ed.emptyPools: names), shows it at the end of the list, and doesn't save it.
+const emptyPools = () => { ed.emptyPools = (ed.emptyPools || []).filter((p) => !qs().some((x) => x.pool === p)); return ed.emptyPools; };
+const poolNames = () => { const used = [...new Set(qs().map((x) => x.pool).filter(Boolean))]; return [...used, ...emptyPools().filter((p) => !used.includes(p))]; };
 const users = (id) => qs().filter((x) => [].concat(x.shared || []).includes(id)).length;
 const round = (x) => Math.round(x * 100) / 100;
 const groupPoints = (list) => round(list.reduce((t, x) => t + (Number(x.points) || 0), 0));
@@ -30,7 +33,7 @@ const membersOfGroup = (pool, group) => qs().filter((x) => x.pool === pool && x.
 // ---------- empty groups ----------
 // A group is its questions, so a new one has none until a question goes in: the editor keeps it here
 // (ed.emptyGroups: [{ pool, group }]) and doesn't save it.
-const empties = () => { ed.emptyGroups = (ed.emptyGroups || []).filter((g) => membersOf(g.pool).length && !membersOfGroup(g.pool, g.group).length); return ed.emptyGroups; };
+const empties = () => { ed.emptyGroups = (ed.emptyGroups || []).filter((g) => (membersOf(g.pool).length || emptyPools().includes(g.pool)) && !membersOfGroup(g.pool, g.group).length); return ed.emptyGroups; };
 const emptyGroupsOf = (pool) => empties().filter((g) => g.pool === pool).map((g) => g.group);
 const keepEmpty = (pool, group) => { if (!empties().some((g) => g.group === group)) ed.emptyGroups.push({ pool, group }); };
 const dropEmpty = (group) => { ed.emptyGroups = empties().filter((g) => g.group !== group); };
@@ -203,17 +206,22 @@ function dropNear(q, x, after) {
   placeBy(q, x, after);
   done(q);
 }
+// q goes after the last of `list`; with none (a new pool's first question), to the end of the quiz, where
+// the new pool's box is
+const placeLast = (q, list) => { if (list.some((x) => x !== q)) placeAfterLast(q, list); else relocate(qs().indexOf(q), qs().length - 1); };
 // into a group, at its end (an empty group's question goes at the end of its pool)
 function toGroup(q, pool, group) {
   const members = membersOfGroup(pool, group).filter((x) => x !== q);
+  const others = membersOf(pool).filter((x) => x !== q);
   intoGroup(q, pool, group, true);
-  placeAfterLast(q, members.length ? members : membersOf(pool));
+  placeLast(q, members.length ? members : others);
   done(q);
 }
 // into a pool on its own, at the pool's end
 function toPool(q, pool) {
+  const others = membersOf(pool).filter((x) => x !== q);
   intoPool(q, pool, true);
-  placeAfterLast(q, membersOf(pool));
+  placeLast(q, others);
   done(q);
 }
 // a new group in a pool, with q in it
@@ -247,6 +255,14 @@ function toPoolMaterial(q, pool, id) {
   placeAfterLast(q, membersOf(pool).filter((x) => !x.group && firstShared(x) === id));
   done(q);
 }
+// Add question > New pool: an empty pool at the end of the list, its name ready to type
+function newEmptyPool() {
+  const name = newPoolName();
+  emptyPools().push(name);
+  ed.focusName = `pool:${name}`;
+  ed.rerender();
+}
+function removeEmptyPool(name) { ed.emptyPools = emptyPools().filter((p) => p !== name); ed.rerender(); }
 function newPool(q) {
   const name = newPoolName();
   outOfPool(q, true);
@@ -270,8 +286,10 @@ function rename(kind, from, to) {
   if (!to || to === from) return null;
   if (kind === 'pool') {
     if (poolNames().includes(to)) return `There's already a pool called ${to}.`;
+    const groups = empties(); // before its questions move, while they still say which pool they're in
+    ed.emptyPools = emptyPools().map((p) => (p === from ? to : p));
     for (const x of membersOf(from)) x.pool = to;
-    for (const g of empties()) if (g.pool === from) g.pool = to;
+    for (const g of groups) if (g.pool === from) g.pool = to;
     const pools = Object.assign({}, ed.quiz.pools);
     if (pools[from] != null) { pools[to] = pools[from]; delete pools[from]; }
     ed.quiz.pools = pools;
@@ -440,6 +458,7 @@ function crossEdge(q, from, to) {
 
 export {
   NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf,
-  hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, offPick, picksOf, poolNames, poolProblem, removeEmptyGroup,
+  emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
+  removeEmptyGroup, removeEmptyPool,
   removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,
 };

@@ -13,7 +13,7 @@ import { addImage, addInlineImage, assetSrc, imageEditor } from './choices.js';
 import { colorIn } from './colors.js';
 import {
   NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, firstShared, groupPoints, hasGroups, materialOf, membersOf, membersOfGroup, ownMaterials,
-  newEmptyGroup, offPick, picksOf, poolNames, removeEmptyGroup, removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, ungroup,
+  emptyGroupsOf, newEmptyGroup, offPick, picksOf, poolNames, removeEmptyGroup, removeEmptyPool, removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, ungroup,
 } from './groups.js';
 
 const KINDS = { pool: [ICONS.pool, 'Pool'], material: [ICONS.material, 'Shared material'], group: [ICONS.group, 'Group'] };
@@ -62,6 +62,16 @@ function poolBox(name, list) {
   return h('li', { class: `qe-group qe-pool-box${mixed ? ' qe-cases' : ''}`, 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
     head, off ? h('p', { class: 'qe-group-warn', text: off }) : null, list);
 }
+// A new pool with no questions yet (Add question > New pool): a place to drop them, at the end of the list
+function emptyPoolBox(name) {
+  const count = numBox(1, 'Questions each student gets', { min: '1', max: '1', step: '1', disabled: true }, () => {});
+  const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
+    h('label', { class: 'qe-group-set' }, 'Each student gets', count, 'of 0'),
+    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Remove pool', danger: true, onclick: () => removeEmptyPool(name) }]));
+  return h('li', { class: 'qe-group qe-pool-box qe-pool-empty', 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
+    head, emptyGroupsOf(name).length ? null : emptyHint(), h('ol', { class: 'qe-group-list' }));
+}
+const emptyHint = () => h('p', { class: 'qe-group-hint' }, h('span', { class: 'qe-wide', text: 'Drag questions here' }), h('span', { class: 'qe-narrow-only', text: 'No questions yet' }));
 // The end of a pool's box: its empty groups (in its list) and the New group slot (click, or drop a question on it)
 function poolEnd(name, box) {
   const list = box.querySelector(':scope > .qe-group-list');
@@ -100,7 +110,7 @@ function emptyGroupBox(pool, group) {
   const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
     moreMenu(`More for group ${group}`, `qe-group-${pool}-${group}`, [{ text: 'Remove group', danger: true, onclick: () => removeEmptyGroup(group) }]));
   return h('li', { class: 'qe-group qe-group-box qe-group-empty', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${group}` },
-    head, h('p', { class: 'qe-group-hint' }, h('span', { class: 'qe-wide', text: 'Drag questions here' }), h('span', { class: 'qe-narrow-only', text: 'No questions yet' })));
+    head, emptyHint());
 }
 
 // ---------- shared material ----------
@@ -160,4 +170,4 @@ function rowNote(q) {
   return h('span', { class: 'qe-row-note', text: `Also uses ${rest.map(titleOf).join(', ')}` });
 }
 
-export { groupBox, materialBox, poolBox, poolEnd, rowNote };
+export { emptyPoolBox, groupBox, materialBox, poolBox, poolEnd, rowNote };

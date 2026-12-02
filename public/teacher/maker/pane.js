@@ -9,8 +9,8 @@ import { grow, sortable } from './editing.js';
 import { FORMS, FORM_TIP, M, VAR_TYPES, answersOf, area, card, check, field, graphShapes, input, problemsOf, touch, typeset } from './core.js';
 import { valuesEditor, withValues } from './values.js';
 import { acceptedEditor } from './answers.js';
-import { firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
-import { groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
+import { emptyPools, firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
+import { emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
 
 // Done: what's open goes back to being a row
@@ -361,6 +361,7 @@ function renderPane() {
     rows.push(el);
     into().push(el);
   });
+  for (const name of emptyPools()) { const box = emptyPoolBox(name); kids.push(box); lastBox.set(name, box); } // new pools, at the end
   for (const [name, box] of lastBox) poolEnd(name, box);
   // Dragging a row: onto a row, it goes beside it in its box; onto a box, at the box's end
   const endOf = (zone) => { const list = zone.querySelector(':scope > .qe-group-list'); const items = list ? [...list.children].filter((x) => !x.matches('.qe-part, .qe-group-empty')) : []; return items[items.length - 1] || null; };

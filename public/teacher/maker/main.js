@@ -11,6 +11,7 @@ import { withUi } from './model.js';
 import { ALT, MOD } from './editing.js';
 import { touch } from './core.js';
 import { addDivider, openAi, renderPane } from './pane.js';
+import { newEmptyPool } from './groups.js';
 import { addQuestion, closeOpen, select, settingsOpen } from './outline.js';
 import { closeAdd, items, leave, leaveOk, onKey, onUnload, save } from './save.js';
 
@@ -54,6 +55,7 @@ async function showQuizEditor(id, preset) {
   ed.tried = false; // Save was pressed with problems left: show them
   ed.removed = null; // the last deleted question, for Undo
   ed.emptyGroups = []; // groups made in a pool that have no questions yet (groups.js)
+  ed.emptyPools = []; // pools made from Add question that have no questions yet
   ed.paneTick = null; // repaints the live parts of the open question
   ed.problems = [];
   ed.fromServer = new WeakMap(); // question -> what the server said about it
@@ -91,6 +93,7 @@ async function showQuizEditor(id, preset) {
     h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'ai', onclick: () => { closeAdd(); openAi(); } }, icon(ICONS.spark, 16), h('span', { text: 'From an AI' })),
     h('button', { class: 'qe-add-item qe-add-section', type: 'button', role: 'menuitem', 'data-add': 'section', title: 'Starts a section at the open question', disabled: !ed.quiz.questions.length,
       onclick: () => { closeAdd(); addDivider(); } }, icon(ICONS.section, 16), h('span', { text: 'Section divider' })),
+    h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'pool', onclick: () => { closeAdd(); newEmptyPool(); } }, icon(ICONS.pool, 16), h('span', { text: 'New pool' })),
     h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'paste', onclick: () => {
       closeAdd();
       ed.wantSettings = true;
