@@ -34,8 +34,7 @@ function questionGrid(onPick) {
   const legend = h('p', { class: 'nav-legend', 'aria-hidden': 'true' },
     h('span', {}, h('span', { class: 'sheet-dot mini answered' }), 'Answered'),
     h('span', {}, h('span', { class: 'sheet-dot mini marked' }), 'For review'),
-    S.reviewOpen ? null : h('span', {}, h('span', { class: 'sheet-dot mini current' }), 'Current'),
-    part && part.n > 1 ? h('span', {}, h('span', { class: 'sheet-dot mini locked' }, lockIcon(11)), 'Locked') : null);
+    S.reviewOpen ? null : h('span', {}, h('span', { class: 'sheet-dot mini current' }), 'Current'));
   return [legend, ...parts.map((p) => {
     const range = rangeOf(p);
     const locked = !!part && p.n < part.n;
