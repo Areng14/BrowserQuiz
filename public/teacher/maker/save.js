@@ -10,6 +10,7 @@ import { imageSrc } from './choices.js';
 import { renderPane, sectionTimeProblem, selectDivider } from './pane.js';
 import { addQuestion, moveQuestion, renderOutline, select } from './outline.js';
 import { poolProblem } from './groups.js';
+import { defaultType } from './addmenu.js';
 
 // ---------- save ----------
 // Puts what the server said on the questions it's about; returns the lines that fit nowhere.
@@ -129,15 +130,13 @@ async function pastScores(id, past) {
 }
 const leaveOk = () => !ed.dirty || window.BQAsk.confirm({ title: 'Leave without saving?', text: "Changes you haven't saved are lost.", ok: 'Leave', danger: true });
 const leave = async () => { if (await leaveOk()) showHome('quizzes'); };
-const items = () => [...ed.addMenu.querySelectorAll('.qe-add-item:not(:disabled)')];
-function closeAdd(refocus) { ed.addMenu.hidden = true; ed.addBtn.setAttribute('aria-expanded', 'false'); if (refocus) ed.addBtn.focus(); }
 
 function onKey(e) {
   if (!ed.root.isConnected) { document.removeEventListener('keydown', onKey); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } else if (mod && e.key === 'Enter') {
     e.preventDefault();
-    addQuestion(ed.quiz.questions[ed.sel] ? ed.quiz.questions[ed.sel].type : ed.quiz.questions.length ? ed.quiz.questions[ed.quiz.questions.length - 1].type : 'single');
+    addQuestion(ed.quiz.questions[ed.sel] ? ed.quiz.questions[ed.sel].type : ed.quiz.questions.length ? ed.quiz.questions[ed.quiz.questions.length - 1].type : defaultType());
   } else if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault();
     const d = e.key === 'ArrowUp' ? -1 : 1;
@@ -149,4 +148,4 @@ function onUnload(e) {
   if (ed.dirty) { e.preventDefault(); e.returnValue = ''; }
 }
 
-export { closeAdd, items, leave, leaveOk, onKey, onUnload, save };
+export { leave, leaveOk, onKey, onUnload, save };

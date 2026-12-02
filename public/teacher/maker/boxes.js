@@ -62,7 +62,7 @@ function poolBox(name, list) {
   return h('li', { class: `qe-group qe-pool-box${mixed ? ' qe-cases' : ''}`, 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
     head, off ? h('p', { class: 'qe-group-warn', text: off }) : null, list);
 }
-// A new pool with no questions yet (Add question > New pool): a place to drop them, at the end of the list
+// A new pool with no questions yet (New pool in the Add menu): a place to drop them, at the end of the list
 function emptyPoolBox(name) {
   const count = numBox(1, 'Questions each student gets', { min: '1', max: '1', step: '1', disabled: true }, () => {});
   const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
@@ -70,6 +70,13 @@ function emptyPoolBox(name) {
     moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Remove pool', danger: true, onclick: () => removeEmptyPool(name) }]));
   return h('li', { class: 'qe-group qe-pool-box qe-pool-empty', 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
     head, emptyGroupsOf(name).length ? null : emptyHint(), h('ol', { class: 'qe-group-list' }));
+}
+// A new shared material with no questions yet (Shared material in the Add menu)
+function emptyMaterialBox(id) {
+  const list = h('ol', { class: 'qe-group-list' });
+  const box = materialBox(id, list);
+  box.insertBefore(emptyHint(), list);
+  return box;
 }
 const emptyHint = () => h('p', { class: 'qe-group-hint' }, h('span', { class: 'qe-wide', text: 'Drag questions here' }), h('span', { class: 'qe-narrow-only', text: 'No questions yet' }));
 // The end of a pool's box: its empty groups (in its list) and the New group slot (click, or drop a question on it)
@@ -170,4 +177,4 @@ function rowNote(q) {
   return h('span', { class: 'qe-row-note', text: `Also uses ${rest.map(titleOf).join(', ')}` });
 }
 
-export { emptyPoolBox, groupBox, materialBox, poolBox, poolEnd, rowNote };
+export { emptyMaterialBox, emptyPoolBox, groupBox, materialBox, poolBox, poolEnd, rowNote };

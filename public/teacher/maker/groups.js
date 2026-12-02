@@ -15,7 +15,7 @@ const firstShared = (q) => [].concat(q.shared || [])[0] || null;
 const materialOf = (id) => (ed.quiz.shared || []).find((m) => m.id === id);
 const titleOf = (m) => (m.title || '').trim() || `Shared material ${(ed.quiz.shared || []).indexOf(m) + 1}`;
 const membersOf = (pool) => qs().filter((x) => x.pool === pool);
-// A new pool (Add question > New pool) has no questions until one goes in: the editor keeps it here
+// A new pool (New pool in the Add menu) has no questions until one goes in: the editor keeps it here
 // (ed.emptyPools: names), shows it at the end of the list, and doesn't save it.
 const emptyPools = () => { ed.emptyPools = (ed.emptyPools || []).filter((p) => !qs().some((x) => x.pool === p)); return ed.emptyPools; };
 const poolNames = () => { const used = [...new Set(qs().map((x) => x.pool).filter(Boolean))]; return [...used, ...emptyPools().filter((p) => !used.includes(p))]; };
@@ -243,9 +243,10 @@ function outOfGroup(q) {
 }
 // into a shared material's box in the main list
 function toMaterial(q, id) {
+  const others = qs().filter((x) => x !== q && !x.pool && firstShared(x) === id);
   outOfPool(q, true);
   adoptMaterial(q, id);
-  placeAfterLast(q, qs().filter((x) => !x.pool && firstShared(x) === id));
+  placeLast(q, others);
   done(q);
 }
 // into a material's box in a pool with groups: on its own in the pool, with that material
@@ -255,7 +256,7 @@ function toPoolMaterial(q, pool, id) {
   placeAfterLast(q, membersOf(pool).filter((x) => !x.group && firstShared(x) === id));
   done(q);
 }
-// Add question > New pool: an empty pool at the end of the list, its name ready to type
+// New pool in the Add menu: an empty pool at the end of the list, its name ready to type
 function newEmptyPool() {
   const name = newPoolName();
   emptyPools().push(name);
@@ -308,6 +309,15 @@ function addMaterial() {
   while (ed.quiz.shared.some((m) => m.id === `s${n}`)) n++;
   ed.quiz.shared.push({ id: `s${n}`, title: '', text: '' });
   return `s${n}`;
+}
+// Shared material in the Add menu: a new material with no questions yet, at the end of the list and open to
+// write in. The editor keeps it here (ed.emptyMaterials: ids) until a question uses it; unused, it isn't saved.
+const emptyMaterials = () => { ed.emptyMaterials = (ed.emptyMaterials || []).filter((id) => materialOf(id) && !users(id)); return ed.emptyMaterials; };
+function newEmptyMaterial() {
+  const id = addMaterial();
+  emptyMaterials().push(id);
+  ed.editMaterial = id;
+  ed.rerender();
 }
 function addGroupMaterial(pool, group) {
   const id = addMaterial();
@@ -458,7 +468,7 @@ function crossEdge(q, from, to) {
 
 export {
   NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf,
-  emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
+  emptyMaterials, emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyMaterial, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
   removeEmptyGroup, removeEmptyPool,
   removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,
 };

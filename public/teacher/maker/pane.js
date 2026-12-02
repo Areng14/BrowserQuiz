@@ -9,8 +9,8 @@ import { grow, sortable } from './editing.js';
 import { FORMS, FORM_TIP, M, VAR_TYPES, answersOf, area, card, check, field, graphShapes, input, problemsOf, touch, typeset } from './core.js';
 import { valuesEditor, withValues } from './values.js';
 import { acceptedEditor } from './answers.js';
-import { emptyPools, firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
-import { emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
+import { emptyMaterials, emptyPools, firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
+import { emptyMaterialBox, emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
 
 // Done: what's open goes back to being a row
@@ -300,7 +300,7 @@ function dividerRow(k) {
 }
 
 // The whole list: Settings when open, the sections, each part's heading, a row per question with the
-// open one in its place, then Add question. Typing doesn't come here (renderOutline redraws the rows).
+// open one in its place, then the Add button. Typing doesn't come here (renderOutline redraws the rows).
 // One question from an AI: its card opens at the end of the list, on the button that copies the prompt
 function openAi() {
   ed.aiOpen = true;
@@ -361,6 +361,7 @@ function renderPane() {
     rows.push(el);
     into().push(el);
   });
+  for (const id of emptyMaterials()) kids.push(emptyMaterialBox(id)); // new shared material, at the end
   for (const name of emptyPools()) { const box = emptyPoolBox(name); kids.push(box); lastBox.set(name, box); } // new pools, at the end
   for (const [name, box] of lastBox) poolEnd(name, box);
   // Dragging a row: onto a row, it goes beside it in its box; onto a box, at the box's end

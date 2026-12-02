@@ -6,14 +6,13 @@ import { ICONS, api, bar, h, icon, iconButton, labeled, mount } from '../dash/co
 import { guard, shell } from '../dash/home.js';
 import { ed } from './state.js';
 import { dash } from '../dash/state.js';
-import { TYPES } from './formats.js';
 import { withUi } from './model.js';
 import { ALT, MOD } from './editing.js';
 import { touch } from './core.js';
-import { addDivider, openAi, renderPane } from './pane.js';
-import { newEmptyPool } from './groups.js';
-import { addQuestion, closeOpen, select, settingsOpen } from './outline.js';
-import { closeAdd, items, leave, leaveOk, onKey, onUnload, save } from './save.js';
+import { renderPane } from './pane.js';
+import { addControl } from './addmenu.js';
+import { closeOpen, select, settingsOpen } from './outline.js';
+import { leave, leaveOk, onKey, onUnload, save } from './save.js';
 
 async function showQuizEditor(id, preset) {
   const seq = ++dash.navSeq; // a page still loading doesn't land on top of the maker, nor the maker on a newer page
@@ -55,7 +54,8 @@ async function showQuizEditor(id, preset) {
   ed.tried = false; // Save was pressed with problems left: show them
   ed.removed = null; // the last deleted question, for Undo
   ed.emptyGroups = []; // groups made in a pool that have no questions yet (groups.js)
-  ed.emptyPools = []; // pools made from Add question that have no questions yet
+  ed.emptyPools = []; // pools made from the Add menu that have no questions yet
+  ed.emptyMaterials = []; // shared material made from the Add menu that no question uses yet
   ed.paneTick = null; // repaints the live parts of the open question
   ed.problems = [];
   ed.fromServer = new WeakMap(); // question -> what the server said about it
@@ -85,42 +85,8 @@ async function showQuizEditor(id, preset) {
   ed.title = h('input', { class: 'input qe-title', value: ed.quiz.title || '', placeholder: 'Quiz title', 'aria-label': 'Title', maxlength: '120' });
   ed.title.addEventListener('input', () => { ed.quiz.title = ed.title.value; touch(); });
   ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question'], ['Enter', 'Next choice'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
-  // Adding: one button, and the kinds of question in a menu under it
-  ed.addBtn = h('button', { class: 'qe-add-btn', type: 'button', 'aria-haspopup': 'menu', 'aria-expanded': 'false' }, icon(ICONS.plus, 16), 'Add question', icon(ICONS.chevron, 16));
-  ed.addMenu = h('div', { class: 'qe-add-menu', role: 'menu', 'aria-label': 'Add question', hidden: true },
-    Object.keys(TYPES).map((t) => h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': t, onclick: () => { closeAdd(); addQuestion(t); } }, icon(ICONS[t], 16), h('span', { text: TYPES[t] }))),
-    h('hr', { class: 'qe-add-sep', role: 'separator' }),
-    h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'ai', onclick: () => { closeAdd(); openAi(); } }, icon(ICONS.spark, 16), h('span', { text: 'From an AI' })),
-    h('button', { class: 'qe-add-item qe-add-section', type: 'button', role: 'menuitem', 'data-add': 'section', title: 'Starts a section at the open question', disabled: !ed.quiz.questions.length,
-      onclick: () => { closeAdd(); addDivider(); } }, icon(ICONS.section, 16), h('span', { text: 'Section divider' })),
-    h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'pool', onclick: () => { closeAdd(); newEmptyPool(); } }, icon(ICONS.pool, 16), h('span', { text: 'New pool' })),
-    h('button', { class: 'qe-add-item', type: 'button', role: 'menuitem', 'data-add': 'paste', onclick: () => {
-      closeAdd();
-      ed.wantSettings = true;
-      select(-1);
-      const d = ed.settingsDlg && ed.settingsDlg.querySelector('.qe-paste-json');
-      if (d) { d.open = true; d.querySelector('textarea').focus(); }
-    } }, icon(ICONS.copy, 16), h('span', { text: 'Paste a quiz.json' })));
-  ed.addBtn.addEventListener('click', () => {
-    const open = ed.addMenu.hidden;
-    ed.addMenu.hidden = !open;
-    ed.addBtn.setAttribute('aria-expanded', String(open));
-    ed.addMenu.querySelector('.qe-add-section').disabled = !ed.quiz.questions.length;
-    if (open) { ed.addMenu.scrollIntoView({ block: 'nearest' }); items()[0].focus(); }
-  });
-  ed.addMenu.addEventListener('keydown', (e) => {
-    const list = items();
-    const k = list.indexOf(document.activeElement);
-    if (e.key === 'Escape') { e.preventDefault(); closeAdd(true); } else if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-      e.preventDefault();
-      list[(k + (e.key === 'ArrowDown' ? 1 : list.length - 1)) % list.length].focus();
-    } else if (e.key === 'Home' || e.key === 'End') { e.preventDefault(); list[e.key === 'Home' ? 0 : list.length - 1].focus(); }
-  });
-  document.addEventListener('click', function outside(e) {
-    if (!ed.root.isConnected) { document.removeEventListener('click', outside); return; }
-    if (!ed.addMenu.hidden && !ed.addMenu.contains(e.target) && !ed.addBtn.contains(e.target)) closeAdd();
-  });
-  ed.addWrap = h('div', { class: 'qe-add' }, ed.addBtn, ed.addMenu);
+  // Adding: a split button, the kind added last and a menu of the rest (addmenu.js)
+  ed.addWrap = addControl();
   ed.keysEl = h('details', { class: 'qe-keys t-small' }, h('summary', { text: 'Shortcuts' }),
     h('dl', {}, ed.keys.map(([k, what]) => [h('dt', { text: k }), h('dd', { text: what })])));
   ed.bar = h('div', { class: 'qe-bar' }, ed.title, ed.total, h('span', { class: 'qe-grow' }), ed.undoRow, ed.status, ed.settingsBtn, ed.previewBtn, ed.saveBtn);
