@@ -5,9 +5,9 @@ import { errorText, h } from './dom.js';
 import { markIcon } from './theme.js';
 import { editorTheme, loadMonaco } from './monaco.js';
 import { colorize } from './syntax.js';
-import { changesOut, codeAnswer, partSaved, serializeAnswers, setAnswer, takeParts } from './answers.js';
+import { changesOut, codeAnswer, isAnswered, partSaved, serializeAnswers, setAnswer, takeParts } from './answers.js';
 import { renderQuestion } from './quiz.js';
-import { mdOpts, metaRow, notTabbable, prompt, sharedBlock } from './marks.js';
+import { isMarked, mdOpts, metaRow, notTabbable, prompt, sharedBlock } from './marks.js';
 import { leaveHint, tabOut } from './views.js';
 import { holdFocus } from './overlays.js';
 import { otherTab } from './tabs.js';
@@ -171,9 +171,16 @@ function confirmFinishParts(n, then) {
     release(false);
     then();
   } });
+  // what's left in the part being finished, as Submit says it for the whole quiz
+  const done = S.parts[n - 1];
+  const nums = (test) => S.quiz.questions.map((q, i) => (i >= done.start && i <= done.end && test(q) ? i + 1 : null)).filter(Boolean);
+  const missing = nums((q) => !isAnswered(q));
+  const marked = nums(isMarked);
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'lock-title' },
       h('h2', { id: 'lock-title', text: `Continue to ${S.parts[n].title}?` }),
+      missing.length ? h('p', { text: `Unanswered: ${missing.length > 1 ? 'questions' : 'question'} ${missing.join(', ')}.` }) : null,
+      marked.length ? h('p', { text: `Marked for review: ${marked.length > 1 ? 'questions' : 'question'} ${marked.join(', ')}.` }) : null,
       h('p', { text: `You can't come back to ${S.parts[n - 1].title} after this.` }),
       msg,
       h('div', { class: 'modal-actions' }, stay, move)));
