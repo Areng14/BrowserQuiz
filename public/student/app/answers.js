@@ -48,6 +48,12 @@ function setOnline(ok) {
   if (!ok) setSave('offline');
   else if (S.saveState === 'offline') setSave(S.monitor && S.monitor.answersDirty ? 'saving' : 'saved');
 }
+// A part's answers went in with it being done (api.partDone): the server has them all, so "Saving…" can't
+// wait for a heartbeat that has nothing left to send.
+function partSaved() {
+  if (S.monitor) S.monitor.answersDirty = false;
+  if (S.saveState === 'saving') setSave('saved');
+}
 function setSave(state) {
   if (!S.monitor) return; // preview: nothing is saved
   if (state === S.saveState && S.el && S.el.save && S.el.save.textContent) return;
@@ -238,7 +244,7 @@ async function partTimeUp(done) {
     const r = await api.partDone(done, serializeAnswers(), changesOut());
     S.locked = Math.max(S.locked || 0, r.locked || done);
     takeParts(r.parts);
-    if (S.monitor) S.monitor.answersDirty = false;
+    partSaved();
   } catch (e) {
     if (e.code === 'other_tab') { S.moving = false; return otherTab(); }
     S.locked = Math.max(S.locked || 0, done); // offline: the server locks it on time anyway
@@ -338,4 +344,4 @@ function takeUnsent(savedAt) {
   return null;
 }
 
-export { buildParts, changesOut, clearUnsent, dropUnsent, forgetKept, sweepKept, missingPart, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };
+export { buildParts, changesOut, clearUnsent, dropUnsent, forgetKept, sweepKept, missingPart, partSaved, takeParts, codeAnswer, isAnswered, lockIcon, mmss, nextPartRow, onBeat, onBeatError, partLeft, partNow, partOf, partTimeUp, partsFor, pausedView, rangeOf, restoreAnswers, serializeAnswers, serverNow, setAnswer, setPaused, takeUnsent, timedNav, timedParts };
