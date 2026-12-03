@@ -91,3 +91,4 @@
   .gb-table .gb-avg.gb-end { display: none; }
   .gb-table .gb-avg.gb-start { display: table-cell; left: var(--name-w); right: auto; border-left: 0; border-right: 1px solid var(--line); }
 }
+.gb-table .gb-pct { margin-left: 8px; font-weight: 400; color: var(--ink-2); }

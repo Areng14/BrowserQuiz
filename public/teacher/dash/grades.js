@@ -16,6 +16,9 @@ function showAt(id) {
   dash.here = location.hash;
 }
 const pct = (p) => (p == null ? '—' : `${Math.round(p)}%`);
+const pts = (n) => String(Math.round(n * 100) / 100);
+// a score cell: the points, then the percent in grey
+const scored = (a, x) => { a.replaceChildren(`${pts(x.s)}/${pts(x.m)}`, h('span', { class: 'gb-pct', text: pct(x.p) })); return a; };
 const BY_NAME = { by: 'name', dir: 1 }; // how the gradebook opens: students A to Z
 
 function gradesTab(data) {
@@ -85,10 +88,10 @@ function gradebook(g) {
   // a cell opens that student's report, or grading when it needs the teacher
   const cell = (x, quiz) => {
     if (x.k === 'score' && x.was != null) {
-      const a = report(x.a, pct(x.p), 't-link gb-term');
+      const a = scored(report(x.a, '', 't-link gb-term'), x);
       return tip(h('td', {}, a), a, `Corrected from ${pct(x.was)}`);
     }
-    if (x.k === 'score') return h('td', {}, report(x.a, pct(x.p)));
+    if (x.k === 'score') return h('td', {}, scored(report(x.a, ''), x));
     if (x.k === 'invalid') { const a = report(x.a, 'Invalidated', 'gb-bad'); return tip(h('td', {}, a), a, 'Counts as 0%'); }
     if (x.k === 'review') return h('td', {}, h('a', { class: 'gb-needs', href: '#grade/' + encodeURIComponent(quiz.runId), text: 'Needs grading' }));
     if (x.k === 'grading') return h('td', { class: 't-muted', text: 'Grading…' });

@@ -16,20 +16,20 @@ const pct = (score, max) => (score / max) * 100;
 const mean = (xs) => (xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : null);
 const tenths = (x) => (x == null ? x : Math.round(x * 10) / 10);
 
-// One student's cell for one quiz. k: 'score' (p, and was: before corrections), 'invalid' (counts as 0),
+// One student's cell for one quiz. k: 'score' (p, s of m points, and was: before corrections), 'invalid' (counts as 0),
 // 'review' (waiting for the teacher), 'grading' (code still running), 'none' (didn't take it).
 function cell(quiz, a, corr) {
   if (!a || a.status !== 'submitted') return { k: 'none' };
   const t = totals(a.result, quiz, a.answers, a.layout);
   if (!t) return { k: 'grading' };
   if (!t.max) return { k: 'none' }; // a quiz with no points: nothing to grade
-  if (a.integrity === 'invalidated') return { k: 'invalid', p: 0, a: a.id };
+  if (a.integrity === 'invalidated') return { k: 'invalid', p: 0, s: 0, m: t.max, a: a.id };
   if (t.review || t.failed) return { k: 'review' };
   if (t.pending) return { k: 'grading' };
   const p = pct(t.score, t.max);
   const st = corr && C.standing(quiz, corr.run, corr.a);
-  if (st && st.bonus > 0) return { k: 'score', p: pct(st.final, st.max), was: p, a: a.id };
-  return { k: 'score', p, a: a.id };
+  if (st && st.bonus > 0) return { k: 'score', p: pct(st.final, st.max), s: st.final, m: st.max, was: p, a: a.id };
+  return { k: 'score', p, s: t.score, m: t.max, a: a.id };
 }
 
 function gradebook(me, rosterId) {
