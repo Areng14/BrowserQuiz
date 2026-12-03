@@ -248,7 +248,10 @@ module.exports = function runRoutes(r) {
         // a network lock holds the class's network addresses, in the clear: it goes with the quiz closing
         q("UPDATE runs SET status = 'closed', closed_at = ?, paused_at = NULL, ip_lock = NULL, lock_host = NULL WHERE id = ?").run(Date.now(), run.id);
         for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) {
-          submit(store.getAttempt(row.id), quiz, null, 'quiz closed');
+          const a = store.getAttempt(row.id);
+          submit(a, quiz, null, 'quiz closed');
+          // cut off, not finished: if the quiz opens again, Let back in picks up where they were (teacher/attempts.js)
+          if (a.status === 'submitted' && a.layout) { a.layout.cutOff = true; store.save(a); }
         }
       });
     } else if (p.action === 'open') {

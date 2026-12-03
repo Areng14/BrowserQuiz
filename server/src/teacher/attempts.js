@@ -32,6 +32,7 @@ module.exports = function attemptRoutes(r) {
       awayMs: (a.awayMs || 0) + store.awayNow(a, Date.now()), awayMax: Math.max(a.awayMax || 0, store.awayNow(a, Date.now())), startedAt: a.startedAt, submittedAt: a.submittedAt,
       deadline: a.deadline, timeLeft: a.status === 'active' && a.deadline ? Math.max(0, a.deadline - Pause.clock(a, run.paused_at)) : null,
       paused: a.status === 'active' && !!run.paused_at,
+      cutOff: a.status === 'submitted' && run.status === 'open' && !!(a.layout && a.layout.cutOff),
       timeX: student && student.time_x && student.time_x !== 1 ? student.time_x : undefined,
       sealed: sealed(run) || undefined,
       totals: sealed(run) ? null : totals(a.result, quiz, a.answers, a.layout), answers: sealed(run) ? [] : answerReport(quiz, a), events,
@@ -165,7 +166,20 @@ module.exports = function attemptRoutes(r) {
       if (a.status === 'active') submit(a, quiz, null, 'ended by teacher');
     } else if (p.action === 'let-in') {
       // A crashed PC or a seat change: the next sign-in with this name and ID picks up the same attempt.
-      if (a.status === 'active' || a.status === 'admitted') { a.letIn = Date.now(); store.logEvent(a, 'let-in', 'info', null); }
+      // Turned in by Close quiz and the quiz is open again: they go back to work with the time they had left.
+      if (a.status === 'submitted' && a.layout && a.layout.cutOff && run.status === 'open') {
+        const now = Date.now();
+        const from = a.submittedAt || now;
+        a.status = 'active';
+        Pause.shift(a, from, now);
+        a.submittedAt = null;
+        delete a.layout.cutOff;
+        const manual = a.result && a.result.manual;
+        a.result = manual ? { manual } : null; // graded again when they turn it in
+        a.letIn = now;
+        store.logEvent(a, 'let-in', 'info', 'quiz reopened');
+        store.save(a);
+      } else if (a.status === 'active' || a.status === 'admitted') { a.letIn = Date.now(); store.logEvent(a, 'let-in', 'info', null); }
     } else if (p.action === 'extend') {
       const mins = Math.round(Number(body.minutes));
       if (!(mins >= 1 && mins <= 120)) throw new HttpError(400, 'bad_request');

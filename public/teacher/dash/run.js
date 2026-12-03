@@ -274,6 +274,7 @@ async function showRun(runId) {
       if (sec && a && a.status === 'active') (bad ? more.push(watchLink(a.id, s.name)) : actions.append(watchLink(a.id, s.name)));
       if (a && a.status === 'active' && a.deadline) more.push({ text: 'Add time', onclick: async () => { const mins = await askMinutes(`Add time for ${s.name}`); if (mins) act(`/api/t/attempts/${a.id}/extend`, { minutes: mins }); } });
       if (a && a.status !== 'submitted') more.push({ text: 'Message', onclick: () => messageStudent(a.id, s.name) });
+      if (sec && a && a.cutOff) actions.append(btn('Let back in', 'let-in', () => act(`/api/t/attempts/${a.id}/let-in`)));
       if (sec && a && (a.status === 'active' || a.status === 'admitted') && !a.letIn) more.push({ text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${a.id}/let-in`) });
       if (a && (a.status === 'active' || a.status === 'admitted') && a.letIn) actions.append(h('span', { class: 't-muted t-small', text: 'Can sign in again' }));
       if (a) more.push({ text: 'Kick', danger: true, onclick: () => resetAttempt(a.id, s.name) });
@@ -394,7 +395,7 @@ async function showRun(runId) {
           d.status !== 'submitted' ? { text: 'Message', onclick: () => messageStudent(id, d.name) } : null,
           d.integrity !== 'invalidated' && !(lastRun && lastRun.practice) ? { text: 'Invalidate', tip: INVALIDATE, onclick: () => invalidate(id, d.name) } : null,
           d.status === 'submitted' && !d.sealed ? { text: 'Regrade', tip: "Grades their answers again against the current version of the quiz. Points you set by hand and rubric items you ticked are kept.", onclick: () => act(`/api/t/attempts/${id}/regrade`) } : null,
-          (d.status === 'active' || d.status === 'admitted') && !(lastRun && lastRun.practice) ? { text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${id}/let-in`) } : null,
+          (d.status === 'active' || d.status === 'admitted' || d.cutOff) && !(lastRun && lastRun.practice) ? { text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${id}/let-in`) } : null,
           { text: 'Kick', danger: true, onclick: () => resetAttempt(id, d.name, closeDetail) },
         ], () => refresh())),
       d.integrity === 'invalidated' ? h('p', { class: 'st-bad', text: `Invalidated at ${clock(d.invalidatedAt)}: ${(LABEL[d.reason] || d.reason || '').toLowerCase()}` }) : null,
