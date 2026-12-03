@@ -76,7 +76,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 1. If everyone, you included, is on the school wifi, turn on **Only students on my current network**.
    In an exam, each student's quiz screen carries faint marks. If a photo of a quiz screen gets around, **Tools > Trace a photo** shows whose screen it was. Students are told their screen is marked.
-2. Students go to the address on your screen, type the code, pick their name and type their ID. Or post the
+2. Students go to the address on your screen, type the code, pick their name and type their PIN. Or post the
    join link (**Copy join link**, beside the address) in your class's page: opening it skips typing the code.
 3. They read the rules and click **I agree**. That puts them in lockdown to wait.
 4. Walk around the room. Check that each student is at the right computer and signed in as themselves.
@@ -92,7 +92,7 @@ The live page has one row per student, updated every couple of seconds. To get b
 - **Watch.** Shows any student's quiz page, not their whole screen.
 - **Announce.** Pops up a message on everyone's screen. To message one student, use their row's ⋯.
 - **Add time.** For one student, use their row. For everyone, use the quiz's ⋯ menu.
-- **Pause quiz.** Hides the questions and freezes the timer. Use it for breaks or emergencies.
+- **Pause quiz** (the ‖ button beside **Announce**). Hides the questions and freezes the timer. Use it for breaks or emergencies.
 - **Close quiz.** Ends the quiz and turns in every student's work.
 
 **Integrity.** If a student leaves the quiz window during an exam, the attempt is flagged quietly. Students never find out. You see when they left and for how long. If they had a good reason, click **Un-invalidate** to undo it.
@@ -115,7 +115,7 @@ Most questions grade themselves as soon as a student turns in. Only written answ
 | --- | --- |
 | The wifi drops | Nothing. Students keep working, and answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if it's back within 15 minutes. |
 | A laptop dies | Row's ⋯, then **Let back in**. They sign in on another computer and keep going. |
-| Fire drill | ⋯, then **Pause quiz**. Everyone gets their exact time back when you click **Resume quiz**. |
+| Fire drill | Click **Pause quiz** (‖ beside **Announce**). Everyone gets their exact time back when you click **Resume quiz**. |
 | The quiz started late | ⋯, then **Add time for everyone**. |
 | One student needs more time | Row's ⋯, then **Add time**. Or set extra time on the class for every quiz. |
 | A student got flagged for a good reason | Open them and click **Un-invalidate**. |
