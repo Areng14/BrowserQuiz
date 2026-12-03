@@ -11,7 +11,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const Pause = require('../pause');
-const { totals } = require('../grade');
+const { totals, codeAnswered, isRun } = require('../grade');
 const W = require('../watch');
 const Parts = require('../parts');
 const C = require('../corrections');
@@ -198,7 +198,10 @@ function liveRow(student, a, quiz, run) {
   const t = totals(a.result, quiz, a.answers, a.layout);
   // Corrections start with the exam's answers filled in: there, a question counts once it's been changed.
   const start = a.layout && a.layout.startAnswers;
-  const answered = a.answers ? Object.keys(a.answers).filter((k) => !k.includes('~') && (!start || JSON.stringify(a.answers[k]) !== start[k])).length : 0; // not corrections' notes
+  // A code question only opened still has its starter code saved: not answered yet, as on the student's page.
+  const byId = new Map(quiz.questions.map((qq) => [qq.id, qq]));
+  const started = (k) => { const qq = byId.get(k); return !qq || !isRun(qq) || codeAnswered(qq, a.answers[k]); };
+  const answered = a.answers ? Object.keys(a.answers).filter((k) => !k.includes('~') && (!start || JSON.stringify(a.answers[k]) !== start[k]) && started(k)).length : 0; // not corrections' notes
   // Where they are right now (watch.js has their last heartbeat's screen): question 4 in their own order,
   // the review page, or a part's directions.
   const v = a.status === 'active' ? W.where(a.id) : null;
