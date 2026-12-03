@@ -207,12 +207,13 @@ function eventDetail(a, quiz, type, detail) {
   if (type !== 'answer-after-return') return detail == null ? undefined : detail;
   const [id, after, away] = String(detail || '').split('|');
   const list = quiz && a.layout ? store.quizFor(quiz, a.layout).questions : [];
-  const i = list.findIndex((qq) => qq.id === id);
+  const i = list.findIndex((qq) => qq.id === id); // one of theirs
   if (i < 0) return null;
+  const at = quiz.questions.findIndex((qq) => qq.id === id); // with pools, theirs are some of the quiz's
   const n = Math.max(0, Math.min(3600, Number(after) | 0));
   const gone = Math.max(0, Math.min(86400, Number(away) | 0));
   const away2 = gone >= 60 ? `${Math.floor(gone / 60)}:${String(gone % 60).padStart(2, '0')}` : `${gone}s`;
-  return `Question ${i + 1}${list[i].name ? ` (${String(list[i].name).slice(0, 40)})` : ''}, ${n}s after ${away2} away`;
+  return `Question ${at + 1}${list[i].name ? ` (${String(list[i].name).slice(0, 40)})` : ''}, ${n}s after ${away2} away`;
 }
 
 function current(req, { mustBeOpen = true } = {}) {

@@ -392,7 +392,7 @@
     });
     return h('section', { class: `r-q st-${st}` + (q.type === 'code' || q.type === 'fill' ? ' code' : ''), id: o.anchor || null },
       h('div', { class: 'r-qhead' },
-        h('span', { class: 'n', text: String(i + 1) }), h('span', { class: 'kind', text: kind }),
+        h('span', { class: 'n', text: String(q.qn || i + 1) }), h('span', { class: 'kind', text: kind }),
         h('span', { class: 'r-status', role: 'img', 'aria-label': words, title: words }, mark(ICON[st])),
         q.review || st === 'pending' ? h('span', { class: 'r-waiting', text: words }) : null,
         // the teacher's: time on the question (fast.js), and how a code answer was typed (replay.js)
@@ -427,7 +427,8 @@
         scoreBox),
       h('nav', { class: 'r-chips', 'aria-label': 'Questions' }, s.questions.map((q, i) => {
         const [st, words] = status(q);
-        return h('a', { class: `r-chip st-${st}`, href: `#${key}-q${i + 1}`, title: `Question ${i + 1}: ${words}`, 'aria-label': `Question ${i + 1}: ${words}`, text: String(i + 1) });
+        const n = q.qn || i + 1; // the teacher's: its number in the whole quiz, as the class report, the CSV and the log number it
+        return h('a', { class: `r-chip st-${st}`, href: `#${key}-q${i + 1}`, title: `Question ${n}: ${words}`, 'aria-label': `Question ${n}: ${words}`, text: String(n) });
       })),
       s.questions.map((q, i) => question(quiz, q, i, Object.assign({}, o, { anchor: `${key}-q${i + 1}`, sharedSeen, attemptId: s.attemptId }))));
   }
