@@ -35,8 +35,8 @@ function screenJoin(err, code) {
   const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Join' });
   const form = h('form', { class: 'panel', novalidate: true },
     h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
-    h('div', { class: 'heading' }, h('h1', { text: 'Join your quiz' })),
-    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Join code' }), input),
+    h('div', { class: 'heading' }, h('h1', { text: 'Join with a code' })),
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Code' }), input),
     btn, msg,
     demoHint('Demo code: ', h('b', { text: 'KTQXHM' })));
   // Where the project lives; only here, before any quiz.
