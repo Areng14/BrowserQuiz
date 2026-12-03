@@ -816,3 +816,6 @@ h1[tabindex="-1"]:focus { outline: none; }
   .calc-head { cursor: default; touch-action: auto; }
   .calc-keys button { min-height: 44px; }
 }
+
+/* a quiz in progress can't be printed or saved as a PDF */
+@media print { html.bq-noprint body { display: none !important; } }

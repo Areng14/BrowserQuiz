@@ -60,7 +60,7 @@
 
   // Browser shortcuts that move focus out of the page (find bar, address bar, bookmark and history
   // panels, help tab). Pressed out of habit they would count as leaving the quiz, so they do nothing here.
-  const CTRL_KEYS = new Set(['f', 'g', 'd', 'e', 'k', 'l', 'h', 'j', 'o']);
+  const CTRL_KEYS = new Set(['f', 'g', 'd', 'e', 'k', 'l', 'h', 'j', 'o', 'p']); // p: print, or save as PDF
   const EDITOR_KEYS = new Set(['f', 'g', 'd', 'h', 'k', 'l', 'f1', 'f3']); // the code editor has its own use for these
   const PLAIN_KEYS = new Set(['f1', 'f3', 'f6']);
 
@@ -173,6 +173,7 @@
     arm() {
       if (this.armed) return;
       this.armed = true;
+      document.documentElement.classList.add('bq-noprint'); // printing or saving as PDF gives a blank page
       const o = this.opts;
       if (o.integrity === false) { // practice: heartbeats to autosave answers. Not watched, so no mouse.
         this.beatMs = BEAT_MS;
@@ -267,6 +268,7 @@
       this.on(window, 'keyup', (e) => {
         if (e.key === 'PrintScreen') this.report('print-screen');
       }, true);
+      this.on(window, 'beforeprint', () => this.report('blocked-key', 'Print'));
 
       this.on(window, 'contextmenu', (e) => {
         e.preventDefault();
@@ -615,6 +617,7 @@
       if (!this.armed) return Promise.resolve(false);
       const last = send ? this.beat() : Promise.resolve(false);
       this.armed = false;
+      document.documentElement.classList.remove('bq-noprint');
       clearInterval(this.beatTimer);
       this.timers.splice(0).forEach((t) => clearTimeout(t)); // clears the intervals too
       cancelAnimationFrame(this.raf);
