@@ -71,7 +71,7 @@
       "id": "w1", "name": "count_above",
       "type": "code", "points": 6,
       "languages": ["python"],
-      "prompt": "Write `count_above(nums, limit)`, which returns how many numbers in `nums` are greater than `limit`. Numbers equal to `limit` don't count. An empty list gives `0`.",
+      "prompt": "Return how many numbers in `nums` are greater than `limit`. Numbers equal to `limit` don't count. An empty list gives `0`.",
       "explanation": "Keep a count, loop over the numbers, and add one for each number greater than `limit`. Using `>=` instead of `>` counts the ones equal to `limit` too.",
       "signature": { "name": "count_above", "params": [{ "name": "nums", "type": "int[]" }, { "name": "limit", "type": "int" }], "returns": "int" },
       "tests": {

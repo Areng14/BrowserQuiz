@@ -194,8 +194,8 @@ write it and the way the maker's Format button lays it out:
 - Lines of at most 80 characters in prompts and choices, 100 in solutions. Code in fenced blocks
   with its language; names in a sentence in backticks.
 - Never code on one line: real `\n` line breaks and indents in prompts, starter code and solutions.
-  An FRQ prompt is short blocks split by blank lines: what it's for, the class or signature in its
-  own fenced block, what to write, parts (a), (b) on their own lines.
+  An FRQ prompt is short blocks split by blank lines: what it's for, then what to write, each rule
+  and part (a), (b) on its own line. The signature is in the editor, not the prompt.
 - Code choices all written the same way: the right one is never the only tidy or commented one.
 - AP courses use the exam's language: the AP Java subset for CSA, the reference sheet's pseudocode
   for CSP.

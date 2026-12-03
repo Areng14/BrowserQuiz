@@ -246,8 +246,8 @@ write it, and the way BrowserQuiz's Format button lays it out:
 - Never code on one line. In the JSON, every line break is a `\n` and every indent is there, in
   prompts, starter code and solutions alike.
 - A free-response code prompt (an AP-style FRQ) is short blocks separated by blank lines (`\n\n`):
-  what the class or method is for, the class or signature in its own fenced block, then what to
-  write. Parts (a), (b) go on their own lines.
+  what the class or method is for, then what to write, with each rule on its own line. Parts (a),
+  (b) go on their own lines. The signature is already in the editor.
 - Code choices are all written the same way: the right one is never the only tidy or commented one.
 - AP courses use the exam's language: the AP Java subset for AP CSA, the reference sheet's
   pseudocode for AP CSP.
