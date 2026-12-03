@@ -23,341 +23,276 @@ Before writing, send me one short message and wait for my answer. In it:
   2. How hard: easy, medium, hard, or mixed? [medium]
   3. How many questions, and what kinds? [6 multiple choice, 1 select-all, 1 predict the output, 1 code]
   4. Time limit? [worked out from the questions]
-  5. Which languages for code questions (Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust)?
-     [the topic's language, or Python]
-- Unless Extras is already filled in, list these extras in one line each and ask which I want.
-  Teachers often don't know BrowserQuiz has them. Make clear which ones are recommended.
-  - **Recommended**, so on unless I say no. They make copying from a neighbor much harder. Leave one
-    out only where it doesn't fit this quiz, and say why:
-    - **Random values:** the numbers in a question change per student, each with its own answer. For
-      questions with numbers to change (calculations, output, tracing, math), not ones about a concept.
-    - **Question pools:** each student gets a random few questions from a bigger set, so neighbors'
-      screens don't match. Means writing extra questions. Not for a quiz under 5 questions. With
-      cases (a scenario and a few questions about it), the pool picks whole cases as groups.
-    - **Locked parts:** once a student moves on to the next part, they can't go back. Only for a quiz
-      with parts, and not when a later part needs an earlier one.
-  - **The rest**, off unless I ask:
-    - **Sections:** named parts, like "Part A: Arrays, Part B: Strings".
-    - **Timed parts:** each section gets its own minutes, like the SAT. Students stay in a part until
-      its time is up, then it locks and the next one starts.
-    - **Speed tests:** a code question that needs an efficient solution (Java, Python, JavaScript and
-      TypeScript).
-    - **Banned methods:** rule out shortcuts on code questions, like a built-in sort.
-    - **Code without running:** students write code questions without running them, like on paper.
-      The tests still grade them.
-    - **Images:** diagrams you draw, or pictures I attach.
-    - **Turning in early:** students can turn in before time is up. Recommended off: a timed quiz turns
-      in when time runs out, so nobody finishes early and passes answers to classmates still taking it.
-    - **Calculator:** students can open a scientific or graphing calculator during the quiz.
+  5. Which languages for code questions? [the topic's language, or Python]
+- Unless Extras is filled in, list these, one line each, and ask which I want:
+  - **Recommended**, on unless I say no: they make copying from a neighbor much harder. Leave one out
+    only where it doesn't fit, and say why.
+    - **Random values:** a question's numbers change per student, each with its own answer. For
+      calculations, output, tracing and math, not concept questions.
+    - **Question pools:** each student gets a random few questions from a bigger set. Means writing
+      extra questions. Not for a quiz under 5 questions. With cases, the pool picks whole cases.
+    - **Locked parts:** once a student moves on to the next part, they can't go back. Only with
+      parts, and not when a later part needs an earlier one.
+  - **Off unless I ask:** sections (named parts, like "Part A: Arrays"), timed parts (minutes per
+    section, like the SAT), speed tests (code that must be efficient), banned methods (like a
+    built-in sort), code without running (like on paper), images, a calculator, and turning in
+    early (best off, so nobody finishes early and passes answers to classmates still taking it).
 
-Ask only once. If everything above is filled in, don't ask: start writing. If I answer "defaults",
-use the defaults and the recommended extras.
+Ask only once. If everything above is filled in, start writing. If I answer "defaults", use the
+defaults and the recommended extras.
 
 ## 2. Converting a test
 
-When I attach or paste a test, worksheet or old quiz (a PDF, LaTeX, a form, photos, text), or ask you
-to convert, port or turn one into a BrowserQuiz quiz, there are two ways to do it. Unless I already
-said which, ask in your step 1 message, with "use it as a guide" as the default:
+When I give you a test, worksheet or old quiz (PDF, LaTeX, a form, photos, text) to convert, there
+are two ways. Unless I said which, ask in your step 1 message:
 
-- **Use it as a guide** (the default). Same topics, difficulty, length and mix of question types,
-  same kinds of code, cases and diagrams, but the questions are yours, written the BrowserQuiz way:
-  diagrams you draw cleanly in SVG, cases in `shared`, code questions that run, every question
-  named. Better questions beat a faithful copy.
-- **Convert it exactly** (only when I say so: "exactly", "word for word", "keep my questions"). It's
-  my test, so you move it, you don't rewrite it:
-  - Keep every question, its wording, order, answer and points. Don't add, drop, merge or "improve"
-    questions.
-  - Fix obvious typos (a misspelled word, a missing semicolon in code that's meant to compile) and
-    list each one in your answer. Anything more, like a wrong answer key, a trick question, an
-    unclear question or code that doesn't do what the question says: leave it and list it for me.
-  - Give each question the closest BrowserQuiz type. One that doesn't fit (draw a diagram, show a
-    proof) becomes an essay with a rubric. If even that doesn't work, ask me; never leave a
-    question out on your own.
-  - Use my answer key. If I didn't give one, work the answers out and list which ones you did.
-  - Diagrams follow "Copying a diagram" in "Diagrams and images".
-  - Before answering, check that every question of the original is in the quiz, with its answer and
-    points.
+- **Use it as a guide** (the default): same topics, difficulty, length, mix of types, kinds of code,
+  cases and diagrams, but your own questions, written the BrowserQuiz way. Better questions beat a
+  faithful copy.
+- **Convert it exactly** (only when I say "exactly", "word for word" or "keep my questions"): you move
+  my test, you don't rewrite it.
+  - Keep every question, its wording, order, answer and points. Don't add, drop, merge or "improve" any.
+  - Fix obvious typos (a misspelled word, a missing semicolon) and list each one. Leave anything more
+    (a wrong key, a trick or unclear question, code that doesn't do what it says) and list it for me.
+  - Give each question the closest type. One that doesn't fit (draw a diagram, show a proof) becomes
+    an essay with a rubric; if even that fails, ask me. Never leave a question out.
+  - Use my answer key. Without one, work the answers out and list which.
+  - Before answering, check that every question is in, with its answer and points.
 
 Either way:
-- A context several questions share (a scenario, table, code listing or diagram) goes in `shared`,
-  once, and each of its questions points to it. Never paste it into every question, and never leave
-  a question without the context it needs.
-- A free-response code question (an AP-style FRQ) becomes a code question: the signature it gives,
-  tests that check what its scoring guide checks, and the guide's points as rubric items.
-- From photos and scans, copy code character by character and check what's easy to misread: `0`
-  and `O`, `1` and `l`, quotes, brackets. Mark anything you can't read instead of guessing.
-- Versions of the same test (Form A and B) become one quiz with question pools or groups.
+- An AP-style free-response code question becomes a code question: its signature, tests that check
+  what its scoring guide checks, and the guide's points as rubric items.
+- From photos and scans, copy code character by character (`0` and `O`, `1` and `l`, quotes,
+  brackets). Mark anything you can't read instead of guessing.
+- Versions of one test (Form A and B) become one quiz with question pools or groups.
 - Ask only what the test doesn't answer, usually the time limit and the extras.
 
 ## 3. Defaults
 
-Use these for anything still blank, and list the ones you used in your answer.
+For anything still blank. List the ones you used in your answer.
 
-- **Style, level and language:** match the topic and notes. If nothing says otherwise, use Python.
-- **Topics that aren't about code** (networking, math, theory): set `"language": "none"` and write
-  no code questions unless I ask for them. Concept, scenario and calculation questions fit better.
-  A quiz about TCP handshakes doesn't need a method to write. Write math in LaTeX (`$x^2$`), as the
-  format shows.
-- **AP Computer Science Principles:** write code in the exam's pseudocode (`"language": "pseudocode"`,
-  the format's "AP CSP pseudocode"), and no code questions. Skip robot questions: they need a drawn grid.
-  If the teacher wants code shown only as text or only as blocks (as on the exam), set `"pseudocodeView"`.
-- **Math quizzes:** when the answer is something students work out and write (simplify, expand,
-  solve), use a `math` question rather than short answer or multiple choice. When they graph
-  something, use a `graph` question. Set `"calculator"` only if I ask for one.
+- **Language:** the topic's and notes', or else Python.
+- **Topics that aren't about code** (networking, math, theory): `"language": "none"`, no code
+  questions unless I ask, math in LaTeX (`$x^2$`).
+- **AP Computer Science Principles:** code in the exam's pseudocode (`"language": "pseudocode"`) and
+  no code questions. No robot questions: they need a drawn grid. `"pseudocodeView"` only if I want
+  code shown only as text or only as blocks.
 - **Difficulty:** medium.
 - **Minutes:** 1 per multiple choice, 2 per select-all, 1–2 per short answer or output, 2 per math
-  or graph question, 3–4 per trace table, 2–4 per fill in the blanks, 5–15 per code question (by difficulty), 5 per written answer.
-- **Points:** 1 per multiple choice, 2 per select-all, 1 per short answer, 1–2 per math or graph question,
+  or graph, 3–4 per trace table, 2–4 per fill in the blanks, 5–15 per code question (by difficulty),
+  5 per written answer. The time limit adds about 20% to check work.
+- **Points:** 1 per multiple choice, 2 per select-all, 1 per short answer, 1–2 per math or graph,
   6–9 per code question.
-- **Grading:** automatic. Everything grades itself, rubric points included, unless I say I'll
-  grade something by hand.
-- **Extras:** the recommended ones (step 1), where they fit. Turning in early stays off.
+- **Grading:** automatic, rubric points included, unless I say I'll grade something by hand.
+- **Extras:** the recommended ones, where they fit.
 
 ## 4. Difficulty
 
-- **Easy:** one idea per question, recall or a single direct step. Code to trace is about 5 lines.
-  Code questions take about 5 minutes.
+- **Easy:** one idea per question, recall or a single step. Code to trace is about 5 lines. Code
+  questions take about 5 minutes.
 - **Medium:** questions combine two ideas, and wrong choices are real student mistakes. Code
   questions take about 10 minutes.
-- **Hard:** multi-step reasoning and tricky edge cases. Code questions take about 15 minutes and
-  have more hidden tests. They can require an efficient solution (O(log n), O(n)) with a speed
-  test (see "Speed tests" in the format; Java, Python, JavaScript and TypeScript only). Say so in
-  the prompt.
-- **Mixed:** start easy and end hard.
+- **Hard:** multi-step reasoning and tricky edge cases. Code questions take about 15 minutes, have
+  more hidden tests, and can require an efficient solution (O(log n), O(n)) with a speed test. The
+  prompt then names the speed needed.
+- **Mixed:** start easy, end hard.
 
-Pitch it at the class, not at the best student: someone who studied the notes should get most
-questions right. When unsure, make it easier. Only go hard if I ask for it. No question should need
-a trick or an idea the notes don't teach.
+Pitch it at the class, not the best student: someone who studied the notes should get most
+questions right. When unsure, make it easier; go hard only if I ask. No question needs a trick or an
+idea the notes don't teach.
 
 ## 5. Keep every question short
 
-Students read on laptops, iPads and phones. Long questions overflow the screen and eat time
-that should go to thinking. Keep to these limits, even when the notes are wordy:
+Students read on laptops, iPads and phones, and long questions eat time meant for thinking. When my
+notes are wordy, keep the idea and cut the words.
 
-- **Prompt:** what's asked, in 1–3 sentences (about 60 words), plus code if the question is about
-  code. No story, no setup, no "In this question you will…", no restating the rules. Teachers' notes
-  are often wordy: keep the idea, cut the words.
-- **Code shown to students:** at most about 15 lines, each under about 70 characters. One snippet
-  per question.
+- **Prompt:** what's asked, in 1–3 sentences (about 60 words), plus code if it's about code. No
+  story, no setup, no "In this question you will…".
+- **Code shown:** one snippet, at most about 15 lines.
 - **Choices:** one line each, under about 60 characters, all about the same length.
-- **Code questions:** one method with an exact signature. The prompt (about 100 words at most)
-  says what it returns, the edge cases and what isn't allowed. BrowserQuiz shows the sample tests
-  under the prompt as **Examples**, so the prompt has no example of its own: no "Example:", no
-  sample call, no worked input and output, in words or in code.
-- **Return types fit the data.** Every value in an array or list has the one type, so a result
-  that pairs a whole number with a decimal (an assignment and its average) is never `double[][]`,
-  where `1` shows as `1.0`: use `map<int, double>`, or return only the decimals in a set order.
-- **Explanations:** one or two sentences.
-- **Directions:** one line, or none.
-- When several questions use the same case, passage, table, code or diagram, it always goes in
-  `shared` once, and each of those questions points at it. Never copy it into each prompt, and
-  never leave it in one question for the others to refer to.
-- If a question needs more than this, split it into two questions.
+- **Code questions:** about 100 words at most: what it returns, the edge cases, and any rule the
+  bans don't show.
+- **Explanations:** one or two sentences. **Directions:** one line, or none.
 
-## 6. Questions
+If a question needs more, split it in two.
 
-**Use what BrowserQuiz can do.** A quiz that could have been printed on paper is a missed chance.
-Wherever it makes a question better (never just to show it off):
-- Code students write runs: a `code` question with tests, not a multiple choice about which code is
-  right, whenever students can write the answer (not in AP CSP pseudocode, which doesn't run).
-- Code students read becomes `output` (what does it print) or `trace` (fill the variables in a
-  table), not a multiple choice listing outputs.
-- A structure or picture (tree, linked list, array, memory, network, packet, circuit, state machine,
-  flowchart, attack path) is drawn as an SVG diagram, not described in words.
-- A scenario, log, table, code listing or diagram with several questions is a case in `shared`.
-- Numbers that could change get random values, so neighbors' answers differ.
-- Enough multiple choice for a pool gets one, and 3 or more cases get a pool that picks whole groups.
-- Math answers use `math` (any equivalent form is accepted) and graphs use `graph`, not text.
-- "Pick all that apply" uses select-all with partial credit, and code with a missing piece uses
-  `fill`.
-- Every question gets a name and an explanation that teaches.
+## 6. What students already see
 
-**Order and types**
-- Order the questions by type: single, multi, text, math, graph, output, trace, fill, code, essay (inside each
-  section, if there are sections).
-- For "what is printed" questions use `output`, and for tracing loops use `trace`.
-- Use select-all only when 2 or more choices are correct.
-- Use short answer only when there are few ways to write the answer, and list all of them.
-- Random values (`vars`, see the format), unless I said no: on every multiple choice, select-all,
-  short answer, math, graph, output or trace question with numbers to change. Give 3 to 6 rows, and
-  work out each row's answer and put it in the row.
-- Set `"noRun": true` on code questions only if I ask for code without running.
+BrowserQuiz shows these itself, so never write them into a question:
+
+- **Above each question:** its `name`, its type ("Multiple choice", "Write a method"…), its points
+  and a Directions link. Start the prompt with what's asked: no "Question 3", no points, no "Select
+  all that apply", no "Write a method that…".
+- **Directions:** each part opens with its type's directions (how it's scored, how to type math or
+  draw a graph, that imports are there), and the first page lists the questions, points and time.
+  The timer and calculator are in the top bar. Prompts never repeat any of it, and `directions` is
+  only for what's different about this quiz.
+- **Choices** are shuffled and have no letters: never letter them or name one by letter.
+- **Output, trace and fill questions** show their `code` under the prompt: don't paste it into the
+  prompt too. A trace table shows its column headings and given cells.
+- **AP CSP pseudocode** has a text/blocks switch: write it once, as text.
+- **Code questions:** the editor's starter code has the signature (or the class's constructor and
+  methods) in the student's language. "Classes you can use" shows the `types` classes, "Not
+  allowed:" lists the bans, and **Examples** lists each sample test's call and what it returns. So
+  the prompt doesn't spell out the signature or parameter types, describe the given classes, list
+  the bans, or give its own example: no "Example:", no sample call, no worked input and output.
+  With `"starter": "empty"`, it names the constructor and methods.
+- **Values show as their type:** a `double` has a decimal point (`1` shows as `1.0`), except in
+  JavaScript and TypeScript.
+- **Never shown:** the rubric, the hidden tests, and the explanation until a practice quiz's review.
+  If a rubric item asks for something (use recursion), the prompt says so.
+
+## 7. Questions
+
+**Use what BrowserQuiz can do** wherever it makes a question better, never just for show:
+- Code students write is a `code` question with tests (not in AP CSP pseudocode, which doesn't
+  run), not a multiple choice about which code is right. Code with a missing piece is `fill`.
+- Code students read is `output` (what it prints) or `trace` (variables in a table), not a multiple
+  choice listing outputs.
+- Anything with a shape (tree, linked list, array, memory, network, packet, circuit, state machine,
+  flowchart, attack path) is an SVG diagram, not words.
+- An answer students work out and write (simplify, solve) is `math`, and one they draw is `graph`,
+  not short answer or multiple choice.
+- Select-all only when 2 or more choices are correct; with 3 or more, `"partialCredit": true`.
+- Short answer only when there are few ways to write the answer. Accept them all (synonyms,
+  abbreviations, with or without units), with a pattern when there are many.
+- Order by type: single, multi, text, math, graph, output, trace, fill, code, essay (inside each
+  section, if any).
+- Random values (`vars`), unless I said no, on every single, multi, text, math, graph, output or
+  trace question with numbers to change: 3 to 6 rows, each with its own worked-out answer.
+- `"noRun": true` only if I ask for code without running.
 
 **The whole quiz**
-- Question pools, unless I said no (Extras): put the multiple choice questions in one pool, with
-  about half again as many as each student gets (write 9 for 6 each), all worth the same and about
-  as hard as each other. Not for a quiz under 5 questions. A pool's picks are questions on their own
-  or whole groups, and every pick in a pool has the same number of questions and the same points.
-- Cases: when my source has cases (a scenario, table, code listing or diagram with 2 to 4 questions
-  about it), keep each one whole: its scenario in `shared`, its questions next to each other. With
-  pools on and 3 or more cases, give each case's questions the same `group` in one pool (Groups in a
-  pool) and write one more case than each student gets, every case with the same number of questions
-  and the same total points, in a section of its own. A group needs no shared material.
-- Add `sections` only if I ask for named parts. When there are sections, set `"lockParts": true`
-  unless I said no or a later part needs an earlier one.
-- Set `"turnInEarly": true` only if I ask that students can turn in before time is up.
-- Timed parts only if I ask for them: give every section a `timeLimitMin`, start the first one at the
-  first question, and leave the quiz's `timeLimitMin` out (it's the sections added up). Work out each
-  part's minutes from its questions, as for the time limit (Defaults), with room to check work.
-- Set `"calculator"` (`"scientific"` or `"graphing"`) only if I ask that students get a calculator.
+- Question pools, unless I said no: the multiple choice questions in one pool, with about half again
+  as many as each student gets (write 9 for 6 each). Not for a quiz under 5 questions.
+- Cases (a scenario, table, code listing or diagram with 2 to 4 questions): keep each whole, its
+  material in `shared` and its questions together. With pools on and 3 or more cases, make each
+  case a `group` in one pool, and write one more case than each student gets.
+- `sections` only if I ask for named parts, then `"lockParts": true` unless I said no or a later
+  part needs an earlier one.
+- Timed parts only if I ask, each section's `timeLimitMin` worked out from its questions (Defaults).
+- `"turnInEarly": true` and `"calculator"` only if I ask.
 
 **Every question**
-- Every question makes sense on its own. Students see one question at a time, in a shuffled order,
-  and with question pools some never see the others. So everything a question refers to (a scenario,
-  a table, code, a diagram, "Host A", "Case 2") is in its own prompt or in the `shared` material it
-  points to. Never write "the code above", "as before", "in question 3" or "the same network".
-  A question that only makes sense after another one is a bug.
-- Give every question an `explanation`: why the right answer is right, and for multiple choice,
-  the mistake behind the likeliest wrong choice. Students read it after a practice quiz, so teach,
-  don't just restate the answer.
-- Prompts say exactly what's asked, including edge cases ("return 0 for an empty array").
-  No hints and nothing that gives the answer away.
-- Give every question a short `name`, never leave one out, like "countVowels" or "Search running time". Students see the
-  names before they start, so a name never gives the answer away ("Binary search" for "which search
-  is this?" does).
+- Makes sense on its own. Students see one question at a time, shuffled, and with pools some never
+  see the others. Everything it refers to (a scenario, table, code, diagram, "Host A", "Case 2") is
+  in its prompt or its `shared` material. Never "the code above", "as before", "in question 3" or
+  "the same network".
+- Context that several questions use goes in `shared` once, never copied into each prompt or left
+  in one question for the others.
+- Has a short `name` ("countVowels", "Search running time"). Students see names before they start,
+  so a name never gives the answer away ("Binary search" for "which search is this?" does).
+- Has an `explanation` that teaches: why the answer is right, and for multiple choice, the mistake
+  behind the likeliest wrong choice.
+- Says exactly what's asked, edge cases included ("return 0 for an empty array"). No hints, nothing
+  that gives the answer away.
 
 **Multiple choice**
-- Exactly one clearly correct answer.
-- The right answer must not stand out. Students quickly learn that "the longest, most detailed or most
-  careful-sounding choice is right", so make the wrong choices just as long, specific and confident.
-  Across the quiz the right answer is the longest choice no more often than the others, and its position
-  varies.
-- Wrong choices come from real mistakes in the quiz's language or topic. In Java: integer
-  division, off-by-one, `==` vs `.equals`, aliasing, short-circuiting, precedence. In Python:
-  mutable default arguments, `is` vs `==`, off-by-one in `range`. In AP CSP pseudocode: lists
-  starting at 0, `REMOVE` shifting later items, `REPEAT UNTIL` running one pass too many. In networking: off-by-one
-  subnet sizes, mixing up layers. Use the equivalent mistakes for any other language or topic.
-- No "all/none of the above".
-- Multi-line code goes in the prompt as labeled segments (Segment I, II, …). For "I only /
-  I and II" style choices, set `"shuffleChoices": false` on that question.
+- Exactly one clearly correct answer. No "all/none of the above".
+- The right answer doesn't stand out: wrong choices are just as long, specific and confident. Across
+  the quiz it's the longest choice no more often than the others, and its position varies.
+- Wrong choices are real mistakes in the quiz's language or topic. Java: integer division,
+  off-by-one, `==` vs `.equals`, aliasing, short-circuiting, precedence. Python: mutable default
+  arguments, `is` vs `==`, `range` off-by-one. AP CSP pseudocode: lists starting at 0, `REMOVE`
+  shifting later items, `REPEAT UNTIL` running one pass too many. Networking: off-by-one subnet
+  sizes, mixing up layers. Their equivalents for anything else.
+- Multi-line code goes in the prompt as labeled segments (Segment I, II, …). For "I only / I and II"
+  choices, set `"shuffleChoices": false`.
 
 **Code questions**
-- Use only the types in the format's type table. For languages other than Java and Python,
-  keep to what the format's "Languages" section allows.
-- Write 2 simple sample tests, plus 5–10 hidden tests. The hidden tests repeat the samples
-  and cover empty input, one element, negatives, duplicates, boundaries, and a larger case.
-- Always include a reference solution in every allowed language.
-- To rule out a shortcut (a library sort, streams), use `ban`: code that uses a banned
-  method scores 0 on the question, in any language.
-  - A plain name like `["sort"]` works for every language and covers its relatives there
-    (`sorted`, `toSorted`, `qsort`, `stable_sort`, `sort_unstable`, LINQ's `OrderBy`).
-  - `Class.method` entries mean one language's class, so with several languages give those
-    per language (`{ "java": ["Arrays.sort"], "javascript": ["Math.max"], "rust": ["sort"] }`).
-  - Other library routes to the same answer aren't caught unless you list them: for a sorting
-    question, think of the sorted collections (`"TreeSet"`, `"PriorityQueue"` in Java,
-    `"BinaryHeap"` in Rust).
-  - The reference solutions have to keep to the bans. Say in the prompt what isn't allowed.
-  - For a point off instead of a zero, use a rubric item with a `forbid` regex instead.
-- Use a rubric only for things tests can't check (1–2 points), like using a loop, recursion or
-  private fields. Give every rubric item a `require` or `forbid` regex (see "Rubric checks" in
-  the format), so it grades itself, and leave out items a pattern can't decide. Only if I say I'll
-  grade them by hand: rubric items with no `require` or `forbid`, which I tick on the dashboard.
+- One method (or class) with an exact signature, using only the format's types and what its
+  "Languages" section allows.
+- Return types fit the data. An array or list holds one type, so a result pairing a whole number
+  with a decimal (an assignment and its average) is never `double[][]`, where `1` shows as `1.0`:
+  use `map<int, double>`, or return only the decimals in a set order.
+- 2 simple sample tests and 5–10 hidden ones. The hidden tests repeat the samples and cover empty
+  input, one element, negatives, duplicates, boundaries and a larger case. Each checks something the
+  prompt says: if a test has an empty array, a negative or a tie, the prompt says what to do with it.
+- A reference solution in every allowed language: the simple, expected one, not the cleverest.
+- `ban` rules out a shortcut (a library sort, streams), as the format's "Banned methods" says,
+  including the other routes to the same answer (for a sort, `"TreeSet"`, `"PriorityQueue"`). For a
+  point off instead of a zero, use a rubric `forbid` regex.
+- A rubric only for what tests can't check (1–2 points), like a loop, recursion or private fields.
+  Every item gets a `require` or `forbid` regex so it grades itself; leave out items a pattern can't
+  decide. Only if I say I'll grade by hand: items with no regex, which I tick on the dashboard.
 
-## 7. Keep it fair
+## 8. Keep it fair
 
-Students should lose points for not knowing the material, never for guessing what you meant.
+Students lose points for not knowing the material, never for guessing what you meant.
 
-- Use only the language features and library methods the notes cover. If there are no notes,
-  stick to what an intro course in that language teaches.
-  No trivia.
-- No trick questions: no misleading names, no typos planted in code, no wording traps. A question
-  that asks what's NOT true says **NOT** in bold.
-- Code questions give the exact signature and say what to return. Every hidden test checks
-  something the prompt says: if a test uses an empty array, a negative or a tie, the prompt says
-  what to do with it. A speed test means the prompt names the speed needed.
-- All code follows "Code format". Reference solutions are the simple, expected solution, not the
-  shortest or most clever one.
-- Code students read compiles. Predict-the-output
-  code prints a few short lines, never output where only the spacing differs.
-- Short answer accepts every reasonable way to write it: synonyms, abbreviations, with or
-  without units. Use a pattern when there are many.
-- Fill in the blanks: each blank has one clear answer, or list every one that works.
-- Trace tables: about 8 rows at most, with the starting values given.
-- Select-all with 3 or more correct choices uses `"partialCredit": true`.
+- Only the language features and library methods the notes cover; with no notes, what an intro
+  course teaches. No trivia.
+- No trick questions: no misleading names, planted typos or wording traps. A question about what's
+  NOT true says **NOT** in bold.
+- Code students read compiles. Predict-the-output code prints a few short lines, never output where
+  only the spacing differs.
+- Each blank has one clear answer, or list every one that works.
+- Trace tables: about 8 rows at most, starting values given.
 - Points match the work: a 10-minute code question is worth more than a 1-minute recall question.
-- The time limit leaves room to check work, about 20% more than the per-question minutes add up to.
 
-## 8. Code format
+## 9. Code format
 
-All code, in prompts, choices, starter code and reference solutions, is written the way students
-should write it, and the way BrowserQuiz's Format button lays it out:
+All code (prompts, choices, starter code, reference solutions) is written the way students should
+write it, and the way BrowserQuiz's Format button lays it out:
 
-- Spaces, never tabs: 4 per level in every language (Go too), 3 in AP CSP pseudocode, as the exam
-  prints it.
+- Spaces, never tabs: 4 per level in every language (Go too), 3 in AP CSP pseudocode.
 - Each language's usual style: camelCase in Java, JavaScript, TypeScript and C#, snake_case in Python
-  and Rust; braces on the same line in Java, JavaScript, TypeScript, C, C++, Go and Rust, on their own
-  line in C#; braces on every `if` and loop in the C family and Java; PEP 8 in Python.
-- One statement per line, clear names, no unused variables or dead code, no clever one-liners,
-  comments only where they help.
-- Lines of at most 80 characters in prompts and choices, so nothing scrolls sideways, and at most
-  100 in solutions.
-- Code goes in a fenced block with its language (```` ```java ````); a name in a sentence goes in
-  backticks.
-- Code is never squeezed onto one line. In the JSON, every line break is a `\n` and every
-  indent is there, in prompts, starter code and solutions alike, so the code reads as it would in
-  an editor.
-- Lay out a free-response code prompt (an AP-style FRQ) in short blocks, each separated by a
-  blank line (`\n\n`): what the class or method is for, the class or signature in its own fenced
-  block, then what to write. Parts (a), (b) go on their own lines. Examples come from the sample
-  tests (see "Code questions"), never from the prompt.
-- Code choices are all written the same way: the right one is never the only tidy one, or the only
-  one with a comment.
-- AP courses stick to the exam's language: the AP Java subset for AP CSA, the reference sheet's
+  and Rust; braces on the same line, except in C# (own line); braces on every `if` and loop in Java
+  and the C family; PEP 8 in Python.
+- One statement per line, clear names, no unused variables, dead code or clever one-liners, comments
+  only where they help.
+- Lines of at most 80 characters in prompts and choices, 100 in solutions.
+- Code in a fenced block with its language (```` ```java ````); a name in a sentence in backticks.
+- Never code on one line. In the JSON, every line break is a `\n` and every indent is there, in
+  prompts, starter code and solutions alike.
+- A free-response code prompt (an AP-style FRQ) is short blocks separated by blank lines (`\n\n`):
+  what the class or method is for, the class or signature in its own fenced block, then what to
+  write. Parts (a), (b) go on their own lines.
+- Code choices are all written the same way: the right one is never the only tidy or commented one.
+- AP courses use the exam's language: the AP Java subset for AP CSA, the reference sheet's
   pseudocode for AP CSP.
 
-## 9. Diagrams and images
+## 10. Diagrams and images
 
-Draw a diagram whenever the question is about something with a shape (see "Use what BrowserQuiz
-can do"), and never one that's only decoration.
+Draw a diagram whenever the question is about something with a shape, never as decoration.
 
-- **Diagrams** (trees, linked lists, memory boxes, arrays, network topologies, circuits, state
-  machines, flowcharts): draw them as SVG in a ```` ```svg ```` block, as the format shows, in its
-  palette colors (`blue!20` in TikZ is light blue, `red` is red). They stay sharp on every screen and
-  follow the student's dark mode. Put a diagram that several questions use in `shared`.
-- **Copying a diagram from my notes, an old quiz or a picture:** reproduce it exactly. Every node,
-  box, label, value, arrow and its direction, port number, address and line has to be there, in the
-  same place relative to the others. Don't simplify it, tidy it up, rename anything or fill in what
-  you think it shows. Then check it against the original one element at a time. If you can't
-  reproduce it exactly, say so and ask me to attach the picture instead.
-- **Questions about a diagram** only ask about what it shows. A question that needs a value the
-  diagram doesn't have is missing context.
-- **Pictures** (photos, screenshots, anything I attach): put each in `assets/`, point to it with
-  `"image": "assets/<name>.png"`, and describe it in `"imageAlt"`. Never reference an image you
-  aren't including.
+- **Diagrams:** SVG in a ```` ```svg ```` block, in the format's palette colors (TikZ's `blue!20` is
+  light blue).
+- **Copying a diagram** from my notes, an old quiz or a picture: reproduce it exactly. Every node,
+  box, label, value, arrow and its direction, port number, address and line is there, in the same
+  place relative to the others. Don't simplify, tidy, rename or fill in what you think it shows. If you
+  can't, say so and ask me to attach the picture instead.
+- **Questions about a diagram** ask only about what it shows.
+- **Pictures** (photos, screenshots, anything I attach): each in `assets/`, shown with
+  `"image": "assets/<name>.png"` and described in `"imageAlt"`.
 
-## 10. Check your work before answering
+## 11. Check your work before answering
 
 - Every question has a short `name` that doesn't give the answer away.
-- Recount every `answer` index against its `choices`, counting from 0.
-- For each multiple choice question, check whether the right answer is the longest choice. If it is in
-  more than about a quarter of them, rewrite choices until it isn't.
-- Trace every code test through your reference solution by hand. Every `expected` value must be
-  exactly what your reference returns. If you can run code, run the references on every test.
-  When you upload, BrowserQuiz runs the references against every test and rejects the quiz if
-  any value is wrong.
-- Every `image` path must be a file you put in `assets/`.
-- Read every question on its own, as if it were the only one on screen: does it have everything it
-  needs? If it mentions a case, code, table or diagram, is that in its prompt or in the `shared`
-  material it points to? If two questions use the same context, is it in `shared`?
+- Recount every `answer` index against its `choices`, from 0.
+- If the right answer is the longest choice in more than about a quarter of the multiple choice
+  questions, rewrite choices until it isn't.
+- Trace every code test through your reference by hand: every `expected` is exactly what it returns.
+  If you can run code, run the references on every test.
+- Every `image` path is a file you're including in `assets/`.
+- Read each question as if it were the only one on screen: is everything it needs in its prompt or
+  its `shared` material? Is context two questions use in `shared`?
 - Check every diagram you copied against the original, one node, label and arrow at a time.
-- Reread each question against the limits in "Keep every question short", and cut what's over.
-- Reread every piece of code: it compiles, and it follows "Code format".
-- Reread the quiz as a student who studied: if a question would stump most of them, make it easier.
-- Make sure the JSON is valid: double quotes, no trailing commas, no comments, nothing left out.
+- Reread each question against "Keep every question short" and "What students already see", and cut
+  what's over or already shown.
+- Every piece of code compiles and follows "Code format".
+- Reread as a student who studied: make easier any question that would stump most of them.
+- The JSON is valid: double quotes, no trailing commas, no comments, nothing left out.
 
-## 11. Your answer
+## 12. Your answer
 
-If you can create files, make a `.quiz` file:
-- a zip with `quiz.json` at its root and the images in an `assets/` folder
-- named after the quiz, like `unit-6-arrays.quiz`
-- given to me to download
+If you can create files, give me a `.quiz` file to download: a zip with `quiz.json` at its root and
+the images in an `assets/` folder, named after the quiz, like `unit-6-arrays.quiz`. If you can't,
+answer with the whole `quiz.json` in one ```json code block, without images.
 
-If you can't create files, answer with the whole `quiz.json` in one ```json code block instead,
-without images.
-
-Either way, then list the defaults and recommended extras you used, and any you left out and why.
-If you converted a test, also list the typos you fixed, the answers you worked out, and anything
-you left for me to decide.
+Then list the defaults and recommended extras you used, and any you left out and why. If you
+converted a test, also list the typos you fixed, the answers you worked out, and anything you left
+for me to decide.
 
 ## The format
 
