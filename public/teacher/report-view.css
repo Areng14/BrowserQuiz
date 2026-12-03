@@ -124,7 +124,7 @@
 .r-view .d-del mark.d-word { background: color-mix(in srgb, var(--bad) 32%, transparent); }
 .r-view .d-add mark.d-word { background: color-mix(in srgb, var(--good) 32%, transparent); }
 .r-view .d-add .d-sign { color: var(--good); font-weight: 700; }
-@media print { .r-view .r-diff-row { display: none; } }
+@media print { .r-view .r-diff-row, .r-view .r-replay { display: none; } } /* buttons do nothing on paper */
 .r-view .r-side { min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 6px; }
 .r-view .r-side.good { background: var(--tint-good); border-color: color-mix(in srgb, var(--good) 45%, var(--line)); }
 .r-view .r-side.bad { background: var(--tint-bad); border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
