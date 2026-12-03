@@ -373,7 +373,7 @@ function screenCorrections(err) {
     h('div', { class: 'heading' },
       h('h1', { text: 'Corrections' }),
       scoreLine,
-      h('p', { text: `${plural(n, 'question')} to fix${S.run.points ? ` (${plural(S.run.points, 'point')})` : ''}. Your answers from the quiz are filled in.` })),
+      h('p', { text: `${plural(n, 'question')} to fix. Your answers from the quiz are filled in.` })),
     btn, msg)));
   btn.focus();
 }
