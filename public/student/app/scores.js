@@ -3,6 +3,10 @@
 
 import { h, mount } from './dom.js';
 import { entry } from './entry.js';
+import { confetti } from './done.js';
+
+// a good score gets the turn-in confetti; a low one doesn't get cheered
+const CHEER_PCT = 80;
 
 const pts = (n) => String(Math.round(n * 100) / 100);
 const kind = (x) => (x.points >= x.max ? 'right' : x.points <= 0 ? 'wrong' : 'some');
@@ -46,7 +50,9 @@ function screenScores(r) {
       h('div', { class: 'sc-head' }, h('h2', { text: p.title }), h('span', { text: `${pts(p.points)} / ${pts(p.max)}` })),
       p.cells.length ? h('ul', { class: 'sc-grid' }, p.cells.map(cell)) : null,
       p.rows.length ? h('ul', { class: 'sc-rows' }, p.rows.map(row)) : null)));
-  mount(entry(panel));
+  const screen = entry(panel);
+  if (pct >= CHEER_PCT) screen.prepend(confetti());
+  mount(screen);
 }
 
 export { screenScores };
