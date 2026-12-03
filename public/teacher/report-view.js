@@ -439,6 +439,10 @@
     const scores = graded.map((s) => s.score);
     const max = students.length ? students[0].max : 0;
     const avg = scores.length ? scores.reduce((a, b) => a + b, 0) / scores.length : 0;
+    // corrections: each student has their own questions, out of their own points, so the stats are percents
+    const mixed = graded.some((s) => s.max !== max);
+    const pcts = graded.map((s) => pct(s.score, s.max));
+    const avgPct = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
     const stat = (label, value) => h('div', { class: 'r-stat' }, h('div', { class: 'r-stat-v', text: value }), h('div', { class: 'r-stat-l', text: label }));
     const bar = (p) => h('span', { class: 'r-bar-track' }, h('span', { class: 'r-bar-fill' + (p < 50 ? ' low' : ''), style: `width:${Math.max(0, Math.min(100, p))}%` }));
     // By question, over everyone who got it: with question pools, students have different questions.
@@ -469,9 +473,9 @@
       h('h1', { text: quiz.title }),
       h('div', { class: 'r-stats' },
         stat('Students', String(students.length)),
-        stat('Average', scores.length ? `${fmtPts(avg)} / ${fmtPts(max)} (${pct(avg, max)}%)` : '–'),
-        stat('Highest', scores.length ? fmtPts(Math.max(...scores)) : '–'),
-        stat('Lowest', scores.length ? fmtPts(Math.min(...scores)) : '–')),
+        stat('Average', !scores.length ? '–' : mixed ? `${avgPct}%` : `${fmtPts(avg)} / ${fmtPts(max)} (${pct(avg, max)}%)`),
+        stat('Highest', !scores.length ? '–' : mixed ? `${Math.max(...pcts)}%` : fmtPts(Math.max(...scores))),
+        stat('Lowest', !scores.length ? '–' : mixed ? `${Math.min(...pcts)}%` : fmtPts(Math.min(...scores)))),
       h('h2', { text: 'Students' }),
       sortable(h('table', { class: 'r-table' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Score' }), h('th', { text: '' }))),
