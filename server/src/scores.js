@@ -56,7 +56,8 @@ function scoreFor(run, studentId) {
     p.points += s.points;
     p.max += s.max;
     const x = { n: i + 1, points: s.points, max: s.max };
-    if (ROW_TYPES.has(qq.type)) { if (qq.name) x.name = String(qq.name).slice(0, 80); p.rows.push(x); } else p.cells.push(x);
+    if (qq.name) x.name = String(qq.name).slice(0, 80); // on the row, or on a cell's hover
+    (ROW_TYPES.has(qq.type) ? p.rows : p.cells).push(x);
   });
   const extra = bonus(run, quiz, studentId);
   const out = { title, state: 'scored', score: t.score, max: t.max, parts: parts.filter(Boolean).map((p) => Object.assign(p, { points: round(p.points) })) };

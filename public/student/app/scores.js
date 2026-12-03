@@ -10,7 +10,8 @@ const kind = (x) => (x.points >= x.max ? 'right' : x.points <= 0 ? 'wrong' : 'so
 function cell(x) {
   const k = kind(x);
   const said = k === 'right' ? 'right' : k === 'wrong' ? 'wrong' : `part credit, ${pts(x.points)} of ${pts(x.max)}`;
-  return h('li', { class: `sc-cell ${k}`, 'aria-label': `Question ${x.n}: ${said}`, title: k === 'some' ? `Part credit: ${pts(x.points)} / ${pts(x.max)}` : null },
+  const tip = [x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`, k === 'some' ? `Part credit: ${pts(x.points)} / ${pts(x.max)}` : null].filter(Boolean).join('\n');
+  return h('li', { class: `sc-cell ${k}`, 'aria-label': `Question ${x.n}${x.name ? ` (${x.name})` : ''}: ${said}`, title: tip },
     h('span', { text: String(x.n) }),
     h('b', { class: `sc-${k}`, text: k === 'right' ? '✓' : k === 'wrong' ? '✗' : pts(x.points) }));
 }
