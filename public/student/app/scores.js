@@ -4,6 +4,7 @@
 import { h, mount } from './dom.js';
 import { entry } from './entry.js';
 import { confetti } from './done.js';
+import { markIcon } from './theme.js';
 
 // a good score gets the turn-in confetti; a low one doesn't get cheered
 const CHEER_PCT = 80;
@@ -17,15 +18,15 @@ function cell(x) {
   const tip = [x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`, k === 'some' ? `Part credit: ${pts(x.points)} / ${pts(x.max)}` : null].filter(Boolean).join('\n');
   return h('li', { class: `sc-cell ${k}`, 'aria-label': `Question ${x.n}${x.name ? ` (${x.name})` : ''}: ${said}`, title: tip },
     h('span', { text: String(x.n) }),
-    h('b', { class: `sc-${k}`, text: k === 'right' ? '✓' : k === 'wrong' ? '✗' : pts(x.points) }));
+    // the app's check and x icons (theme.js markIcon), like run results; part credit shows its points
+    k === 'some' ? h('b', { class: 'sc-some', text: pts(x.points) }) : h('b', { class: `sc-${k}` }, markIcon(k === 'right')));
 }
 
 function row(x) {
   const k = kind(x);
-  const mark = k === 'right' ? '✓ ' : k === 'wrong' ? '✗ ' : '';
   const label = x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`;
   return h('li', { class: 'sc-row' }, h('span', { text: label, title: label }),
-    h('b', { class: `sc-${k}`, text: `${mark}${pts(x.points)} / ${pts(x.max)}` }));
+    h('b', { class: `sc-${k}` }, k === 'some' ? null : markIcon(k === 'right'), `${pts(x.points)} / ${pts(x.max)}`));
 }
 
 function screenScores(r) {

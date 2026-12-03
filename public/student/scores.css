@@ -10,12 +10,12 @@
 .sc-head span { flex: none; font-size: 15px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
 .sc-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sc-cell { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
-.sc-cell b { font-size: 15px; line-height: 1.1; }
+.sc-cell b { display: flex; align-items: center; height: 18px; font-size: 15px; line-height: 1; }
 .sc-cell.wrong { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
 .sc-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sc-row { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 15px; }
 .sc-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sc-row b { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sc-row b { flex: none; display: inline-flex; align-items: center; gap: 6px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .sc-right { color: var(--good); }
 .sc-wrong { color: var(--bad); }
 .sc-some { color: var(--warn); }
