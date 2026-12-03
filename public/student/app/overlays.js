@@ -153,7 +153,8 @@ function quizKeys(e) {
     if (e.key === 'Enter' && !(t && t.closest && t.closest('button'))) { e.preventDefault(); closeDirections(); }
     return;
   }
-  const onChoices = t === S.el.main || t === document.body || (t && t.closest && t.closest('.choices'));
+  // (and on Mark for review, just clicked: the answer keys still work there)
+  const onChoices = t === S.el.main || t === document.body || (t && t.closest && t.closest('.choices, .mark-btn'));
   if (!typing && onChoices && e.shiftKey && /^Digit[1-9]$/.test(e.code) && (q.type === 'single' || q.type === 'multi')) {
     const x = S.el.main.querySelectorAll('.choice-x')[Number(e.code.slice(5)) - 1];
     if (x) { e.preventDefault(); x.click(); }
