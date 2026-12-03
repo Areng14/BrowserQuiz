@@ -73,6 +73,7 @@
     // Typeahead: only names matching what the student typed come back, never the whole roster.
     findNames: (body) => post('/api/names', body),
     attempt: (body) => post('/api/attempt', body),
+    scores: (body) => post('/api/scores', body), // released scores: the student's own
     admitStatus: () => post('/api/admit-status'),
     ready: () => post('/api/ready'),
     start: (claim) => post('/api/start', claim ? { claim: true } : {}), // claim: this tab takes the quiz over

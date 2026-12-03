@@ -156,6 +156,7 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--in
 .t-small { font-size: 13px; }
 .t-error { color: var(--bad); white-space: pre-wrap; font-size: 14px; }
 .t-ok { color: var(--good); font-size: 14px; }
+.t-released { color: var(--good); font-weight: 600; } /* a run's line: Scores released. */
 .t-check { display: flex; align-items: center; gap: 8px; }
 .t-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .t-auto { font-size: 12px; color: var(--ink-2); }

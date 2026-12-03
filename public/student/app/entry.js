@@ -12,6 +12,7 @@ import { phoneSized } from './code.js';
 import { hideFsOverlay, screenClosed, showFsOverlay, showLeftWarning, signedOut } from './overlays.js';
 import { confetti } from './done.js';
 import { claimed, otherTab } from './tabs.js';
+import { screenScores } from './scores.js';
 
 // ---------- entry screens ----------
 function entry(...kids) {
@@ -145,7 +146,7 @@ function screenWho(err) {
     if (q.length < 2) { close(); return; }
     const mine = ++seq;
     let res;
-    try { res = await api.findNames({ runId: run.runId, q }); } catch (e) {
+    try { res = await api.findNames({ runId: run.runId, q, scores: run.scores || undefined }); } catch (e) {
       if (mine !== seq) return;
       close();
       hint.hidden = false;
@@ -206,6 +207,8 @@ function screenWho(err) {
     if (!sid.value.trim()) { msg.textContent = 'Type your PIN.'; sid.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…'; msg.textContent = '';
     try {
+      // released scores (scores.js): the PIN shows them their own
+      if (run.scores) { screenScores(await api.scores({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() })); return; }
       const got = await api.attempt({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() });
       if (got && got.run) Object.assign(S.run, got.run); // corrections: what this student has to correct
       if (got && got.timeLimitMin != null) S.run.timeLimitMin = got.timeLimitMin; // with any extra time they get

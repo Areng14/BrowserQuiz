@@ -34,7 +34,8 @@ const NAMES = {
   reopen: 'RotateCcw',
   megaphone: 'Megaphone',
   pencil: 'Pencil', // edit; the scratchpad and its pen
-  eye: 'Eye', // preview
+  eye: 'Eye', // preview; release scores
+  'eye-off': 'EyeOff', // hide released scores
   printer: 'Printer', // print a class's PINs
   sliders: 'SlidersVertical', // settings
   copy: 'Copy',

@@ -18,6 +18,7 @@ const Pause = require('./pause');
 const { storeEdits } = require('./edits');
 const Tabs = require('./tabs'); // one tab per attempt
 const Late = require('./late'); // answers typed offline before time ran out
+const { RELEASED, releasedRun, scoreFor } = require('./scores');
 const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookies, setCookie, json, readJson, limiter, send, sha256, newToken, sleep } = require('./http');
 
 const PEPPER = process.env.ID_PEPPER || '';
@@ -347,16 +348,50 @@ setInterval(() => {
   for (const [id, b] of budgets) if (b.t < old) { budgets.delete(id); mouseRows.delete(id); }
 }, 60 * 1000).unref();
 
+// The PIN typed for a name on the class list: the student, or 400 bad_id (and a lock after enough wrong ones).
+function verifyPin(run, body, req) {
+  const student = q(`SELECT id, roster_id, sid_hash, time_x, bq_name(name, id, roster_id) AS name FROM roster_students WHERE id = ? AND roster_id = ? AND removed = 0`).get(String(body.rosterId || ''), run.roster_id);
+  if (!student) throw new HttpError(400, 'bad_id');
+  const now = Date.now();
+  const ft = q('SELECT * FROM failed_ids WHERE run_id = ? AND student_id = ?').get(run.id, student.id);
+  const dev = deviceOf(req);
+  const devKey = dev && `${run.id} ${student.id} ${dev}`;
+  // A lock only holds back browsers that typed a wrong PIN for this name (or have no device cookie). A
+  // browser that hasn't gets its try, so a classmate guessing can't keep the real student out: guessing
+  // stays slow because new device cookies are rationed per address. The teacher sees the count on the
+  // student's row and can clear it (Clear wrong PINs).
+  if (ft && ft.until > now && (!dev || badTries(devKey) > 0)) throw new HttpError(429, 'name_locked');
+  // A PIN written another way only counts when it isn't, as typed, a classmate's own PIN (a class could
+  // hold 012 for one student and 12 for another).
+  const typedHash = hashSid(sidVariants(body.studentId)[0]);
+  const exact = safeEqual(typedHash, student.sid_hash);
+  const someoneElses = !exact && !!q('SELECT 1 FROM roster_students WHERE roster_id = ? AND removed = 0 AND id != ? AND sid_hash = ?').get(run.roster_id, student.id, typedHash);
+  if (!(exact || (!someoneElses && sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))))) {
+    noteBadTry(devKey);
+    const n = (ft ? ft.n : 0) + 1;
+    // every 5th wrong ID locks the name (in this browser) for longer: 30 s, 1 min, 2 min, ... up to 10 min
+    const until = n % 5 === 0 ? now + Math.min(600000, 30000 * 2 ** (n / 5 - 1)) : ft && ft.until > now ? ft.until : 0; // a wrong try never shortens a lock
+    q('INSERT INTO failed_ids (run_id, student_id, n, until) VALUES (?, ?, ?, ?) ON CONFLICT(run_id, student_id) DO UPDATE SET n = excluded.n, until = excluded.until')
+      .run(run.id, student.id, n, until);
+    throw new HttpError(400, 'bad_id');
+  }
+  if (!(ft && ft.until > now)) q('DELETE FROM failed_ids WHERE run_id = ? AND student_id = ?').run(run.id, student.id);
+  if (devKey) devBad.delete(devKey);
+  return student;
+}
+
 module.exports = function studentRoutes(r) {
   r.post('/api/join', async (req, res) => {
     const ip = clientIp(req);
     const body = await readJson(req, 4096);
     const code = String(body.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     const run = code.length === 6 ? q("SELECT * FROM runs WHERE code = ? AND status = 'open'").get(code) : null;
-    if (!run) {
+    const done = run || code.length !== 6 ? null : q(`SELECT * FROM runs WHERE code = ? AND ${RELEASED} ORDER BY closed_at DESC`).get(code);
+    if (!run && !done) {
       if (!joinFails(addressKey(ip, 48))) throw new HttpError(429, 'too_many');
       throw new HttpError(404, 'bad_code');
     }
+    if (done) { issueDevice(req, res); return json(res, 200, { runId: done.id, title: store.getQuiz(done.quiz_id).title, scores: true }); }
     if (run.ip_lock && !onLockedNetwork(ip, run.ip_lock)) throw new HttpError(403, 'wrong_network');
     requireSeb(req, run);
     issueDevice(req, res);
@@ -393,7 +428,7 @@ module.exports = function studentRoutes(r) {
   // Typeahead: only names matching what was typed come back, never the whole roster.
   r.post('/api/names', async (req, res) => {
     const body = await readJson(req, 4096);
-    const run = openRun(body.runId, req);
+    const run = body.scores ? releasedRun(body.runId) : openRun(body.runId, req);
     const dev = deviceOf(req);
     if (!(dev ? nameLookups(run.id + ' ' + dev) : nameLookupsAnon(run.id + ' ' + addressKey(clientIp(req), 48)))) throw new HttpError(429, 'too_many');
     // The start of a first or last name, 3 letters or more (or a whole short one, like "Bo"): enough to find
@@ -424,33 +459,9 @@ module.exports = function studentRoutes(r) {
     // Its teacher's key has to be in memory first ("locked" otherwise, and the page waits): what's stored
     // about a sign-in (network address, browser) is sealed with it, never written in the clear.
     store.getQuiz(run.quiz_id);
-    const student = q(`SELECT id, roster_id, sid_hash, time_x, bq_name(name, id, roster_id) AS name FROM roster_students WHERE id = ? AND roster_id = ? AND removed = 0`).get(String(body.rosterId || ''), run.roster_id);
-    if (!student) throw new HttpError(400, 'bad_id');
+    const student = verifyPin(run, body, req);
     const now = Date.now();
-    const ft = q('SELECT * FROM failed_ids WHERE run_id = ? AND student_id = ?').get(run.id, student.id);
     const dev = deviceOf(req);
-    const devKey = dev && `${run.id} ${student.id} ${dev}`;
-    // A lock only holds back browsers that typed a wrong PIN for this name (or have no device cookie). A
-    // browser that hasn't gets its try, so a classmate guessing can't keep the real student out: guessing
-    // stays slow because new device cookies are rationed per address. The teacher sees the count on the
-    // student's row and can clear it (Clear wrong PINs).
-    if (ft && ft.until > now && (!dev || badTries(devKey) > 0)) throw new HttpError(429, 'name_locked');
-    // A PIN written another way only counts when it isn't, as typed, a classmate's own PIN (a class could
-    // hold 012 for one student and 12 for another).
-    const typedHash = hashSid(sidVariants(body.studentId)[0]);
-    const exact = safeEqual(typedHash, student.sid_hash);
-    const someoneElses = !exact && !!q('SELECT 1 FROM roster_students WHERE roster_id = ? AND removed = 0 AND id != ? AND sid_hash = ?').get(run.roster_id, student.id, typedHash);
-    if (!(exact || (!someoneElses && sidVariants(body.studentId).some((v) => safeEqual(hashSid(v), student.sid_hash))))) {
-      noteBadTry(devKey);
-      const n = (ft ? ft.n : 0) + 1;
-      // every 5th wrong ID locks the name (in this browser) for longer: 30 s, 1 min, 2 min, ... up to 10 min
-      const until = n % 5 === 0 ? now + Math.min(600000, 30000 * 2 ** (n / 5 - 1)) : ft && ft.until > now ? ft.until : 0; // a wrong try never shortens a lock
-      q('INSERT INTO failed_ids (run_id, student_id, n, until) VALUES (?, ?, ?, ?) ON CONFLICT(run_id, student_id) DO UPDATE SET n = excluded.n, until = excluded.until')
-        .run(run.id, student.id, n, until);
-      throw new HttpError(400, 'bad_id');
-    }
-    if (!(ft && ft.until > now)) q('DELETE FROM failed_ids WHERE run_id = ? AND student_id = ?').run(run.id, student.id);
-    if (devKey) devBad.delete(devKey);
 
     const mine = store.attemptByToken(cookies(req)[ATT]);
     const existingRow = q('SELECT id FROM attempts WHERE run_id = ? AND student_id = ? AND archived = 0').get(run.id, student.id);
@@ -500,6 +511,15 @@ module.exports = function studentRoutes(r) {
     }
     setCookie(req, res, ATT, token, 12 * 3600);
     json(res, 200, { ok: true, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
+  });
+
+  // Released scores: the student's own, once they've typed their PIN (scores.js)
+  r.post('/api/scores', async (req, res) => {
+    const body = await readJson(req, 4096);
+    const run = releasedRun(body.runId);
+    store.getQuiz(run.quiz_id); // "locked" until its teacher has signed in since a restart
+    const student = verifyPin(run, body, req);
+    json(res, 200, scoreFor(run, student.id));
   });
 
   // An exam's student agreed to the rules: the page is full screen and monitored, and waits for the

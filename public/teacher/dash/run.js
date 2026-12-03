@@ -20,6 +20,9 @@ async function showRun(runId) {
   const tbody = h('tbody');
   const detail = h('div');
   const toggle = h('button', { class: 'btn', type: 'button' });
+  // Release scores, once an exam is closed: students see their own score with the join code and their PIN
+  const releaseBtn = h('button', { class: 'btn', type: 'button', hidden: true });
+  const releasedNote = h('span', { class: 't-released', text: ' Scores released.' });
   // a fire drill, a question for the whole class: every clock stops and the questions are hidden, at once
   const pauseBtn = iconButton(h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => act(`/api/t/runs/${runId}/pause`) }), 'pause', 'Pause quiz',
     "Every student's clock stops and the questions are hidden until you resume. Leaving the quiz while it's paused doesn't count.");
@@ -242,6 +245,17 @@ async function showRun(runId) {
       if (run.status === 'open' && !(await ask.confirm({ title: 'Close the quiz?', text: 'Anyone still working gets turned in.', ok: 'Close quiz', danger: true }))) return;
       act(`/api/t/runs/${runId}/${run.status === 'open' ? 'close' : 'open'}`);
     };
+    releaseBtn.hidden = run.status === 'open' || run.practice || !!run.corrections;
+    if (!releaseBtn.hidden) {
+      labeled(releaseBtn, run.released ? 'eye-off' : 'eye', run.released ? 'Hide scores' : 'Release scores');
+      releaseBtn.classList.toggle('primary', !run.released);
+      const grading = count((a) => a.status === 'submitted' && (a.score == null || a.pending || a.failed || a.review));
+      releaseBtn.onclick = async () => {
+        if (!run.released && !(await ask.confirm({ title: 'Release scores?', text: `Students see their score and which questions they got right.${grading ? ` ${plural(grading, 'student')} still ${grading === 1 ? 'needs' : 'need'} grading.` : ''}`, ok: 'Release' }))) return;
+        act(`/api/t/runs/${runId}/${run.released ? 'hide' : 'release'}`);
+      };
+    }
+    if (run.released && !run.corrections && run.status !== 'open') meta.append(releasedNote);
     lockBtn.textContent = run.ipLock ? 'Network lock: on' : 'Network lock: off';
     lockBtn.dataset.tip = run.ipLock ? "Only students on your network, or on a network a student has already used in this quiz, can join."
       : "Students can join from any network. Turning the lock on limits joining to your network and the networks students have already used in this quiz.";
@@ -558,7 +572,7 @@ async function showRun(runId) {
       h('section', { class: 't-section' },
         h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
         h('div', { class: 't-joinline' }, howTo, copyLink), quitPw,
-        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, aiBtn, msgBtn, pauseBtn, corrHost, toggle, runMenu), aiMsg,
+        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, aiBtn, msgBtn, pauseBtn, releaseBtn, corrHost, toggle, runMenu), aiMsg,
         failedBox, summary, toasts),
       h('div', { class: 't-livegrid' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
         h('thead', {}, liveHead),

@@ -1,0 +1,51 @@
+// Released scores: after the teacher's Release scores, the join code and PIN show the student their own
+// score and which questions they got right (server scores.js). Points only: no answers.
+
+import { h, mount } from './dom.js';
+import { entry } from './entry.js';
+
+const pts = (n) => String(Math.round(n * 100) / 100);
+const kind = (x) => (x.points >= x.max ? 'right' : x.points <= 0 ? 'wrong' : 'some');
+
+function cell(x) {
+  const k = kind(x);
+  const said = k === 'right' ? 'right' : k === 'wrong' ? 'wrong' : `part credit, ${pts(x.points)} of ${pts(x.max)}`;
+  return h('li', { class: `sc-cell ${k}`, 'aria-label': `Question ${x.n}: ${said}`, title: k === 'some' ? `Part credit: ${pts(x.points)} / ${pts(x.max)}` : null },
+    h('span', { text: String(x.n) }),
+    h('b', { class: `sc-${k}`, text: k === 'right' ? '✓' : k === 'wrong' ? '✗' : pts(x.points) }));
+}
+
+function row(x) {
+  const k = kind(x);
+  const mark = k === 'right' ? '✓ ' : k === 'wrong' ? '✗ ' : '';
+  const label = x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`;
+  return h('li', { class: 'sc-row' }, h('span', { text: label, title: label }),
+    h('b', { class: `sc-${k}`, text: `${mark}${pts(x.points)} / ${pts(x.max)}` }));
+}
+
+function screenScores(r) {
+  const panel = h('div', { class: 'panel' }, h('p', { class: 'eyebrow', text: r.title || '' }));
+  if (r.state !== 'scored') {
+    panel.setAttribute('role', 'status');
+    panel.append(h('div', { class: 'heading' }, ...(r.state === 'grading'
+      ? [h('h1', { text: 'Still being graded' }), h('p', { text: 'Check back later.' })]
+      : [h('h1', { text: 'Nothing turned in' })])));
+    mount(entry(panel));
+    return;
+  }
+  panel.classList.add('scores');
+  const pct = r.max ? Math.round((r.score / r.max) * 100) : 0;
+  panel.append(
+    h('div', { class: 'heading' }, h('h1', { text: 'Your score' })),
+    h('div', { class: 'sc-total' },
+      h('b', { text: `${pts(r.score)} / ${pts(r.max)}` }),
+      h('span', { class: 'sc-pct', text: `${pct}%` }),
+      r.was != null ? h('span', { class: 'sc-was', text: `Corrected from ${pts(r.was)} / ${pts(r.max)}` }) : null),
+    ...r.parts.map((p) => h('section', { class: 'sc-part' },
+      h('div', { class: 'sc-head' }, h('h2', { text: p.title }), h('span', { text: `${pts(p.points)} / ${pts(p.max)}` })),
+      p.cells.length ? h('ul', { class: 'sc-grid' }, p.cells.map(cell)) : null,
+      p.rows.length ? h('ul', { class: 'sc-rows' }, p.rows.map(row)) : null)));
+  mount(entry(panel));
+}
+
+export { screenScores };

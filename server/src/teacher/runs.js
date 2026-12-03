@@ -257,7 +257,11 @@ module.exports = function runRoutes(r) {
     } else if (p.action === 'open') {
       // its corrections have shown the right answers: reopened, the exam could be taken with them
       if (run.had_corrections || q('SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ?').get(run.id, me.id)) throw new HttpError(409, 'has_corrections', "This quiz has corrections, so it can't reopen.");
-      q("UPDATE runs SET status = 'open', closed_at = NULL WHERE id = ?").run(run.id);
+      q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0 WHERE id = ?").run(run.id);
+    } else if (p.action === 'release' || p.action === 'hide') {
+      // Release scores: students sign in with the join code and their PIN and see their own score (student.js /api/scores)
+      if (p.action === 'release' && (run.status !== 'closed' || run.mode === 'practice' || run.corrects)) throw new HttpError(409, 'not_closed', 'Close the quiz first.');
+      q('UPDATE runs SET released = ? WHERE id = ?').run(p.action === 'release' ? Date.now() : 0, run.id);
     } else if (p.action === 'admit-all') {
       // The dashboard sends the students it showed when the teacher checked them in; anyone who joined
       // after that keeps waiting. Without a list (an API caller), everyone waiting.
