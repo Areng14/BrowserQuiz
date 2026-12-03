@@ -44,7 +44,7 @@ function screenScores(r) {
     h('div', { class: 'heading' }, h('h1', { text: 'Your score' })),
     h('div', { class: 'sc-total' },
       h('b', { text: `${pts(r.score)} / ${pts(r.max)}` }),
-      h('span', { class: 'sc-pct', text: `${pct}%` }),
+      h('span', { class: 'sc-pct', text: `(${pct}%)` }),
       r.was != null ? h('span', { class: 'sc-was', text: `Corrected from ${pts(r.was)} / ${pts(r.max)}` }) : null),
     ...r.parts.map((p) => h('section', { class: 'sc-part' },
       h('div', { class: 'sc-head' }, h('h2', { text: p.title }), h('span', { text: `${pts(p.points)} / ${pts(p.max)}` })),
