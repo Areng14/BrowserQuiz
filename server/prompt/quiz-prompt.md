@@ -141,8 +141,12 @@ that should go to thinking. Keep to these limits, even when the notes are wordy:
   per question.
 - **Choices:** one line each, under about 60 characters, all about the same length.
 - **Code questions:** one method with an exact signature. The prompt (about 100 words at most)
-  says what it returns, the edge cases and what isn't allowed. The sample tests show examples,
-  so don't repeat them in words.
+  says what it returns, the edge cases and what isn't allowed. BrowserQuiz shows the sample tests
+  under the prompt as **Examples**, so the prompt has no example of its own: no "Example:", no
+  sample call, no worked input and output, in words or in code.
+- **Return types fit the data.** Every value in an array or list has the one type, so a result
+  that pairs a whole number with a decimal (an assignment and its average) is never `double[][]`,
+  where `1` shows as `1.0`: use `map<int, double>`, or return only the decimals in a set order.
 - **Explanations:** one or two sentences.
 - **Directions:** one line, or none.
 - When several questions use the same case, passage, table, code or diagram, it always goes in
@@ -294,8 +298,8 @@ should write it, and the way BrowserQuiz's Format button lays it out:
   an editor.
 - Lay out a free-response code prompt (an AP-style FRQ) in short blocks, each separated by a
   blank line (`\n\n`): what the class or method is for, the class or signature in its own fenced
-  block, then what to write. Parts (a), (b) go on their own lines, and examples go in a table or
-  a fenced block of their own, one call per line, never run into a sentence.
+  block, then what to write. Parts (a), (b) go on their own lines. Examples come from the sample
+  tests (see "Code questions"), never from the prompt.
 - Code choices are all written the same way: the right one is never the only tidy one, or the only
   one with a comment.
 - AP courses stick to the exam's language: the AP Java subset for AP CSA, the reference sheet's

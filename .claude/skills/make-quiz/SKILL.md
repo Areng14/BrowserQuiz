@@ -68,7 +68,9 @@ Keep every question short: long ones overflow the screen on laptops, iPads and p
   question.
 - Choices: one line, under about 60 characters, about the same length.
 - Code questions: one method with an exact signature; the prompt is about 100 words at most and
-  doesn't repeat the sample tests in words.
+  has no example of its own ("Example:", a sample call, worked input and output): the sample tests
+  show as Examples under it. Return types fit the data: an id paired with a decimal is never
+  `double[][]` (the id shows as `1.0`); use `map<int, double>` or return only the decimals.
 - Explanations one or two sentences, directions one line or none. If a question needs more,
   split it into two.
 
@@ -210,8 +212,8 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
       with its language; names in a sentence in backticks.
     - Never code on one line: real `\n` line breaks and indents in prompts, starter code and
       solutions. An FRQ prompt is short blocks split by blank lines: what it's for, the class or
-      signature in its own fenced block, what to write, parts (a), (b) on their own lines, examples
-      in a table or fenced block, one call per line.
+      signature in its own fenced block, what to write, parts (a), (b) on their own lines; examples come
+      from the sample tests only.
     - Code choices all written the same way: the right one is never the only tidy or commented one.
     - AP courses use the exam's language: the AP Java subset for CSA, the reference sheet's
       pseudocode for CSP.
