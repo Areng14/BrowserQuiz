@@ -741,10 +741,11 @@ module.exports = function studentRoutes(r) {
     json(res, 200, out);
   });
 
-  // Practice only: the student's own answers next to the correct ones, once grading is done.
+  // Practice only: the student's own answers next to the correct ones, once grading is done. Not after
+  // corrections: classmates may still be doing theirs, so released scores (scores.js) are what they get.
   r.get('/api/practice-review', async (req, res) => {
     const { a, run, quiz } = current(req, { mustBeOpen: false });
-    if (!a.practice) throw new HttpError(404, 'not_found');
+    if (!a.practice || run.corrects) throw new HttpError(404, 'not_found');
     if (a.status !== 'submitted') throw new HttpError(409, 'not_submitted');
     a.reviewSeen = true; // answers sent late aren't taken after this (late.js)
     const until = Date.now() + 30000;

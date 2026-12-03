@@ -90,8 +90,8 @@ function screenDone(kind) {
       }))),
       h('div', {}, h('button', { class: 'btn', type: 'button', text: 'Start over', onclick: () => location.reload() }))) : null,
     cfg.demo ? h('div', {}, h('button', { class: 'btn', type: 'button', text: 'Start the demo over', onclick: () => BQ.app.restart() })) : null));
-  if (S.run && S.run.practice && !cfg.preview) {
-    const retry = !S.run.corrections; // corrections: once, then the answers
+  // Practice: see the answers, or try again. Not corrections: turned in, and released scores show the rest.
+  if (S.run && S.run.practice && !S.run.corrections && !cfg.preview) {
     const again = h('button', { class: 'btn', type: 'button', text: 'Try again' });
     const msg = h('p', { class: 'error', role: 'alert' });
     again.addEventListener('click', async () => {
@@ -107,8 +107,7 @@ function screenDone(kind) {
       } catch (e) { msg.textContent = errorText(e); again.disabled = false; }
     });
     const see = h('a', { class: 'btn primary', href: '/teacher/report.html?practice=1', target: '_blank', rel: 'noopener', text: 'See answers' });
-    // (append() writes a null as the text "null", unlike h(), which skips it)
-    screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, retry ? again : null), ...(retry ? [msg] : []));
+    screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, again), msg);
   }
   if (quitSeb) {
     screen.querySelector('.panel').append(h('div', {}, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })));
