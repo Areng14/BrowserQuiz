@@ -236,13 +236,16 @@ async function showRun(runId) {
     meta.textContent = run.corrections
       // each student has their own questions and no clock, so just what it is and what it's worth
       ? `Corrections, ${run.status === 'open' ? 'open' : 'closed'}. Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.`
-      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}. ${run.status === 'open' ? 'Open' : 'Closed'}${run.practice ? ', practice' : ''}${run.ipLock ? ', only your network' : ''}${run.seb ? ', Safe Exam Browser only' : ''}.`;
+      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}. ${run.status === 'open' ? 'Open' : 'Closed'}${run.practice ? ', practice' : ''}${run.status === 'open' && run.ipLock ? ', only your network' : ''}${run.status === 'open' && run.seb ? ', Safe Exam Browser only' : ''}.`; // the lock and SEB are for taking it, not for released scores
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
-    howTo.textContent = run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
+    // Closed: the code only shows released scores, in any browser (student.js /api/join), else nothing
+    howTo.textContent = run.status !== 'open' ? (run.released ? `Scores at ${joinAt}` : '')
+      : run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
+    howTo.hidden = !howTo.textContent;
     joinLink = run.joinUrl ? `${run.joinUrl}/?code=${encodeURIComponent(run.code)}` : '';
     copyLink.hidden = !joinLink || run.status !== 'open';
-    quitPw.hidden = !run.sebQuit; // kept after it closes: a student still in SEB (or a stuck laptop) may need it
+    quitPw.hidden = !run.sebQuit || run.released; // kept after it closes, for a laptop stuck in SEB, until scores are out
     if (run.sebQuit && !quitPw.childNodes.length) quitPw.append('SEB quit password: ', h('code', { class: 't-temp t-reveal', tabindex: '0', title: 'Hover to show', text: run.sebQuit }));
     if (run.sebFile && !sebParts) sebParts = sebButtons(run.code, run.joinUrl);
     labeled(toggle, run.status === 'open' ? 'stop' : 'reopen', run.status === 'open' ? 'Close quiz' : 'Reopen quiz');
