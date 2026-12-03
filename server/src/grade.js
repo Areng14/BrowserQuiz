@@ -358,6 +358,7 @@ function studentReport(fullQuiz, a, name, opts = {}) {
       // Corrections: how it went on the exam, and what the student says went wrong
       const fx = a.layout && a.layout.fix ? a.layout.fix[qq.id] : null;
       if (fx) row.was = { points: fx.old, max: fx.max, fresh: !!fx.fresh };
+      if (fx && a.layout.why) row.askWhy = true; // with no answer to it, nothing is earned back (corrections.js)
       if (a.answers && typeof a.answers[qq.id + '~why'] === 'string') row.why = a.answers[qq.id + '~why'];
       // For the teacher's class report: where it is in the whole quiz, and its pool
       if (!opts.forStudent) {

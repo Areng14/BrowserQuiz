@@ -122,7 +122,8 @@ function tabOut(box) {
 function whyBox(q) {
   const id = q.id + '-why';
   const ta = growArea({ id, rows: 3, maxlength: '2000' }, S.answers[q.id + '~why'], (v) => setAnswer(q.id + '~why', v.trim() ? v : undefined));
-  return h('div', { class: 'why-box' }, h('label', { class: 'sub', for: id, text: 'What went wrong?' }), ta);
+  ta.setAttribute('aria-required', 'true');
+  return h('div', { class: 'why-box' }, h('label', { class: 'sub', for: id, text: 'What went wrong? Needed to earn points back.' }), ta);
 }
 // Each box holds what the server keeps of that kind of answer (grade.js cleanAnswers) and no more: past
 // that, the rest would look saved and be cut off, and a big enough answer stops every save and the turn-in.

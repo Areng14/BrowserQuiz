@@ -180,6 +180,9 @@ function openSubmit() {
   // the questions they can still change: not those in locked parts
   const missing = S.quiz.questions.map((q, i) => (isAnswered(q) || lockedAt(i) ? null : i + 1)).filter(Boolean);
   const marked = S.quiz.questions.map((q, i) => (isMarked(q) && !lockedAt(i) ? i + 1 : null)).filter(Boolean);
+  // corrections that ask what went wrong: a question without it earns nothing back
+  const c = S.quiz.corrections;
+  const noWhy = c && c.why ? S.quiz.questions.map((q, i) => (c.fix[q.id] && !String(S.answers[q.id + '~why'] || '').trim() ? i + 1 : null)).filter(Boolean) : [];
   if (S.done || !S.el || S.el.wrap.querySelector('.modal-backdrop')) return;
   let backdrop;
   let release = null;
@@ -191,6 +194,7 @@ function openSubmit() {
       h('h2', { id: 'submit-title', text: 'Submit your quiz?' }),
       missing.length ? h('p', { text: `Unanswered: ${missing.length > 1 ? 'questions' : 'question'} ${missing.join(', ')}.` }) : null,
       marked.length ? h('p', { text: `Marked for review: ${marked.length > 1 ? 'questions' : 'question'} ${marked.join(', ')}.` }) : null,
+      noWhy.length ? h('p', { text: `No "What went wrong?" on ${noWhy.length > 1 ? 'questions' : 'question'} ${noWhy.join(', ')}. ${noWhy.length > 1 ? 'They earn' : 'It earns'} no points back without one.` }) : null,
       h('p', { class: 'muted', text: "You can't change answers after this." }),
       h('div', { class: 'modal-actions' }, keep, submit)));
   S.el.wrap.append(backdrop);

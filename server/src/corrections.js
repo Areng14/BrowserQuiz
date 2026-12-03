@@ -53,6 +53,9 @@ function preview(run, quiz, studentId) {
   return { questionCount: p.layout.order.length, points: Math.round(pts * 100) / 100, exam: score };
 }
 
+// What they wrote under "What went wrong?" for a question: anything but blanks
+const hasWhy = (answers, id) => !!answers && typeof answers[id + '~why'] === 'string' && !!answers[id + '~why'].trim();
+
 // Points a corrections attempt earns back: the share of what each question gained over the exam.
 function earned(quiz, corr, earnBack) {
   if (!corr || !corr.result || !corr.layout || !corr.layout.fix || !earnBack) return 0;
@@ -60,6 +63,7 @@ function earned(quiz, corr, earnBack) {
   for (const [id, f] of Object.entries(corr.layout.fix)) {
     const qq = quiz.questions.find((x) => x.id === id);
     if (!qq) continue;
+    if (corr.layout.why && !hasWhy(corr.answers, id)) continue; // asked what went wrong, and they didn't say
     const sc = questionScore(qq, corr.result, corr.answers);
     if (sc.state !== 'done') continue;
     gain += Math.max(0, (sc.points / qq.points) * f.max - f.old);
