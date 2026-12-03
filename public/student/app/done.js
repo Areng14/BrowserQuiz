@@ -127,6 +127,7 @@ async function startPreview() {
     return;
   }
   S.quiz = r.quiz;
+  if (window.BQPseudo) window.BQPseudo.defaultView = r.quiz.pseudocodeView; // how AP CSP pseudocode shows (pseudoview.js)
   S.run = { title: r.quiz.title, timeLimitMin: r.quiz.timeLimitMin, questionCount: r.quiz.questions.length, outline: r.quiz.questions.map((q, i) => ({ type: q.type, points: q.points, name: q.name, n: i + 1 })), quizDirections: (r.quiz.directions && r.quiz.directions.quiz) || '', sections: r.quiz.sections || [], hasCode: r.quiz.questions.some((q) => q.type === 'code') };
   S.deadline = 0;
   S.answers = {};
@@ -150,6 +151,7 @@ async function startWatch() {
     return;
   }
   S.quiz = r.quiz;
+  if (window.BQPseudo) window.BQPseudo.defaultView = r.quiz.pseudocodeView; // how AP CSP pseudocode shows (pseudoview.js)
   S.run = { title: r.quiz.title, timeLimitMin: 0, questionCount: r.quiz.questions.length, outline: r.quiz.questions.map((q, i) => ({ type: q.type, points: q.points, name: q.name, n: i + 1 })), quizDirections: (r.quiz.directions && r.quiz.directions.quiz) || '', sections: r.quiz.sections || [], hasCode: r.quiz.questions.some((q) => q.type === 'code') };
   S.deadline = r.deadline || 0;
   S.partEnds = r.partEnds || null;

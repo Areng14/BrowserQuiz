@@ -181,7 +181,12 @@ function settingsPane() {
     } catch (e) { if (e.message !== 'login') pasteMsg.textContent = e.message; }
   });
   const langSel = h('select', { class: 'input' }, Object.entries(Object.assign({}, LANGS, { pseudocode: 'AP CSP pseudocode', none: 'None' })).map(([v, t]) => h('option', { value: v, text: t, selected: ed.quiz.language === v })));
-  langSel.addEventListener('change', () => { ed.quiz.language = langSel.value; touch(); });
+  // AP CSP pseudocode: text and blocks with a switch, or only one of them (pseudoview.js)
+  const viewSel = h('select', { class: 'input' }, [['', 'Text and blocks'], ['text', 'Text only'], ['blocks', 'Blocks only']].map(([v, t]) => h('option', { value: v, text: t, selected: (ed.quiz.pseudocodeView || '') === v })));
+  viewSel.addEventListener('change', () => { if (viewSel.value) ed.quiz.pseudocodeView = viewSel.value; else delete ed.quiz.pseudocodeView; if (window.BQPseudo) window.BQPseudo.defaultView = ed.quiz.pseudocodeView; touch(); });
+  const viewField = h('div', {}, field('Pseudocode shows as', viewSel));
+  viewField.hidden = ed.quiz.language !== 'pseudocode';
+  langSel.addEventListener('change', () => { ed.quiz.language = langSel.value; viewField.hidden = langSel.value !== 'pseudocode'; touch(); });
   // a calculator students can open during the quiz
   const calcSel = h('select', { class: 'input' }, [['', 'None'], ['scientific', 'Scientific'], ['graphing', 'Graphing']].map(([v, t]) => h('option', { value: v, text: t, selected: (ed.quiz.calculator || '') === v })));
   // what the less obvious settings do (shown on hover), each on its control
@@ -200,6 +205,7 @@ function settingsPane() {
           timedSum ? field('Time limit (minutes, the sections added up)', input(q, timedSum, () => {}, { type: 'number', disabled: true }))
             : field('Time limit (minutes, 0 = none)', input(q, ed.quiz.timeLimitMin, (v) => { ed.quiz.timeLimitMin = Number(v) || 0; }, { type: 'number', min: '0', max: '600' })),
           tipped(field('Code highlighting', langSel), "Sets how code in your questions is colored. Choose None for a quiz without code."),
+          tipped(viewField, "With Text only or Blocks only, students see pseudocode one way, with no switch. A code block labeled pseudocode text-only or blocks-only picks for itself."),
           tipped(field('Calculator', calcSel), "Students can open this calculator during the quiz. Graphing adds a screen for drawing graphs. A section or a question can use a different one.")),
         h('div', { class: 'qe-line' },
           tipped(check(q, ed.quiz.shuffleQuestions !== false, 'Shuffle question order', (v) => { ed.quiz.shuffleQuestions = v; }), "Each student gets the questions in a different order, shuffled within each part."),

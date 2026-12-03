@@ -35,6 +35,7 @@ async function showQuizEditor(id, preset) {
   }
   if (ed.preset) ed.quiz = ed.preset.quiz;
   if (!ed.quiz) ed.quiz = { format: 1, title: '', timeLimitMin: 20, language: 'java', shuffleQuestions: true, shuffleChoices: true, questions: [] };
+  if (window.BQPseudo) window.BQPseudo.defaultView = ed.quiz.pseudocodeView; // how its pseudocode shows (pseudoview.js)
   ed.quiz.questions.forEach(withUi);
   // The languages this server's code runner has (null: not known), for the code questions' language menu
   ed.runnerLangs = null;

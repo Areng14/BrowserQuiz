@@ -79,8 +79,10 @@
 
   // The code as students see it. opts.blocks: start in the block form; opts.toggle (default true): offer
   // the switch. Returns a <pre> when there's only the text to show.
+  // P.defaultView: the quiz's pseudocodeView ("text", "blocks" or "both"), for blocks that don't pick
   function view(src, opts) {
     opts = opts || {};
+    if (opts.blocks == null && (P.defaultView === 'text' || P.defaultView === 'blocks')) opts = Object.assign({}, opts, { blocks: P.defaultView === 'blocks', toggle: false });
     const text = P.display(src);
     const code = h('code');
     code.dataset.lang = 'pseudocode';

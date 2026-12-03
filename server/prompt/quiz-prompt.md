@@ -100,6 +100,7 @@ Use these for anything still blank, and list the ones you used in your answer.
   format shows.
 - **AP Computer Science Principles:** write code in the exam's pseudocode (`"language": "pseudocode"`,
   the format's "AP CSP pseudocode"), and no code questions. Skip robot questions: they need a drawn grid.
+  If the teacher wants code shown only as text or only as blocks (as on the exam), set `"pseudocodeView"`.
 - **Math quizzes:** when the answer is something students work out and write (simplify, expand,
   solve), use a `math` question rather than short answer or multiple choice. When they graph
   something, use a `graph` question. Set `"calculator"` only if I ask for one.

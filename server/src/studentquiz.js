@@ -19,6 +19,7 @@ function publicQuiz(quiz, layout, open) {
     title: quiz.title,
     timeLimitMin: quiz.timeLimitMin,
     language: quiz.language,
+    pseudocodeView: quiz.pseudocodeView || undefined,
     directions: quiz.directions,
     // a part not open yet: where it starts, its title and its time, not its directions
     sections: sectionStarts(quiz, layout).map((sec) => (shows(layout.order[sec.start]) ? sec : { start: sec.start, title: sec.title, timeLimitMin: sec.timeLimitMin })),

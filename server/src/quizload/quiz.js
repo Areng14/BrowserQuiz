@@ -58,6 +58,12 @@ function normalizeQuiz(raw, assetNames) {
     directions: {},
     questions: [],
   };
+  // AP CSP pseudocode: shown as text or as blocks with a switch ("both", the default), or only one way.
+  // A ```pseudocode text-only or blocks-only fence picks for its own block.
+  if (raw.pseudocodeView != null && raw.pseudocodeView !== '' && raw.pseudocodeView !== 'both') {
+    if (!['text', 'blocks'].includes(raw.pseudocodeView)) fail('pseudocodeView must be "both", "text" or "blocks".');
+    quiz.pseudocodeView = raw.pseudocodeView;
+  }
   // A calculator students can open during the quiz: "scientific", or "graphing" (adds a Graph screen).
   if (raw.calculator != null && raw.calculator !== false && raw.calculator !== 'none' && raw.calculator !== '') {
     if (!CALCULATORS.includes(raw.calculator)) fail('calculator must be "scientific", "graphing" or "none".');

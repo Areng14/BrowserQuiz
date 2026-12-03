@@ -506,6 +506,7 @@ function enterQuiz(r, fsOk) {
   S.mark = r.mark || null; // screen marks (screenmark.js): this attempt's code, when the quiz is marked
   S.markPattern = null;
   S.quiz = r.quiz;
+  if (window.BQPseudo) window.BQPseudo.defaultView = r.quiz.pseudocodeView; // how AP CSP pseudocode shows (pseudoview.js)
   S.deadline = r.deadline || 0;
   S.turnInAt = r.turnInAt || 0;
   S.skew = r.now ? r.now - Date.now() : 0;

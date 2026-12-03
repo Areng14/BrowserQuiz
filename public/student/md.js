@@ -102,7 +102,7 @@
   // ---------- blocks ----------
   const UL = /^\s*[-*+]\s+/;
   const OL = /^\s*\d+[.)]\s+/;
-  const FENCE = /^```\s*([\w+#-]*)(?:[ \t]+(blocks|text))?\s*$/i; // ```pseudocode blocks
+  const FENCE = /^```\s*([\w+#-]*)(?:[ \t]+(blocks|text)(-only)?)?\s*$/i; // ```pseudocode blocks, ```pseudocode text-only
   const HEADING = /^(#{1,3})\s+(.*?)\s*#*\s*$/;
   const RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
   const QUOTE = /^\s*>\s?/;
@@ -159,7 +159,7 @@
         }
         const fenceLang = (fence[1] || lang || '').toLowerCase();
         if (window.BQPseudo && window.BQPseudo.view && window.BQPseudo.isName(fenceLang)) {
-          frag.append(window.BQPseudo.view(buf.join('\n'), { blocks: (fence[2] || '').toLowerCase() === 'blocks' }));
+          frag.append(window.BQPseudo.view(buf.join('\n'), fence[2] ? { blocks: fence[2].toLowerCase() === 'blocks', toggle: !fence[3] } : {}));
           continue;
         }
         const pre = document.createElement('pre');

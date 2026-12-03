@@ -80,6 +80,7 @@ answer keys. Images go in `quizzes/<short-name>/assets/`.
   value) and graph (drawn on a grid). Prefer output and trace for "what is printed" and tracing
   questions, and math and graph for work students write out or draw.
 - **AP CSP:** code in the exam's pseudocode, `"language": "pseudocode"` (format: "AP CSP pseudocode").
+  `"pseudocodeView": "text"` or `"blocks"` shows it one way only, with no switch.
   Students only read it, so no code questions. Output and trace questions fill in their own `answer`
   and `rows` on check and upload; check-quiz prints what they worked out, so read it over.
 - **Order** questions single → multi → text → math → graph → output → trace → fill → code → essay. Consecutive questions of one type form a part,

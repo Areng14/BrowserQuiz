@@ -61,6 +61,7 @@ object (or the other way round) is an error.
 | `title` | `"Untitled quiz"` | Shown to students and on reports |
 | `timeLimitMin` | `0` (no limit) | Minutes, up to 600. The quiz turns itself in at 0:00 |
 | `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"`, `"pseudocode"` ([AP CSP](#ap-csp-pseudocode)) or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math); blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
+| `pseudocodeView` | `"both"` | How AP CSP pseudocode shows: `"both"` (text, with a switch to blocks), `"text"` (text only) or `"blocks"` (blocks only), with no switch for the last two. A block labeled ```` ```pseudocode text-only ```` or ```` ```pseudocode blocks-only ```` picks for itself |
 | `shuffleQuestions` | `true` | Shuffle order per student, within each part (see below) |
 | `shuffleChoices` | `true` | Shuffle multiple choice options per student |
 | `lockParts` | `false` | Each part ends with its own review, and going on from it makes the part final: students can't go back to it. The page asks first. Not in corrections |
@@ -447,7 +448,9 @@ PROCEDURE countAbove(scores, cutoff)
   `ROTATE_RIGHT()`, `CAN_MOVE(direction)`. Type `<-`, `!=`, `<=`, `>=` if easier: students see
   `←`, `≠`, `≤`, `≥`.
 - Students can switch any block between text and the sheet's block form. ```` ```pseudocode blocks ````
-  starts as blocks.
+  starts as blocks. To show it only one way, with no switch, label it ```` ```pseudocode text-only ```` or
+  ```` ```pseudocode blocks-only ````, or set `"pseudocodeView": "text"` or `"blocks"` on the quiz for every
+  block that doesn't say (output and trace questions' code included).
 - `Line 1:` before lines and blanks like `<MISSING CODE>` show as written (they can't run).
 - **Output and trace questions run on the server** (no code runner needed). Leave out the `answer`
   (output) or the `rows` (trace) and saving fills them in; ones you write have to match. Errors say
