@@ -15,8 +15,9 @@ import { otherTab } from './tabs.js';
 
 function showNotice(text) {
   if (!S.el || !S.el.wrap) return;
-  const old = S.el.wrap.querySelector('.notice-backdrop');
-  if (old) old.remove();
+  // One still open: the new message goes under it, so neither is lost (and its OK still lets go of the page)
+  const open = S.el.wrap.querySelector('.notice-backdrop .modal-actions');
+  if (open) { open.before(h('p', { class: 'notice-text', text: String(text || '') })); return; }
   let release = null;
   const ok = h('button', { class: 'btn primary', type: 'button', text: 'OK' });
   const backdrop = h('div', { class: 'modal-backdrop notice-backdrop' },
