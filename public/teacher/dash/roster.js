@@ -43,7 +43,7 @@ async function showRoster(id, { rename = false } = {}) {
   const msg = h('p', { class: 't-error', role: 'alert' });
   const save = h('button', { class: 'btn primary', type: 'button', text: 'Save' });
   const idCells = new Map(); // roster student id -> the cell its ID goes in, once the teacher shows IDs
-  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-class-table t-ids-off' },
+  const list = roster.students.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-class-table' },
     h('thead', {}, h('tr', {}, h('th', { text: 'Student' }), h('th', { text: 'PIN' }), h('th', { text: 'Time' }), actionsHead())),
     h('tbody', {}, roster.students.map((st) => {
       const row = h('tr', {});
@@ -67,18 +67,36 @@ async function showRoster(id, { rename = false } = {}) {
       row.append(h('td', { text: st.name }), idCell, timeCell, h('td', { class: 't-actions' }, btn));
       return row;
     }))), [], { by: 'Student', dir: 1 })) : null;
-  // Students' IDs are fetched only when the teacher asks, and hidden again with one click (a projector).
-  let ids = null;
-  const fillIds = () => {
-    for (const [sid, cell] of idCells) {
-      const v = ids[sid];
-      cell.dataset.sort = v == null ? '' : v;
-      if (v != null) { cell.textContent = v; continue; }
+  // PINs are fetched only when the teacher asks, one student's (a forgotten PIN) or everyone's, and hidden
+  // again with one click (a projector).
+  let ids = null; // everyone's, once fetched
+  const pinOf = {}; // roster student id -> PIN (null: not kept), for the ones fetched so far
+  const shown = new Set();
+  const pinParts = new Map(); // roster student id -> { val, btn }
+  const drawPin = (sid) => {
+    const { val, btn } = pinParts.get(sid);
+    const on = shown.has(sid);
+    const v = pinOf[sid];
+    idCells.get(sid).dataset.sort = on && v != null ? v : '';
+    if (!on) val.replaceChildren(h('span', { class: 't-pin-dots', text: '••••••', 'aria-hidden': 'true' }));
+    else if (v != null) val.replaceChildren(h('span', { class: 't-pin', text: v }));
+    else {
       const none = h('span', { class: 't-muted', text: '—', tabindex: '0' });
       tip(none, none, "This PIN wasn't kept (it was added before PINs were), so it can't be shown.");
-      cell.replaceChildren(none);
+      val.replaceChildren(none);
     }
+    btn.setAttribute('aria-label', `${on ? 'Hide' : 'Show'} PIN for ${btn.dataset.who}`);
+    btn.firstChild.replaceWith(icon(ICONS[on ? 'eye-off' : 'eye'], 18));
+    tip.text(btn, on ? 'Hide PIN' : 'Show PIN');
   };
+  const allShown = () => shown.size === idCells.size;
+  const showPins = (show) => {
+    shown.clear();
+    if (show) for (const sid of idCells.keys()) shown.add(sid);
+    for (const sid of idCells.keys()) drawPin(sid);
+    labeled(showIds, 'eye', show ? 'Hide PINs' : 'Show PINs');
+  };
+  const fillIds = () => { Object.assign(pinOf, ids); };
   const loadIds = async (btn) => {
     if (ids) return true;
     btn.disabled = true;
@@ -86,13 +104,26 @@ async function showRoster(id, { rename = false } = {}) {
     fillIds();
     return true;
   };
-  const showPins = (show) => {
-    list.querySelector('table').classList.toggle('t-ids-off', !show);
-    labeled(showIds, 'eye', show ? 'Hide PINs' : 'Show PINs');
-  };
+  for (const st of roster.students) {
+    const cell = idCells.get(st.id);
+    const val = h('span', { class: 't-pin-val' });
+    const btn = iconButton(h('button', { class: 'btn small ghost', type: 'button', 'data-who': st.name, 'aria-label': `Show PIN for ${st.name}` }), 'eye', 'Show PIN');
+    btn.addEventListener('click', async () => {
+      if (!shown.has(st.id) && !(st.id in pinOf)) {
+        btn.disabled = true;
+        try { ({ pin: pinOf[st.id] } = await api(`/api/t/rosters/${encodeURIComponent(id)}/ids/${encodeURIComponent(st.id)}`)); } catch (e) { if (e.message !== 'login') msg.textContent = e.message; return; } finally { btn.disabled = false; }
+      }
+      if (shown.has(st.id)) shown.delete(st.id); else shown.add(st.id);
+      drawPin(st.id);
+      labeled(showIds, 'eye', allShown() ? 'Hide PINs' : 'Show PINs');
+    });
+    pinParts.set(st.id, { val, btn });
+    cell.replaceChildren(h('span', { class: 't-pin-cell' }, val, btn));
+    drawPin(st.id);
+  }
   const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show PINs');
   showIds.addEventListener('click', async () => {
-    const show = list.querySelector('table').classList.contains('t-ids-off');
+    const show = !allShown();
     if (show && !(await loadIds(showIds))) return;
     showPins(show);
   });

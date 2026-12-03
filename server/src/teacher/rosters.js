@@ -1,12 +1,12 @@
 'use strict';
 // Classes: from a CSV or a pasted list, edited, archived.
 
-const { readJson, json } = require('../http');
+const { readJson, json, HttpError } = require('../http');
 const crypto = require('node:crypto');
 const { tx, q } = require('../db');
 const P = require('../people');
 const { hashSid } = require('../student');
-const { audit, getRoster, parseCsv, requireTeacher } = require('./common');
+const { audit, getRoster, getRun, parseCsv, requireTeacher } = require('./common');
 const { parseRosterRows, parseRosterText, parseTimeX, retireRoster } = require('./library');
 
 // A random 6-digit PIN (no leading zero, which sign-in would also read without) that's not in `taken`, a set
@@ -82,6 +82,24 @@ module.exports = function rosterRoutes(r) {
     for (const s of q('SELECT id, sid_seal FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id)) ids[s.id] = P.openSid(me.id, s.id, s.sid_seal);
     audit(me, 'show-ids', null, roster.name); // IDs sign students in: who looked at them is on record
     json(res, 200, { ids });
+  });
+
+  // One student's PIN, for a student who forgot theirs: from the class page, or from a quiz's live table
+  // (the student is on that quiz's class). Recorded like showing them all.
+  const onePin = (me, rosterId, sid, runId) => {
+    const s = q('SELECT id, sid_seal FROM roster_students WHERE id = ? AND roster_id = ?').get(String(sid || ''), rosterId);
+    if (!s) throw new HttpError(404, 'not_found');
+    audit(me, 'show-id', runId, null);
+    return { pin: P.openSid(me.id, s.id, s.sid_seal) };
+  };
+  r.get('/api/t/rosters/:id/ids/:sid', (req, res, p) => {
+    const me = requireTeacher(req);
+    json(res, 200, onePin(me, getRoster(me, p.id).id, p.sid, null));
+  });
+  r.get('/api/t/runs/:id/pin/:sid', (req, res, p) => {
+    const me = requireTeacher(req);
+    const run = getRun(me, p.id);
+    json(res, 200, onePin(me, run.roster_id, p.sid, run.id));
   });
 
   r.post('/api/t/rosters/:id/edit', async (req, res, p) => {

@@ -40,7 +40,7 @@ Students sign in by picking their name and typing their PIN, hidden as they type
 
 To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. The class is named after the file, so rename it if you need to and click **Save**.
 
-**Which PIN to use.** A PIN is what stops someone signing in as someone else, so use something classmates don't know. Classmates often know each other's school IDs, and a class number or computer number is easy to guess, so the made-up PINs are the safest. **Print PINs** on a class prints a slip for each student to hand out, and **Show PINs** shows them again if a student forgets. If PINs got around, **New PINs for everyone** in the class's **⋯** menu replaces them all; a quiz already started goes on.
+**Which PIN to use.** A PIN is what stops someone signing in as someone else, so use something classmates don't know. Classmates often know each other's school IDs, and a class number or computer number is easy to guess, so the made-up PINs are the safest. **Print PINs** on a class prints a slip for each student to hand out, and if a student forgets theirs, the eye next to their name shows just that one (or **Show PIN** in their **⋯** menu on a quiz's live page). If PINs got around, **New PINs for everyone** in the class's **⋯** menu replaces them all; a quiz already started goes on.
 
 **Extra time.** For a student with an accommodation, pick 1.25×, 1.5× or 2× next to their name, or add it as a third column (`Ava Martinez, 204511, 1.5x`). It applies to every timed quiz from then on.
 

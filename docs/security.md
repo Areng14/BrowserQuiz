@@ -60,7 +60,7 @@ The admin sets two times on **Settings** (**Keeping student data**). A check run
 ## Privacy and signing in
 
 - **Where data is stored.** Everything is stored in one SQLite database on your server. The pages do not load anything from other sites. Nothing is sent anywhere else, unless a teacher uses AI grading with an API key. Then answers go to that AI provider under a short code, never with names or IDs.
-- **Student IDs** are stored scrambled with a secret from `.env` (HMAC) for signing in, and sealed with the teacher's key so only they can see them (**Show IDs** on a class). Never as plain text.
+- **Student IDs** are stored scrambled with a secret from `.env` (HMAC) for signing in, and sealed with the teacher's key so only they can see them (**Show PINs** on a class, or one student's). Never as plain text.
 - **Other teachers' data.** A teacher asking for another teacher's quiz, class, run or student gets "not found".
 - **Signing in.**
     - Passwords are hashed (scrypt), and wrong guesses are slowed down.

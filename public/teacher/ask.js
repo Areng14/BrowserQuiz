@@ -1,6 +1,6 @@
 // The teacher pages' own dialogs, in place of the browser's alert(), confirm() and prompt().
 //   BQAsk.confirm({ title, text, ok, no, danger })    -> Promise<boolean> (no: the Cancel button's words)
-//   BQAsk.notice({ title, text })                      -> Promise<void>
+//   BQAsk.notice({ title, text, big })                 -> Promise<void> (big: a short value shown large, like a PIN)
 //   BQAsk.ask({ title, text, label, value, ok, danger, copy, password, max }) -> Promise<string | null> (null: cancelled; max: most characters)
 // One at a time; Escape or Cancel says no. A destructive one starts on Cancel, so Enter can't delete.
 // One with a password field isn't a modal dialog (that makes the rest of the page inert, a password
@@ -21,7 +21,7 @@
     return n;
   };
 
-  function open({ title, text, ok = 'OK', no = 'Cancel', danger = false, cancel = true, field = null }) {
+  function open({ title, text, ok = 'OK', no = 'Cancel', danger = false, cancel = true, field = null, big = null }) {
     return new Promise((resolve) => {
       const id = `bq-ask-${++seq}`;
       const back = document.activeElement;
@@ -30,7 +30,7 @@
       const noBtn = cancel ? el('button', { class: 'btn', type: 'button', text: no }) : null;
       const dlg = el('dialog', { class: 't-dialog t-ask', 'aria-labelledby': `${id}-t`, 'aria-describedby': text ? `${id}-d` : null },
         el('header', { class: 't-dialog-head' }, el('h2', { id: `${id}-t`, text: title })),
-        text || field ? el('div', { class: 't-ask-body' }, text ? el('p', { id: `${id}-d`, text }) : null, field ? field.node : null) : null,
+        text || field || big ? el('div', { class: 't-ask-body' }, text ? el('p', { id: `${id}-d`, text }) : null, big ? el('p', { class: 't-ask-big', text: big }) : null, field ? field.node : null) : null,
         el('footer', { class: 't-dialog-foot' }, noBtn, okBtn));
       okBtn.addEventListener('click', () => { answer = field ? field.value() : true; dlg.close(); });
       if (noBtn) noBtn.addEventListener('click', () => dlg.close());

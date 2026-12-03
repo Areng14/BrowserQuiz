@@ -143,6 +143,13 @@ async function showRun(runId) {
     if (text == null || !text.trim()) return;
     act(`/api/t/attempts/${id}/message`, { text });
   }
+  // One student's PIN, for a student who forgot theirs; only once the teacher asks (a projector).
+  async function showPin(s) {
+    let r;
+    try { r = await api(`/api/t/runs/${runId}/pin/${encodeURIComponent(s.rosterId)}`); } catch (e) { if (e.message !== 'login') ask.notice({ title: "Couldn't show the PIN", text: e.message }); return; }
+    if (r.pin == null) ask.notice({ title: `${s.name}'s PIN`, text: "This PIN wasn't kept (it was added before PINs were), so it can't be shown." });
+    else ask.notice({ title: `${s.name}'s PIN`, big: r.pin });
+  }
   async function resetAttempt(id, name, before) {
     if (!(await ask.confirm({ title: `Kick ${name}?`, text: 'Whoever is signed in as them is signed out and their answers are deleted, so the right student can sign in. Crashed computer? Use Let back in instead.', ok: 'Kick', danger: true }))) return;
     if (before) before();
@@ -297,7 +304,8 @@ async function showRun(runId) {
         if (a) more.push({ text: 'Clear wrong PINs', onclick: clear });
         else actions.append(h('button', { class: 'btn small', type: 'button', text: 'Clear wrong PINs', onclick: clear, 'data-key': `${s.rosterId}:pins`, 'aria-label': `Clear wrong PINs for ${s.name}` }));
       }
-      if (more.length) actions.append(...moreMenu(`More for ${s.name}`, `${a.id}:more`, more, () => refresh()));
+      more.push({ text: 'Show PIN', onclick: () => showPin(s) });
+      if (more.length) actions.append(...moreMenu(`More for ${s.name}`, `${a ? a.id : s.rosterId}:more`, more, () => refresh()));
       // On a phone a row shows only what needs doing now (Admit, End quiz); the rest is one tap away, on the student.
       for (const b of actions.children) if (!/:(admit|end|pins)$/.test(b.dataset.key || '')) b.classList.add('t-row-extra');
       if (![...actions.children].some((b) => !b.classList.contains('t-row-extra'))) actions.classList.add('t-only-extra');
