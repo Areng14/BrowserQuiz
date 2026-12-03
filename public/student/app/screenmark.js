@@ -95,6 +95,7 @@ function mark(el, edges, thick, inset) {
 // paused screen.
 const line = (cls = 'bq-sm-div') => Object.assign(document.createElement('div'), { className: cls, ariaHidden: 'true' });
 function divider() {
+  if (!S.el || !S.el.main) return; // the quiz ended (its editor still tidying up its page)
   const view = S.el.main.querySelector(':scope > .qview, :scope > .shared-split > .qview');
   if (!view || view.matches('.intro, .review, .paused-view')) return;
   // shared material beside its question: an upright line down the gap between them
