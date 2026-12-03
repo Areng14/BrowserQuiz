@@ -289,6 +289,13 @@ should write it, and the way BrowserQuiz's Format button lays it out:
   100 in solutions.
 - Code goes in a fenced block with its language (```` ```java ````); a name in a sentence goes in
   backticks.
+- Code is never squeezed onto one line. In the JSON, every line break is a `\n` and every
+  indent is there, in prompts, starter code and solutions alike, so the code reads as it would in
+  an editor.
+- Lay out a free-response code prompt (an AP-style FRQ) in short blocks, each separated by a
+  blank line (`\n\n`): what the class or method is for, the class or signature in its own fenced
+  block, then what to write. Parts (a), (b) go on their own lines, and examples go in a table or
+  a fenced block of their own, one call per line, never run into a sentence.
 - Code choices are all written the same way: the right one is never the only tidy one, or the only
   one with a comment.
 - AP courses stick to the exam's language: the AP Java subset for AP CSA, the reference sheet's
