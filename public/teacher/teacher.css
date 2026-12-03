@@ -689,8 +689,6 @@ th.num .t-sort { flex-direction: row-reverse; }
   .pin-slip .ps-top b { color: #111; font-weight: 800; }
   .pin-slip .ps-top span { overflow: hidden; text-overflow: ellipsis; }
   .pin-slip .ps-name { font-weight: 700; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pin-slip .ps-site { font-size: 10px; color: #555; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .pin-slip .ps-site b { color: #111; }
   .pin-slip .ps-code { text-align: right; padding-left: 12px; border-left: 1px solid #e3e7ee; }
   .pin-slip .ps-label { font-size: 10px; color: #666; }
   .pin-slip .ps-pin { font: 700 22px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.1em; }
