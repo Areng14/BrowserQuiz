@@ -8,7 +8,7 @@ const root = document.getElementById('t-app');
 const ask = window.BQAsk; // our own confirm, notice and prompt (ask.js)
 const THEME_KEY = 'bq-theme';
 const LABEL = {
-  join: 'Signed in', ready: 'Agreed to the rules, waiting in full screen', admit: 'Started by you', 'away-long': 'Gone longer than 10 seconds', 'idle-away': 'Left after sitting idle', start: 'Started the quiz', submit: 'Submitted', run: 'Ran examples', reload: 'Reopened mid-quiz',
+  join: 'Signed in', ready: 'Agreed to the rules, waiting in full screen', admit: 'Started by you', 'away-long': 'Gone longer than 10 seconds', 'idle-away': 'Left after sitting idle', 'idle-answer': 'Answered right after coming back from idle', start: 'Started the quiz', submit: 'Submitted', run: 'Ran examples', reload: 'Reopened mid-quiz',
   restore: 'Un-invalidated by teacher', automation: 'Browser run by a script', 'virtual-machine': 'Virtual machine or remote desktop', 'software-graphics': 'No graphics card (VM or remote desktop?)', invalidate: 'Invalidated by teacher', blur: 'Left the quiz window', hidden: 'Tab hidden',
   'fullscreen-exit': 'Left fullscreen', return: 'Came back', 'mouse-left': 'Cursor left the page', copy: 'Copy blocked',
   paste: 'Outside paste blocked', contextmenu: 'Right-click', 'blocked-key': 'Blocked key', 'print-screen': 'Print Screen',

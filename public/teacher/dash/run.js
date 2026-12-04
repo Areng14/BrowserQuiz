@@ -547,11 +547,17 @@ async function showRun(runId) {
       if (!a) continue;
       const was = seen.get(a.id);
       const now = { strikes: a.strikes || 0, bad: a.integrity === 'invalidated', checks: (a.checks || []).length, idle: a.idle ? a.idle.n : 0 };
+      now.stillAway = was ? was.stillAway : a.awayIdle && a.awayNow > 10000 && now.idle; // told about this idle leave's absence
       seen.set(a.id, now);
       if (firstLook) continue; // what was already there when the page opened isn't news
       if (now.bad && !(was && was.bad)) toast(a.id, 'bad', `${s.name} was invalidated`, LABEL[a.reason] || a.reason || '');
       else if (was && now.strikes > was.strikes) toast(a.id, 'bad', `${s.name}: ${LABEL[a.lastStrike] || 'Left the quiz'}`, `Strike ${now.strikes}`);
       if (now.idle > (was ? was.idle : 0)) toast(a.id, 'check', `${s.name}: ${LABEL['idle-away']}`, a.idle.detail || '');
+      // still gone after sitting idle, past the 10 seconds that would invalidate anyone else: once per time
+      if (a.idle && a.awayIdle && a.awayNow > 10000 && now.stillAway !== now.idle) {
+        now.stillAway = now.idle;
+        toast(a.id, 'check', `${s.name}: still away`, `${mmss(a.awayNow)} after sitting idle`);
+      }
       if (now.checks > (was ? was.checks : 0)) {
         const c = a.checks[a.checks.length - 1];
         toast(a.id, 'check', `${s.name}: check their computer`, checkWhy(c));

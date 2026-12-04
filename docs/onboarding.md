@@ -97,7 +97,7 @@ The live page has one row per student, updated every couple of seconds. To get b
 
 **Integrity.** If a student leaves the quiz window during an exam, the attempt is flagged quietly. Students never find out. You see when they left and for how long. If they had a good reason, click **Un-invalidate** to undo it.
 
-A student who sat still for a minute or more before leaving (the screen locked or the computer went to sleep) isn't flagged. You get a notification instead (**Left after sitting idle**), and you decide.
+A student who sat still for 2 minutes or more before leaving (the screen locked, the computer went to sleep, or they fell asleep) isn't flagged. You get a notification instead (**Left after sitting idle**), another if they're still gone after 10 seconds, and you decide. If they change an answer within 5 seconds of coming back, the leave counts after all (**Answered right after coming back from idle**).
 
 ## Grading the quiz
 

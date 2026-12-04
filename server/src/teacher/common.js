@@ -216,7 +216,7 @@ function liveRow(student, a, quiz, run) {
     timeX,
     attempt: {
       id: a.id, status: a.status, ready: !!a.readyAt, integrity: a.integrity, strikes: a.strikes, warnings: a.warnings,
-      awayMs: (a.awayMs || 0) + store.awayNow(a, Date.now()), awayNow: store.awayNow(a, Date.now()) || null,
+      awayMs: (a.awayMs || 0) + store.awayNow(a, Date.now()), awayNow: store.awayNow(a, Date.now()) || null, awayIdle: !!a.awayIdle,
       leftAgain: a.integrity === 'restored' && a.restoreStrikes != null ? Math.max(0, a.strikes - a.restoreStrikes) : 0,
       reason: a.reason, invalidatedAt: a.invalidatedAt, lastBeatAgo: a.status === 'active' && a.lastBeat ? Date.now() - a.lastBeat : null,
       // Before the quiz: how long since their rules or waiting screen last checked in (closed the browser,

@@ -96,7 +96,11 @@ const SEB_AWAY_LIMIT_MS = 60000; // in Safe Exam Browser, where losing focus is 
 // Asleep, not gone: leaving after this long without a key, click or mouse move on the page is the screen
 // locking or the computer going to sleep, not a student switching windows (that takes a key or the mouse).
 // No strike and no invalidation for it: the teacher gets an idle-away flag and decides.
-const IDLE_LEAVE_MS = 60000;
+// Leaving after this long with no input on the page reads as a screen that locked or a student asleep:
+// no strike, the teacher is told. Answering within IDLE_ANSWER_S of coming back from that reads as having
+// gone to look it up instead, and counts like any leave.
+const IDLE_LEAVE_MS = 120000;
+const IDLE_ANSWER_S = 5;
 const IDLE_LEAVES = new Set(['blur', 'hidden', 'fullscreen-exit', 'unfocused-beat']);
 const mmss = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 // A message from the teacher to everyone in a run: run id -> { id, text }. Kept in memory, so a restart drops it.
@@ -144,7 +148,7 @@ function fromRow(r) {
     awayMs: r.away_ms || 0, awayMax: r.away_max || 0, restoreStrikes: r.restore_strikes, pinIp: open('pin_ip') || null,
     qTime: r.q_time ? JSON.parse(r.q_time) : {}, device: r.device || null, readyAt: r.ready_at || null, mark: r.mark ? open('mark') : null,
     // runtime only
-    awaySince: 0, away: false, awayIdle: false, burstStart: 0, beatLost: false, eventCount: null, warnWindow: new Map(), flagged: new Set(), viewQ: null, viewAt: 0,
+    awaySince: 0, away: false, awayIdle: false, idleBack: 0, burstStart: 0, beatLost: false, eventCount: null, warnWindow: new Map(), flagged: new Set(), viewQ: null, viewAt: 0,
   };
 }
 function getAttempt(id) {
@@ -225,6 +229,7 @@ function back(a, t) {
       logEvent(a, 'away-long', 'violation', Math.round(ms / 1000) + 's away' + (a.lockedSeb ? ' in Safe Exam Browser' : ''));
     }
   }
+  if (a.away) a.idleBack = a.awayIdle ? t : 0; // back from sitting idle: answering at once says otherwise (record)
   a.away = false;
   a.awaySince = 0;
   a.awayIdle = false;
@@ -269,6 +274,15 @@ function record(a, type, detail, quiz, at, idleMs) {
     }
   }
   if (soft && watched(a) && !a.away) { a.away = true; a.awaySince = t; } // the away clock, without a strike
+  // An answer changed seconds after coming back from an idle leave (eventDetail words it "…, 3s after 2:10
+  // away"): they came back with it. The leave counts after all, quietly, like any other.
+  const soon = type === 'answer-after-return' && a.idleBack && /, (\d+)s after /.exec(detail || '');
+  if (soon && Number(soon[1]) <= IDLE_ANSWER_S && now - a.idleBack < 60000 && a.status === 'active') {
+    a.idleBack = 0;
+    logEvent(a, 'idle-answer', 'violation', detail);
+    a.strikes++;
+    if (a.integrity === 'clean') { a.integrity = 'invalidated'; a.reason = 'idle-answer'; a.invalidatedAt = now; }
+  }
   if (severity === 'warning') {
     const n = (a.warnWindow.get(type) || []).filter((t) => now - t < 60000);
     if (n.length >= WARN_PER_TYPE_PER_MIN) { if (soft) save(a); return; }
