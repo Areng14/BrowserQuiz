@@ -83,6 +83,9 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--in
 .t-check input.t-switch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .t-switch-row { gap: 10px; width: max-content; max-width: 100%; cursor: pointer; }
 .t-switch-row[hidden] { display: none; }
+.t-end-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
+.t-end-time { width: 150px; }
+.t-end-time[hidden] { display: none; }
 .t-start-row { align-items: center; }
 .t-start { min-width: 150px; }
 
@@ -368,6 +371,7 @@ input[type="file"].input { padding: 6px 10px; }
 .t-ask-body p { margin: 0; }
 .t-ask-body .t-ask-big { font-size: 40px; font-weight: 700; letter-spacing: 0.06em; font-variant-numeric: tabular-nums; text-align: center; padding: 8px 0; }
 .t-ask-check { margin-top: 12px; min-height: 24px; cursor: pointer; }
+.t-ask-body .t-ask-hint { color: var(--ink-2); font-size: 14px; }
 /* The two ways to grade, as a segmented control under the header */
 .t-tabs { display: flex; gap: 4px; margin: 14px 20px 0; padding: 4px; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; }
 .t-tab { flex: 1; min-height: 34px; padding: 0 12px; font: 600 14px var(--font); color: var(--ink-2); background: none; border: 0; border-radius: 7px; cursor: pointer; }
@@ -516,17 +520,25 @@ button.t-joincode:hover { background: var(--soft); }
 .t-head { display: flex; align-items: center; gap: 12px; }
 /* a page's heading sits where every page's does: the taller buttons beside it don't push it down */
 .t-section > .t-head > :not(h1) { margin-block: -3px; }
-/* Grading by question: a bar to move between questions, students down the left, their answer and the
-   grading on the right. On a phone the list sits above. */
-.t-gq-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 16px; }
+/* Grading by question: the heading with Grade with AI, the question picker, the question once, then
+   students down the left (how many are graded on top) and the one picked on the right: their answer, then
+   the grading. On a phone the list sits above. */
+.t-gq-page { display: grid; gap: 16px; }
+.t-gq-page > * { margin: 0; }
+.t-gq-bar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 16px; min-height: 40px; }
 .t-gq-bar h1 { margin: 0; }
 .t-gq-qnav { display: flex; align-items: center; gap: 8px; min-width: 0; }
 /* the cap is on the box the arrow is placed in, so a long question's select can't end short of its arrow */
-.t-gq-pick { position: relative; display: inline-flex; min-width: 0; max-width: 460px; }
+.t-gq-pick { position: relative; display: inline-flex; flex: 0 1 auto; min-width: 0; max-width: 520px; }
 .input.t-gq-select { width: auto; min-width: 0; text-overflow: ellipsis; }
-.t-gq-hide { margin-left: auto; }
-.t-gq { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 24px; align-items: start; }
-.t-gq-list { margin: 0; padding: 6px; list-style: none; display: grid; gap: 2px; border: 1px solid var(--line); border-radius: 8px; position: sticky; top: 16px; max-height: calc(100vh / var(--zoom, 1) - 32px); overflow: auto; }
+.t-answers.t-gq-ask { margin: 0; gap: 0; }
+.r-view .r-q.r-q-ask { margin: 0; padding: 16px 20px; border-color: transparent; background: var(--soft); }
+.r-view .r-q.r-q-ask::before, .r-view .r-q.r-q-answer::before { display: none; }
+.r-view .r-q.r-q-ask .r-prompt > :last-child { margin-bottom: 0; }
+.t-gq { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 8px; }
+.t-gq-side { position: sticky; top: 16px; display: grid; gap: 8px; max-height: calc(100vh / var(--zoom, 1) - 32px); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
+.t-gq-count { margin: 0; padding: 0 10px; font-size: 14px; color: var(--ink-2); }
+.t-gq-list { margin: 0; padding: 6px; list-style: none; display: grid; align-content: start; gap: 2px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
 .t-gq-who { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .t-gq-who:hover { background: var(--soft); }
 .t-gq-who.on { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); font-weight: 600; }
@@ -536,18 +548,19 @@ button.t-joincode:hover { background: var(--soft); }
 .t-gq-pane { display: grid; gap: 16px; min-width: 0; }
 .t-gq-pane > h2 { margin: 0; }
 .t-gq-pane > .t-answers { margin: 0; gap: 0; }
-.t-gq-pane > .t-answers > .r-q { margin: 0; }
-.t-gq-grade { display: grid; gap: 12px; padding: 16px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); }
-.t-gq-grade .t-rubric { margin: 0; }
+.r-view .r-q.r-q-answer { margin: 0; padding: 0; border: 0; }
+.t-gq-grade { display: grid; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.t-gq-grade .t-rubric { margin: 0; display: grid; gap: 8px; }
+.t-gq-grade .t-rubric p { margin: 0; }
 .t-gq-points { display: flex; align-items: center; gap: 10px; }
-.t-gq-points label, .t-gq-fb label { font-weight: 600; }
-.t-gq-points .input.t-points { height: 40px; min-height: 40px; }
-.t-gq-fb { display: grid; gap: 6px; }
+.t-gq-points label, .t-gq-fb label, .t-gq-grade .t-rubric > p { font-weight: 600; font-size: 15px; }
+.t-gq-points .input.t-points { width: 96px; height: 40px; min-height: 40px; }
+.t-gq-fb { display: grid; gap: 8px; }
 .t-gq-feedback { width: 100%; resize: vertical; font: inherit; }
 @media (max-width: 820px) {
-  .t-gq { grid-template-columns: minmax(0, 1fr); }
-  .t-gq-list { position: static; max-height: 240px; }
-  .t-gq-hide { margin-left: 0; }
+  .t-gq { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .t-gq-side { position: static; max-height: none; }
+  .t-gq-list { max-height: 240px; }
 }
 /* Sortable column headers: the whole header is the button; an arrow on the sorted one, faint on hover */
 .t-sort { display: inline-flex; align-items: center; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; cursor: pointer; vertical-align: top; } /* top, not baseline: a number column's arrow comes first and would set the baseline */

@@ -1,7 +1,7 @@
 // Saving: the connection, answers and when they reach the server, and the parts with their directions.
 
 import { BQ, ERRORS, PARTS, S, api, cfg } from './state.js';
-import { announce, h, toast } from './dom.js';
+import { announce, h, plural, toast } from './dom.js';
 import { icon } from './theme.js';
 import { screenJoin } from './entry.js';
 import { lockOn, renderQuestion, toTop } from './quiz.js';
@@ -16,12 +16,22 @@ function onBeat(res, info) {
   if (S.padSending) { S.padSent = S.padSending; S.padSending = null; }
   if (res && res.now) S.skew = res.now - Date.now();
   const resumed = !!S.pausedAt && !!res && !res.paused && !res.done; // the clocks moved on by the time it was paused
-  if (res && res.deadline && res.deadline !== S.deadline) { // teacher gave extra time
-    if (S.deadline && res.deadline > S.deadline + 30000 && !resumed) toast('Your teacher gave you more time.', 6000);
+  const wasLeft = S.deadline ? clockLeft() : 0;
+  let shorter = false;
+  if (res && res.deadline && res.deadline !== S.deadline) { // the teacher added time, or moved the end time
+    if (S.deadline && !resumed) {
+      if (res.deadline > S.deadline + 30000) toast('Your teacher gave you more time.', 6000);
+      else if (res.deadline < S.deadline - 30000) shorter = true;
+    }
     S.deadline = res.deadline;
   }
   if (res && res.turnInAt !== undefined) S.turnInAt = res.turnInAt || 0; // added time can keep them in until its end
   if (res && res.partEnds) S.partEnds = res.partEnds; // added time moves the parts along too
+  if (shorter && !cfg.watch) {
+    const msg = shortened(wasLeft);
+    if (S.tickTimer) S.tickTimer(); // the clock shows the new time with it
+    if (msg) toast(msg, 6000);
+  }
   if (res && res.parts) takeParts(res.parts);
   if (res && res.done && !S.submitting) { sendLast(); return endQuiz('mine'); } // the teacher ended this student's quiz (or time ran out offline)
   if (res && (res.paused || 0) !== (S.pausedAt || 0)) setPaused(res.paused || 0);
@@ -195,6 +205,20 @@ function partNow() {
   return Math.min(Math.max(over, S.locked || 0) + 1, S.partEnds.length);
 }
 const partLeft = (n) => Math.max(0, S.partEnds[n - 1] - serverNow());
+// what the clock shows: the part's time with timed parts, else the quiz's
+const clockLeft = () => Math.max(0, (timedParts() ? S.partEnds[partNow() - 1] : S.deadline) - serverNow());
+// The end time came sooner: the toast for it. What's left, as the clock shows it, unless the clock didn't move (a later part's
+// time) or is held (paused). Out of time: nothing, the quiz turns itself in.
+function shortened(wasLeft) {
+  const left = clockLeft();
+  if (left <= 0) return null;
+  // the "5 minutes left" warnings this already covers, so they don't replace it
+  S.warned = S.warned || {};
+  for (const m of [5, 1]) if (left <= m * 60000 + 1000) S.warned[m] = true;
+  const moved = !S.pausedAt && left < wasLeft - 30000;
+  const rest = left < 60000 ? 'Less than a minute' : plural(Math.floor(left / 60000), 'minute');
+  return moved ? `Your teacher shortened the quiz. ${rest} left.` : 'Your teacher shortened the quiz.';
+}
 const mmss = (ms) => `${String(Math.floor(ms / 60000)).padStart(2, '0')}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 // The next part, locked until this one's time is up (the question list and the review page).
 function nextPartRow(withMinutes) {

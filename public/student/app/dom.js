@@ -47,15 +47,20 @@ function announce(msg) {
   setTimeout(() => { el.textContent = msg; }, 50);
   return true;
 }
+// A short message above the bottom bar, gone after a few seconds or on its X.
 function toast(msg, ms) {
   const host = (S.el && S.el.wrap) || root;
   let t = host.querySelector('.toast');
   if (!t) {
-    t = h('div', { class: 'toast' });
+    const close = h('button', { type: 'button', class: 'toast-x', 'aria-label': 'Close', title: 'Close', onclick: () => { clearTimeout(toast.timer); t.remove(); } },
+      window.BQIcons.svg('x', 16));
+    close.addEventListener('pointerdown', (e) => e.preventDefault()); // closing it leaves the cursor where it was
+    t = h('div', { class: 'toast' }, h('span', { class: 'toast-text' }), close);
     host.append(t);
   }
-  if (!announce(msg)) t.setAttribute('role', 'status');
-  t.textContent = msg;
+  const text = t.querySelector('.toast-text');
+  if (!announce(msg)) text.setAttribute('role', 'status');
+  text.textContent = msg;
   clearTimeout(toast.timer);
   toast.timer = setTimeout(() => t.remove(), ms || 2600);
 }

@@ -145,6 +145,28 @@ function defaultsCard(s) {
   return form;
 }
 
+// Grading: Grade by question shows Student 1, 2, ... instead of names
+function gradingCard(s) {
+  const hide = h('input', { type: 'checkbox', id: 'set-hide', class: 't-switch', role: 'switch', checked: s.hideNames !== false });
+  const msg = status();
+  const save = h('button', { class: 'btn primary', type: 'submit', text: 'Save' });
+  const form = h('form', { class: 't-set-card', 'aria-labelledby': 'set-grading' }, h('h2', { id: 'set-grading', text: 'Grading' }),
+    tip(h('label', { class: 't-check t-switch-row', for: 'set-hide' }, hide, h('span', { text: 'Hide names when grading' })), hide,
+      'Grade by question shows Student 1, Student 2 and so on, so you grade the answer, not the student.'),
+    h('div', { class: 't-row t-set-foot' }, save, msg));
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    save.disabled = true; msg.textContent = '';
+    try {
+      const r = await post('/api/t/settings/grading', { hideNames: hide.checked });
+      dash.who = Object.assign({}, dash.who, { hideNames: r.hideNames });
+      say(msg, 'Saved.');
+    } catch (ex) { if (ex.message !== 'login') say(msg, ex.message, true); }
+    save.disabled = false;
+  });
+  return form;
+}
+
 async function aiCard() {
   let ks = { mine: false, server: false };
   try { ks = await api('/api/t/ai-key'); } catch (e) { /* drawn without one */ }
@@ -171,6 +193,7 @@ function settingsTab() {
       PASSKEYS ? passkeysSection(true) : null,
       devices.el,
       defaultsCard(s),
+      gradingCard(s),
       await aiCard(),
       s.retention ? keepCard(s.retention) : null].filter(Boolean));
   })();

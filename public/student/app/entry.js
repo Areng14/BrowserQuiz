@@ -310,7 +310,7 @@ const round2 = (x) => Math.round(x * 100) / 100;
 function summaryLine(run) {
   const n = run.questionCount;
   const pts = run.points != null ? run.points : run.outline ? round2(run.outline.reduce((t, q) => t + q.points, 0)) : 0;
-  const mins = run.timeLimitMin;
+  const mins = run.ends ? 0 : run.timeLimitMin; // with an end time, the timer says how long once they start
   return `${plural(n, 'question')}${pts ? ` (${plural(pts, 'point')})` : ''}${mins ? ` in ${plural(mins, 'minute')}` : ''}.`;
 }
 function overview(run) {
@@ -432,7 +432,7 @@ function screenRules(err) {
       h('li', { text: 'Mouse and keyboard activity is recorded, and your teacher can watch the quiz page live.' }),
       h('li', { text: 'Pasting from outside the quiz is blocked.' }),
       S.run.marked ? h('li', { text: 'Your screen is marked, so a photo of it shows whose it was.' }) : null,
-      mins ? h('li', { text: 'The quiz turns itself in when time runs out.' }) : null),
+      mins || S.run.ends ? h('li', { text: 'The quiz turns itself in when time runs out.' }) : null),
     checkList,
     btn, msg,
     cfg.demo && prechecks().some((c) => !c.ok) ? demoHint('Demo: checks are shown but not enforced here.') : null);

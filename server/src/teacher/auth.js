@@ -107,7 +107,7 @@ module.exports = function authRoutes(r) {
         // temporary password alone would open them).
         // A passkey sign-in unlocked it, though: only the teacher has that.
         needsRecovery: !!me.must_change && !!A.byId(me.id).key_wrap && !(me.passkey && V.keyFor(me.id)),
-        tz: A.byId(me.id).tz || null, defaults: quizDefaults(A.byId(me.id)),
+        tz: A.byId(me.id).tz || null, defaults: quizDefaults(A.byId(me.id)), hideNames: A.byId(me.id).hide_names !== 0,
       },
     });
   });

@@ -231,13 +231,19 @@ async function grade(qq, job, cred, model) {
   }
 }
 
-// The AI's verdict, checked, as what's saved in result.manual[question]: the rubric ticks (keeping the
-// items a pattern already checked) or the points, plus the reasons.
+// The AI's verdict, checked, as what's saved in result.manual[question]: a suggestion (suggested), the
+// rubric ticks (keeping the items a pattern already checked) or the points, plus the reasons. It counts
+// only once the teacher saves it (teacher/attempts.js), so the teacher has the final say.
+const isSuggested = (m) => !!(m && m.ai && m.ai.suggest && !m.reviewed);
+function suggested(qq, rubric, override) {
+  const points = override != null ? override : (qq.rubric || []).reduce((n, r) => n + (rubric[r.id] ? r.points : 0), 0);
+  return { rubric, override, points: Math.min(qq.points, points) };
+}
 function toManual(qq, job, out, model, auto) {
   const at = Date.now();
   if (!job.items.length) {
     const p = Math.max(0, Math.min(qq.points, Math.round((Number(out.points) || 0) * 2) / 2));
-    return { rubric: {}, override: p, reviewed: true, ai: { model, at, note: String(out.note || '').slice(0, 1000), why: String(out.why || '').slice(0, 1000) } };
+    return { ai: { model, at, note: String(out.note || '').slice(0, 1000), why: String(out.why || '').slice(0, 1000), suggest: suggested(qq, {}, p) } };
   }
   const got = new Map((Array.isArray(out.items) ? out.items : []).map((x) => [x.id, x]));
   const missing = job.items.filter((r) => !got.has(r.id));
@@ -251,7 +257,7 @@ function toManual(qq, job, out, model, auto) {
     else delete rubric[r.id];
     items[r.id] = { met: x.met === true, why: String(x.why || '').slice(0, 500) };
   }
-  return { rubric, override: null, reviewed: true, ai: { model, at, note: String(out.note || '').slice(0, 1000), items } };
+  return { ai: { model, at, note: String(out.note || '').slice(0, 1000), items, suggest: suggested(qq, rubric, null) } };
 }
 
 // The answers in one attempt that wait for the teacher, as jobs for the AI.
@@ -262,8 +268,10 @@ function jobsFor(quiz, a, G) {
   const given = (quiz.pools || (a.layout && a.layout.subset)) && a.layout && Array.isArray(a.layout.order) ? new Set(a.layout.order) : null; // pools, corrections
   for (const qq of quiz.questions) {
     if (given && !given.has(qq.id)) continue;
+    if (G.only && qq.id !== G.only) continue; // one question (Grade by question)
     const sc = G.questionScore(qq, res, a.answers);
     if (!sc.review) continue;
+    if (isSuggested((res.manual || {})[qq.id])) continue; // the AI already has, waiting for the teacher to save it
     const ans = a.answers ? a.answers[qq.id] : undefined;
     const auto = G.autoMarks(qq, res);
     const items = (qq.rubric || []).filter((r) => r.points > 0 && !(r.id in auto));
@@ -307,7 +315,7 @@ async function gradeAttempts(quiz, attempts, G, store, progress, cred) {
       const { out: verdict, model: used } = await grade(qq, job, cred, model);
       if (a.status !== 'submitted' || !a.result || JSON.stringify((a.answers || {})[qq.id]) !== was) return; // reset, regraded or answered again meanwhile
       const now = (a.result.manual || {})[qq.id];
-      if (now && now.reviewed) return; // graded meanwhile (by hand or a pasted CSV): it was waiting when the job started
+      if (now && (now.reviewed || isSuggested(now))) return; // graded meanwhile (by hand or a pasted CSV): it was waiting when the job started
       a.result.manual = Object.assign({}, a.result.manual, { [qq.id]: toManual(qq, job, verdict, used, job.auto) });
       store.logEvent(a, 'ai-grade', 'info', store.qNumber(quiz, qq));
       store.save(a);
@@ -339,4 +347,4 @@ async function checkKey(cred) {
   } catch (e) { return null; }
 }
 
-module.exports = { PROVIDERS, providerOf, serverKey, configured, gradeAttempts, jobsFor, schemaFor, promptFor, checkKey, pickOpenAI, pickGemini, MODEL };
+module.exports = { suggested, isSuggested, PROVIDERS, providerOf, serverKey, configured, gradeAttempts, jobsFor, schemaFor, promptFor, checkKey, pickOpenAI, pickGemini, MODEL };

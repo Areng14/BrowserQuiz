@@ -511,8 +511,13 @@ select.input:not([multiple]), select.select {
 .toast {
   /* 24px above the bottom bar (61px tall) */
   position: absolute; left: 50%; bottom: calc(85px + env(safe-area-inset-bottom, 0px)); transform: translateX(-50%); z-index: 30;
-  max-width: calc(100% - 32px); padding: 8px 14px; border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 14px;
+  max-width: calc(100% - 32px); display: flex; align-items: center; gap: 8px; padding: 4px 4px 4px 14px;
+  border-radius: 6px; background: var(--ink); color: var(--bg); font-size: 14px;
 }
+.toast-text { padding: 4px 0; }
+.toast-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; opacity: 0.75; cursor: pointer; }
+.toast-x:hover { opacity: 1; background: color-mix(in srgb, var(--bg) 16%, transparent); }
+.bq-app .toast-x:focus-visible { outline: 2px solid var(--bg); outline-offset: -2px; opacity: 1; }
 
 /* submitted */
 .confetti-layer { position: fixed; inset: 0; z-index: 40; overflow: hidden; pointer-events: none; }

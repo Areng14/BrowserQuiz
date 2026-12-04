@@ -11,6 +11,7 @@ const crypto = require('node:crypto');
 const fs = require('node:fs');
 const os = require('node:os');
 const Pause = require('../pause');
+const EndAt = require('../endat');
 const { totals, codeAnswered, isRun } = require('../grade');
 const W = require('../watch');
 const Parts = require('../parts');
@@ -171,20 +172,27 @@ function activity(a, now) {
 }
 // More time for one student: their clock, and with timed parts the part they're on and every one after it.
 // lockIn: the time they can turn in from moves along too (Add time for everyone, "keep them in"); without it,
-// they can still turn in once the class's normal time is up.
-function addTime(a, mins, run, lockIn = false) {
+// they can still turn in once the class's normal time is up. everyone: Add time for everyone, which moves the
+// end time along as well (teacher/runs.js); time for one student goes on past the end time (endat.js).
+function addTime(a, mins, run, lockIn = false, everyone = false) {
   if (a.status !== 'active' || !a.deadline) return false;
   const now = Pause.clock(a, run.paused_at); // paused: their clock is held, so it's from where it stopped
-  a.deadline = Math.max(a.deadline, now) + mins * 60000;
-  const ends = a.layout && Array.isArray(a.layout.partEnds) ? a.layout.partEnds : null;
-  if (ends) {
-    // timed parts: the part they're on gets the time, and every part after it moves along
+  const ms = mins * 60000;
+  // timed parts: the part they're on gets the time, and every part after it moves along
+  const moveParts = (ends) => {
     let at = ends.findIndex((e) => e > now);
     if (at < 0) at = ends.length - 1; // all over (not turned in yet): the last one
-    a.layout.partEnds = ends.map((e, k) => (k < at ? e : (k === at ? Math.max(e, now) : e) + mins * 60000));
+    return ends.map((e, k) => (k < at ? e : (k === at ? Math.max(e, now) : e) + ms));
+  };
+  a.deadline = Math.max(a.deadline, now) + ms;
+  const ends = a.layout && Array.isArray(a.layout.partEnds) ? a.layout.partEnds : null;
+  if (ends) {
+    a.layout.partEnds = moveParts(ends);
     a.deadline = a.layout.partEnds[a.layout.partEnds.length - 1];
   }
-  if (lockIn && a.layout && a.layout.turnInAt) a.layout.turnInAt = Math.max(a.layout.turnInAt, now) + mins * 60000;
+  if (lockIn && a.layout && a.layout.turnInAt) a.layout.turnInAt = Math.max(a.layout.turnInAt, now) + ms;
+  EndAt.shiftFull(a, (v, what) => (what === 'parts' ? moveParts(v) : what === 'turnIn' ? (lockIn ? Math.max(v, now) + ms : v) : Math.max(v, now) + ms));
+  if (!everyone && a.layout) a.layout.added = (a.layout.added || 0) + ms; // goes past an end time (endat.js)
   store.logEvent(a, 'extend', 'info', `+${mins} min${lockIn ? ', kept in' : ''}`);
   store.save(a);
   return true;

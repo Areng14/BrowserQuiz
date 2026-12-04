@@ -9,6 +9,7 @@ const { totals, questionScore, studentReport, answerReport, reportQuiz } = requi
 const C = require('../corrections');
 const { aiJobs, aiKeyOf, getRun, joinOrigin, liveRow, notWhileOpen, requireTeacher } = require('./common');
 const { handGraded, rosterStudentsForRun } = require('./library');
+const { isSuggested } = require('../aigrade');
 
 module.exports = function liveRoutes(r) {
   r.get('/api/t/runs/:id/live', (req, res, p) => {
@@ -39,7 +40,7 @@ module.exports = function liveRoutes(r) {
     for (const e of q(`SELECT e.attempt_id, e.type FROM events e JOIN attempts a ON a.id = e.attempt_id
       WHERE a.run_id = ? AND a.archived = 0 AND e.severity = 'violation' ORDER BY e.id`).all(run.id)) lastStrike.set(e.attempt_id, e.type);
     json(res, 200, {
-      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, turnInEarly: !!quiz.turnInEarly,
+      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, endAt: run.end_at || null, turnInEarly: !!quiz.turnInEarly,
         timedParts: quiz.timedParts && !run.corrects ? quiz.sections.length : undefined, // how many timed parts
         byHand: quiz.questions.filter(handGraded).length, // questions graded by hand (grading by question)
         corrections: run.corrects ? { earnBack: run.earn_back, why: !!run.ask_why } : null,
@@ -65,6 +66,8 @@ module.exports = function liveRoutes(r) {
     const me = requireTeacher(req);
     const run = getRun(me, p.id);
     notWhileOpen(run);
+    const url = new URL(req.url, 'http://x');
+    if (url.searchParams.get('ai') === '1') return json(res, 200, { ai: aiJobs.get(run.id) || null }); // how AI grading is going, alone
     const quiz = store.getQuiz(run.quiz_id);
     const rows = q(`SELECT attempts.id, bq_name(roster_students.name, roster_students.id, roster_students.roster_id) AS name FROM attempts
       JOIN roster_students ON roster_students.id = attempts.student_id
@@ -76,14 +79,14 @@ module.exports = function liveRoutes(r) {
     quiz.questions.forEach((qq, i) => {
       let total = 0;
       let toGrade = 0;
+      let toAi = 0; // to grade, and no AI suggestion yet
       for (const a of attempts) {
         if (!a.result || !given.get(a).has(qq.id)) continue;
         total++;
-        if (questionScore(qq, a.result, a.answers).review) toGrade++;
+        if (questionScore(qq, a.result, a.answers).review) { toGrade++; if (!isSuggested((a.result.manual || {})[qq.id])) toAi++; }
       }
-      if (total && (handGraded(qq) || toGrade)) questions.push({ id: qq.id, n: i + 1, type: qq.type, title: qq.name || '', toGrade, total });
+      if (total && (handGraded(qq) || toGrade)) questions.push({ id: qq.id, n: i + 1, type: qq.type, title: qq.name || '', toGrade, toAi, total });
     });
-    const url = new URL(req.url, 'http://x');
     const pick = questions.find((x) => x.id === url.searchParams.get('q')) || questions.find((x) => x.toGrade) || questions[0];
     const students = [];
     if (pick) {
@@ -96,7 +99,7 @@ module.exports = function liveRoutes(r) {
         students.push({ attemptId: a.id, name: row.name, rq: report.questions[at], x: answerReport(quiz, a)[at], feedback: ((a.result.manual || {})[pick.id] || {}).feedback || '' });
       });
     }
-    json(res, 200, { run: { id: run.id, code: run.code, title: quiz.title }, questions, q: pick ? pick.id : null, quiz: pick ? reportQuiz(quiz, run.quiz_id) : null, students });
+    json(res, 200, { run: { id: run.id, code: run.code, title: quiz.title }, questions, q: pick ? pick.id : null, quiz: pick ? reportQuiz(quiz, run.quiz_id) : null, students, ai: aiJobs.get(run.id) || null });
   });
 
   // The grades for a gradebook: who, their score, out of what and the percent first, then how it went,

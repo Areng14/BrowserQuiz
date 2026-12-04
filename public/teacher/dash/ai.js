@@ -4,8 +4,10 @@ import { ICONS, api, ask, h, icon, plural, post, root, sortableTable } from './c
 import { CHATS } from './cells.js';
 import { aiKeyEditor } from './aikey.js';
 
-async function aiDialog(runId, attemptId, done) {
-  const qs = attemptId ? `?attempt=${encodeURIComponent(attemptId)}` : '';
+// attemptId: one student's answers; question: one question's ({ id, n }, from Grade by question)
+async function aiDialog(runId, attemptId, done, question) {
+  const only = question ? question.id : undefined;
+  const qs = attemptId ? `?attempt=${encodeURIComponent(attemptId)}` : only ? `?q=${encodeURIComponent(only)}` : '';
   let p;
   try { p = await api(`/api/t/runs/${runId}/ai-prompt${qs}`); } catch (e) { ask.notice({ title: "Couldn't start grading", text: e.message }); return; }
   if (!p.answers) { ask.notice({ title: 'Nothing to grade' }); return; }
@@ -49,7 +51,7 @@ async function aiDialog(runId, attemptId, done) {
     const text = replyBox.value;
     if (!text.trim()) { preview.replaceChildren(); applyBtn.disabled = true; applyBtn.textContent = 'Apply grades'; status.textContent = ''; s3.done(false); return; }
     let r;
-    try { r = await post(`/api/t/runs/${runId}/ai-csv`, { csv: text, attempt: attemptId || undefined }); } catch (e) {
+    try { r = await post(`/api/t/runs/${runId}/ai-csv`, { csv: text, attempt: attemptId || undefined, question: only }); } catch (e) {
       if (n === seq) { preview.replaceChildren(h('p', { class: 't-error t-small', text: e.message })); s3.done(false); }
       return;
     }
@@ -81,9 +83,9 @@ async function aiDialog(runId, attemptId, done) {
     if (text == null || text !== replyBox.value) return;
     applyBtn.disabled = true;
     try {
-      const r = await post(`/api/t/runs/${runId}/ai-csv`, { csv: text, attempt: attemptId || undefined, apply: true });
+      const r = await post(`/api/t/runs/${runId}/ai-csv`, { csv: text, attempt: attemptId || undefined, question: only, apply: true });
       close();
-      done(`AI grades applied to ${plural(r.applied, 'answer')}.`);
+      done(`AI graded ${plural(r.applied, 'answer')}. Save each one to count it.`);
     } catch (e) { status.textContent = e.message; applyBtn.disabled = false; }
   });
 
@@ -100,7 +102,7 @@ async function aiDialog(runId, attemptId, done) {
   const drawKey = (editing, focus) => keys.draw(editing, focus);
   gradeBtn.addEventListener('click', async () => {
     gradeBtn.disabled = true;
-    try { await post(attemptId ? `/api/t/attempts/${attemptId}/ai-grade` : `/api/t/runs/${runId}/ai-grade`); close(); done(''); } catch (e) {
+    try { await post(attemptId ? `/api/t/attempts/${attemptId}/ai-grade` : `/api/t/runs/${runId}/ai-grade`, only ? { question: only } : undefined); close(); done(''); } catch (e) {
       keyPanel.append(h('p', { class: 't-small t-error', role: 'alert', text: e.message }));
       gradeBtn.disabled = false;
     }
@@ -130,7 +132,7 @@ async function aiDialog(runId, attemptId, done) {
   const x = h('button', { class: 'btn small ghost t-dialog-x', type: 'button', 'aria-label': 'Close', onclick: close }, icon(ICONS.x, 18));
   dlg.append(
     h('header', { class: 't-dialog-head' },
-      h('h2', { id: 't-ai-title', text: 'Grade with AI' }),
+      h('h2', { id: 't-ai-title', text: question ? `Grade question ${question.n} with AI` : 'Grade with AI' }),
       x),
     tabs, steps, keyPanel,
     h('footer', { class: 't-dialog-foot' }, status, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: close }), applyBtn, gradeBtn));

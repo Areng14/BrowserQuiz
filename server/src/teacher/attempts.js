@@ -207,9 +207,16 @@ module.exports = function attemptRoutes(r) {
         if (!Number.isFinite(override) || override < 0 || override > qq.points) throw new HttpError(400, 'bad_points', `Points must be between 0 and ${qq.points}.`);
         override = Math.round(override * 100) / 100;
       }
-      // The AI's reasons stay to read, marked as changed by the teacher.
+      // The AI's reasons stay to read. Its suggestion counts from here: saved as it was, or changed.
       const prev = (a.result.manual || {})[qq.id];
-      const ai = prev && prev.ai ? Object.assign({}, prev.ai, { changed: true }) : undefined;
+      let ai;
+      if (prev && prev.ai) {
+        const sg = prev.ai.suggest;
+        const same = sg && !prev.reviewed && (sg.override != null ? override === sg.override && !Object.keys(rubric).length
+          : override == null && (qq.rubric || []).every((r) => !!rubric[r.id] === !!(sg.rubric || {})[r.id]));
+        ai = Object.assign({}, prev.ai, { changed: !same });
+        delete ai.suggest;
+      }
       // Feedback for the student (grading by question), on their report; a save without it keeps what's there
       const feedback = body.feedback === undefined ? (prev && prev.feedback) || '' : String(body.feedback || '').trim().slice(0, 2000);
       a.result.manual = Object.assign({}, a.result.manual, { [qq.id]: Object.assign({ rubric, override, reviewed: true }, ai ? { ai } : {}, feedback ? { feedback } : {}) });

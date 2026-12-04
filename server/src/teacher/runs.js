@@ -15,7 +15,17 @@ const AICSV = require('../aicsv');
 const { submit } = require('../student');
 const P = require('../people');
 const Pause = require('../pause');
+const EndAt = require('../endat');
 const { addTime, aiJobs, aiKeyAad, aiKeyOf, audit, getAttemptRun, getRun, joinOrigin, keyChecks, keyState, newJoinCode, notWhileOpen, requireTeacher } = require('./common');
+
+// An end time from the dashboard: later than now, and today or early tomorrow.
+function endTime(v) {
+  const at = Math.round(Number(v));
+  if (!Number.isFinite(at)) throw new HttpError(400, 'bad_request');
+  if (at <= Date.now() + 30000) throw new HttpError(400, 'end_passed', 'Pick a time later than now.');
+  if (at > Date.now() + 24 * 3600000) throw new HttpError(400, 'end_far', 'Pick a time in the next 24 hours.');
+  return at;
+}
 
 module.exports = function runRoutes(r) {
   r.post('/api/t/runs', async (req, res) => {
@@ -47,8 +57,9 @@ module.exports = function runRoutes(r) {
     // Locked from the start: keep the name the teacher used too, as the lock action does, so a page on another
     // site pointed at this server (DNS rebinding) can't drive a student's browser through the lock.
     const lockHost = body.ipLock ? String(req.headers.host || '').toLowerCase().slice(0, 200) : null;
-    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, lock_host, mode, created_at, owner_id, seb_key, seb_config, seb_quit) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?)")
-      .run(id, body.quizId, body.rosterId, code, body.ipLock ? clientIp(req) : null, lockHost, body.practice ? 'practice' : 'exam', Date.now(), me.id, sebKey, sebConfig, sebQuit);
+    const endAt = body.endAt == null ? null : endTime(body.endAt);
+    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, lock_host, mode, created_at, owner_id, seb_key, seb_config, seb_quit, end_at) VALUES (?, ?, ?, ?, 'open', ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+      .run(id, body.quizId, body.rosterId, code, body.ipLock ? clientIp(req) : null, lockHost, body.practice ? 'practice' : 'exam', Date.now(), me.id, sebKey, sebConfig, sebQuit, endAt);
     audit(me, 'open-run', null, code);
     json(res, 200, { id, code });
   });
@@ -73,7 +84,13 @@ module.exports = function runRoutes(r) {
 
   // AI grading (aigrade.js): every answer that waits for the teacher in this run, or in one attempt.
   // Runs in the background; the live page shows how far it's got.
-  function startAi(me, run, quiz, attempts) {
+  // One question's id from a request (Grade by question), or null for all of them.
+  function oneQuestion(quiz, v) {
+    if (v == null || v === '') return null;
+    if (typeof v !== 'string' || !quiz.questions.some((x) => x.id === v)) throw new HttpError(400, 'bad_request');
+    return v;
+  }
+  function startAi(me, run, quiz, attempts, only) {
     const k = aiKeyOf(me);
     if (!k) throw new HttpError(409, 'ai_off', 'Grading here needs an API key: add yours in Grade with AI, or copy and paste instead.');
     const was = aiJobs.get(run.id);
@@ -81,7 +98,7 @@ module.exports = function runRoutes(r) {
     const job = { total: 0, graded: 0, failed: 0, errors: [], running: true, started: Date.now() };
     aiJobs.set(run.id, job);
     const sub = attempts.filter((x) => x && x.status === 'submitted' && x.result);
-    AI.gradeAttempts(quiz, sub, { questionScore: G.questionScore, autoMarks: G.autoMarks, isRun: G.isRun, fillTemplate: fillT }, store, (o) => Object.assign(job, o, { running: true }), k)
+    AI.gradeAttempts(quiz, sub, { questionScore: G.questionScore, autoMarks: G.autoMarks, isRun: G.isRun, fillTemplate: fillT, only }, store, (o) => Object.assign(job, o, { running: true }), k)
       .then((o) => Object.assign(job, o, { running: false, ended: Date.now() }))
       .catch((e) => Object.assign(job, { running: false, ended: Date.now(), errors: [String(e.message || e)] }));
     return job;
@@ -118,11 +135,11 @@ module.exports = function runRoutes(r) {
   });
 
   // Grading with any AI chat (aicsv.js): the prompt to copy, and the CSV it answers with, pasted back.
-  // ?attempt= narrows both to one student.
-  function pasteWork(run, quiz, attemptId) {
+  // ?attempt= narrows both to one student, and ?q= to one question.
+  function pasteWork(run, quiz, attemptId, only) {
     const ids = attemptId ? [attemptId] : q('SELECT id FROM attempts WHERE run_id = ? AND archived = 0').all(run.id).map((x) => x.id);
     const work = [];
-    const Gx = { questionScore: G.questionScore, autoMarks: G.autoMarks, isRun: G.isRun, fillTemplate: fillT };
+    const Gx = { questionScore: G.questionScore, autoMarks: G.autoMarks, isRun: G.isRun, fillTemplate: fillT, only };
     for (const id of ids) {
       const a = store.getAttempt(id);
       if (!a || a.runId !== run.id || a.status !== 'submitted' || !a.result) continue;
@@ -136,7 +153,8 @@ module.exports = function runRoutes(r) {
     const run = getRun(me, p.id);
     notWhileOpen(run);
     const quiz = store.getQuiz(run.quiz_id);
-    const work = pasteWork(run, quiz, new URL(req.url, 'http://x').searchParams.get('attempt'));
+    const sp = new URL(req.url, 'http://x').searchParams;
+    const work = pasteWork(run, quiz, sp.get('attempt'), oneQuestion(quiz, sp.get('q')));
     json(res, 200, { answers: work.length, students: new Set(work.map((w) => w.tok)).size, prompt: work.length ? AICSV.buildPrompt(work) : '' });
   });
   r.post('/api/t/runs/:id/ai-csv', async (req, res, p) => {
@@ -145,7 +163,7 @@ module.exports = function runRoutes(r) {
     notWhileOpen(run);
     const body = await readJson(req, 2 * 1024 * 1024);
     const quiz = store.getQuiz(run.quiz_id);
-    const work = pasteWork(run, quiz, typeof body.attempt === 'string' ? body.attempt : null);
+    const work = pasteWork(run, quiz, typeof body.attempt === 'string' ? body.attempt : null, oneQuestion(quiz, body.question));
     const answers = new Map(work.map((w) => [`${w.tok}.${w.qq.id}`, w]));
     const { grades, skipped, rows } = AICSV.readCsv(typeof body.csv === 'string' ? body.csv : '', answers);
     let applied = 0;
@@ -181,14 +199,17 @@ module.exports = function runRoutes(r) {
     json(res, 200, { rows, found: grades.size, waiting: work.length, skipped: skipped.slice(0, 20), applied, preview });
   });
 
-  r.post('/api/t/runs/:id/ai-grade', (req, res, p) => {
+  // body.question: one question (Grade by question), else all of them
+  r.post('/api/t/runs/:id/ai-grade', async (req, res, p) => {
     const me = requireTeacher(req);
     const run = getRun(me, p.id);
     notWhileOpen(run);
+    const body = await readJson(req, 1024);
     const quiz = store.getQuiz(run.quiz_id);
+    const only = oneQuestion(quiz, body.question);
     const attempts = q('SELECT id FROM attempts WHERE run_id = ? AND archived = 0').all(run.id).map((x) => store.getAttempt(x.id));
-    const job = startAi(me, run, quiz, attempts);
-    audit(me, 'ai-grade', run.id, null);
+    const job = startAi(me, run, quiz, attempts, only);
+    audit(me, 'ai-grade', run.id, only ? store.qNumber(quiz, quiz.questions.find((x) => x.id === only)) : null);
     json(res, 200, { ok: true, job });
   });
   r.post('/api/t/attempts/:id/ai-grade', (req, res, p) => {
@@ -300,6 +321,8 @@ module.exports = function runRoutes(r) {
       if ((p.action === 'pause') === !!run.paused_at) return json(res, 200, { ok: true }); // already so
       tx(() => {
         q('UPDATE runs SET paused_at = ? WHERE id = ?').run(p.action === 'pause' ? now : null, run.id);
+        // End at a set time: the end moves on by the pause too, like everyone's clock
+        if (p.action === 'resume' && run.end_at && run.end_at > run.paused_at) q('UPDATE runs SET end_at = ? WHERE id = ?').run(run.end_at + Math.max(0, now - run.paused_at), run.id);
         for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) {
           const a = store.getAttempt(row.id);
           if (p.action === 'pause') {
@@ -322,7 +345,24 @@ module.exports = function runRoutes(r) {
       if (!(mins >= 1 && mins <= 120)) throw new HttpError(400, 'bad_request');
       const lockIn = body.lockIn === true; // can't turn in until the new end (else: once the normal time is up)
       tx(() => {
-        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) addTime(store.getAttempt(row.id), mins, run, lockIn);
+        if (run.end_at) q('UPDATE runs SET end_at = ? WHERE id = ?').run(run.end_at + mins * 60000, run.id); // the end moves along
+        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) addTime(store.getAttempt(row.id), mins, run, lockIn, true);
+      });
+    } else if (p.action === 'end') {
+      // End at a set time (endat.js): set, change or take away the time the quiz ends. Everyone still working
+      // gets their clock again from it.
+      const body = await readJson(req, 1024);
+      if (run.status !== 'open') throw new HttpError(409, 'run_closed');
+      const at = body.at == null ? null : endTime(body.at);
+      tx(() => {
+        q('UPDATE runs SET end_at = ? WHERE id = ?').run(at, run.id);
+        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) {
+          const a = store.getAttempt(row.id);
+          if (!at && !(a.layout && a.layout.full)) continue; // no end before, none now
+          EndAt.apply(a, at, EndAt.timeX(a.studentId));
+          store.logEvent(a, 'end-time', 'info', at ? null : 'taken away');
+          store.save(a);
+        }
       });
     } else if (p.action === 'regrade-failed') {
       for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(run.id)) {

@@ -2,7 +2,8 @@
 //   BQAsk.confirm({ title, text, ok, no, danger })    -> Promise<boolean> (no: the Cancel button's words)
 //   BQAsk.notice({ title, text, big })                 -> Promise<void> (big: a short value shown large, like a PIN)
 //   BQAsk.ask({ title, text, label, value, ok, danger, copy, password, max }) -> Promise<string | null> (null: cancelled; max: most characters)
-//     with check: { label, checked }, a checkbox under the field, and it resolves to { value, checked } instead
+//     with check: { label, checked }, a checkbox under the field, and it resolves to { value, checked } instead;
+//     type: the field's type ('time'); hint(value): a line under the field, kept up to date as they type
 // One at a time; Escape or Cancel says no. A destructive one starts on Cancel, so Enter can't delete.
 // One with a password field isn't a modal dialog (that makes the rest of the page inert, a password
 // manager's list included), so iCloud Passwords and the like still work: our own backdrop covers the
@@ -67,11 +68,18 @@
     });
   }
 
-  function inputField(label, value, readOnly, password, max, check) {
+  function inputField(label, value, readOnly, password, max, check, more = {}) {
     const fid = `bq-ask-in-${++seq}`;
-    const input = el('input', { class: 'input', id: fid, type: password ? 'password' : 'text', value: value || '', readonly: readOnly, maxlength: max ? String(max) : null, autocomplete: password ? 'current-password' : 'off', spellcheck: 'false', autocorrect: 'off' }); // typed as typed: no autocorrect (Safari) or autofill
+    const input = el('input', { class: 'input', id: fid, type: password ? 'password' : more.type || 'text', value: value || '', readonly: readOnly, maxlength: max ? String(max) : null, autocomplete: password ? 'current-password' : 'off', spellcheck: 'false', autocorrect: 'off' }); // typed as typed: no autocorrect (Safari) or autofill
     input.value = value || '';
-    const node = el('div', { class: 'field' }, label ? el('label', { class: 'field-label', for: fid, text: label }) : null, input);
+    const hint = more.hint ? el('p', { class: 't-ask-hint', id: `${fid}-h`, 'aria-live': 'polite' }) : null;
+    if (hint) {
+      const paint = () => { hint.textContent = more.hint(input.value) || ''; hint.hidden = !hint.textContent; };
+      input.setAttribute('aria-describedby', hint.id);
+      input.addEventListener('input', paint);
+      paint();
+    }
+    const node = el('div', { class: 'field' }, label ? el('label', { class: 'field-label', for: fid, text: label }) : null, input, hint);
     if (!label) input.setAttribute('aria-label', 'Text');
     if (!check) return { node, input, password: !!password, value: () => input.value };
     const cid = `bq-ask-ck-${++seq}`;
@@ -84,7 +92,7 @@
     confirm: (o) => open(o).then((a) => a === true),
     notice: (o) => open(Object.assign({ ok: 'OK', cancel: false }, o)).then(() => undefined),
     // copy: a read-only box with the text selected, to copy by hand when the clipboard isn't allowed
-    ask: (o) => open(Object.assign({}, o, { cancel: !o.copy, field: inputField(o.label, o.value, o.copy, o.password, o.max, o.check) }))
+    ask: (o) => open(Object.assign({}, o, { cancel: !o.copy, field: inputField(o.label, o.value, o.copy, o.password, o.max, o.check, o) }))
       .then((a) => (a === null ? null : o.check ? a : String(a))),
   };
 })();

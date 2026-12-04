@@ -69,6 +69,20 @@
     window.BQTip.text(integrityBtn, bad ? DOES.restore : DOES.invalidate);
     $('w-integrity-host').hidden = false;
   }
+  // A message to them: it pops up on their screen at their next heartbeat, as from the live page's ⋯.
+  const messageBtn = $('w-message');
+  messageBtn.addEventListener('click', async () => {
+    const text = await window.BQAsk.ask({ title: `Message ${name}`, label: 'Message', max: 500, ok: 'Send' });
+    if (!text || !text.trim()) return;
+    messageBtn.disabled = true;
+    try {
+      const res = await fetch(`/api/t/attempts/${encodeURIComponent(id)}/message`, {
+        method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ text }),
+      });
+      messageBtn.textContent = res.ok ? 'Sent' : "Didn't send";
+    } catch (e) { messageBtn.textContent = "Didn't send"; }
+    setTimeout(() => { messageBtn.textContent = 'Message'; messageBtn.disabled = false; }, 2000);
+  });
   frame.src = `/teacher/watch-frame.html?attempt=${encodeURIComponent(id)}`;
 
   const show = (text) => { msg.textContent = text; msg.hidden = !text; };
@@ -124,6 +138,8 @@
     $('w-name').textContent = `Watching ${r.name}`;
     $('w-away').hidden = !(r.away && r.status === 'active');
     status = r.status;
+    messageBtn.hidden = r.status !== 'active'; // only while they're working
+    messageBtn.setAttribute('aria-label', `Message ${r.name}`);
     if (r.trail && r.trail.length) {
       since = r.trail[r.trail.length - 1][0];
       trail = trail.concat(r.trail).filter((p) => p[0] > r.now - 30000); // can be empty: a still mouse, older than that

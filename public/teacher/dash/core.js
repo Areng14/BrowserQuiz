@@ -13,7 +13,7 @@ const LABEL = {
   'fullscreen-exit': 'Left fullscreen', return: 'Came back', 'mouse-left': 'Cursor left the page', copy: 'Copy blocked',
   paste: 'Outside paste blocked', contextmenu: 'Right-click', 'blocked-key': 'Blocked key', 'print-screen': 'Print Screen',
   resize: 'Window resized', 'unfocused-beat': 'Heartbeat: not focused', 'heartbeat-lost': 'Connection lost', reconnect: 'Reconnected',
-  resume: 'Continued on a new computer', 'let-in': 'Let back in by teacher', extend: 'Extra time', pause: 'Quiz paused', unpause: 'Quiz resumed', grade: 'Graded by teacher', 'ai-grade': 'Graded by AI',
+  resume: 'Continued on a new computer', 'let-in': 'Let back in by teacher', extend: 'Extra time', 'end-time': 'End time changed', pause: 'Quiz paused', unpause: 'Quiz resumed', grade: 'Graded by teacher', 'ai-grade': 'Graded by AI',
   'extended-display': 'Second display', 'bulk-insert': 'Large insert in editor', 'inhuman-typing': 'Typing faster than a person',
   'late-submit': 'Submitted late', exit: 'Exited the quiz', 'other-network': 'Request from another network', 'left-network': 'Continued from another network', 'other-device': 'Request from another browser', 'seb-check': 'Safe Exam Browser check missed after sign-in',
   extension: 'Extension on the page', 'spoofed-checks': 'Extension hides leaving the window', 'no-frames': 'Quiz not on screen, no leave reported',

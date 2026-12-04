@@ -149,7 +149,9 @@ function startTimer() {
       if (left > mins * 60000 + 1000) S.warned[mins] = false; // re-arm after extra time
       else if (!S.warned[mins] && left > 0) {
         S.warned[mins] = true;
-        if (left > (mins - 1) * 60000 + 30000 && !cfg.watch) toast(`${plural(mins, 'minute')} left.`, 6000);
+        // a part that ends before the quiz does: its own time, not the quiz's
+        const where = tp && S.partEnds[n - 1] < S.deadline - 1000 ? ' in this part' : '';
+        if (left > (mins - 1) * 60000 + 30000 && !cfg.watch) toast(`${plural(mins, 'minute')} left${where}.`, 6000);
       }
     }
     if (quizLeft <= 0 && !cfg.watch) submitNow('time');

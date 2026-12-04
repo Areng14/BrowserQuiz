@@ -19,7 +19,7 @@ A self-hosted quiz and exam app for CS and math classes.
 - **Auto grading.** Every answer next to the right one, with a diff for code, and a CSV export. If a key
   was wrong, fix it and everyone gets regraded.
 - **AI grading.** Paste a prompt into ChatGPT, Claude or Gemini, or add your own API key. Every grade
-  comes with its reasons, and you can change any of them.
+  comes with its reasons, and counts only once you save it.
 - **Copied code detection.** Flags students whose code is near-identical, even with renamed variables or
   different formatting.
 - **Corrections.** After an exam, students redo what they missed and earn back points.

@@ -10,6 +10,7 @@ import { moreMenu } from './cells.js';
 import { showRun } from './run.js';
 import { showGrade } from './grade.js';
 import { lockdownFields } from './modes.js';
+import { endField } from './endtime.js';
 import { picker } from './picker.js';
 import { gradesTab } from './grades.js';
 import { toolsTab } from './tools.js';
@@ -155,6 +156,7 @@ function giveTab(data, me) {
   const rosterSel = picker('run-roster', 'Class', data.rosters.map((x) => ({ value: x.id, label: x.name, meta: [plural(x.students, 'student')] })));
   // what Settings says it starts with (dash/modes.js)
   const lock = lockdownFields(me && me.teacher && me.teacher.defaults);
+  const end = endField(() => { const x = data.quizzes.find((y) => y.id === quizSel.value); return x && x.timeLimitMin; });
   const startMsg = h('p', { class: 't-error', role: 'alert' });
   const ready = data.quizzes.length && data.rosters.length;
   const startBtn = labeled(h('button', { class: 'btn primary t-start', type: 'button', disabled: !ready }), 'play', 'Start quiz');
@@ -162,11 +164,13 @@ function giveTab(data, me) {
     const pick = data.quizzes.find((x) => x.id === quizSel.value);
     if (lock.read().mode !== 'practice' && pick && pick.practiced
       && !(await ask.confirm({ title: 'Give it as a graded quiz?', text: `Students who practiced "${pick.title}" have seen its answers.`, ok: 'Give it anyway' }))) return;
-    startBtn.disabled = true;
     startMsg.textContent = '';
+    let endAt;
+    try { endAt = end.read(); } catch (e) { startMsg.textContent = e.message; return; }
+    startBtn.disabled = true;
     try {
       const l = lock.read();
-      const r = await post('/api/t/runs', { quizId: quizSel.value, rosterId: rosterSel.value, ipLock: l.ipLock, practice: l.mode === 'practice', seb: l.mode === 'seb', sebKey: l.sebKey || null, sebMute: l.sebMute });
+      const r = await post('/api/t/runs', { quizId: quizSel.value, rosterId: rosterSel.value, ipLock: l.ipLock, practice: l.mode === 'practice', seb: l.mode === 'seb', sebKey: l.sebKey || null, sebMute: l.sebMute, endAt });
       showRun(r.id);
     } catch (e) { startMsg.textContent = e.message; startBtn.disabled = false; }
   });
@@ -178,7 +182,7 @@ function giveTab(data, me) {
       missing.length ? h('p', { class: 't-muted' }, 'Add a ', missing.map(([w, href], i) => [i ? ' and a ' : '', h('a', { href, text: w })]), ' first.') : null,
       h('div', { class: 't-start-form' },
         h('div', { class: 't-row' }, quizSel.el, rosterSel.el),
-        lock.nodes,
+        lock.nodes, end.node,
         h('div', { class: 't-row t-start-row' }, startBtn, startMsg), runner)),
   ];
 }

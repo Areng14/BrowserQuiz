@@ -28,6 +28,7 @@ Open **Settings** from the menu under your name. Each section has its own save b
 - **Password, recovery code and passkeys.** Changing your password signs you out everywhere else.
 - **Other devices.** How many other browsers are signed in as you, and a button to sign them all out.
 - **Quiz defaults.** What **Give a quiz** starts with: the mode, your own `.seb` file's Config Key, muting the sound, and the network lock. You can still change them each time.
+- **Grading.** Hide names when grading, on unless you turn it off: **Grade by question** shows Student 1, Student 2 and so on.
 - **AI grading key.** Your own key for **Grade with AI**.
 
 ## Setting up a class
@@ -76,6 +77,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 1. If everyone, you included, is on the school wifi, turn on **Only students on my current network**.
    In an exam, each student's quiz screen carries faint marks. If a photo of a quiz screen gets around, **Tools > Trace a photo** shows whose screen it was. Students are told their screen is marked.
+   If the class ends before the time limit would, turn on **End at a set time** and pick the bell. Timers stop then, or when the time limit is up if that's sooner. Extra time still counts: a student with 1.5× time gets 1.5× whatever the others get. No one can start after the end time.
 2. Students go to the address on your screen, type the code, pick their name and type their PIN. Or post the
    join link (**Copy join link**, beside the address) in your class's page: opening it skips typing the code.
 3. They read the rules and click **I agree**. That puts them in lockdown to wait.
@@ -89,7 +91,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 The live page has one row per student, updated every couple of seconds. To get back to it, click **Open quiz** in the sidebar (**Open quizzes** when more than one is open).
 
 - **The table.** Status, integrity, strikes, progress and time left. Scores show once you close an exam, or once someone turns in a practice quiz. The progress bar's color shows whether a student is working, reading or idle. Click a column title to sort by it (name, progress and so on).
-- **Watch.** Shows any student's quiz page, not their whole screen.
+- **Watch.** Shows any student's quiz page, not their whole screen. **Message** there sends them a message.
 - **Announce.** Pops up a message on everyone's screen. To message one student, use their row's ⋯.
 - **Add time.** For one student, use their row. For everyone, use the quiz's ⋯ menu. By default students can still turn in once the original time is up. Untick **Can turn in when the original time is up** to keep everyone in until the new end.
 - **Pause quiz** (the ‖ button beside **Announce**). Hides the questions and freezes the timer. Use it for breaks or emergencies.
@@ -104,7 +106,7 @@ A student who sat still for 2 minutes or more before leaving (the screen locked,
 Most questions grade themselves as soon as a student turns in. Only written answers and some rubric items wait for you.
 
 - **Auto grading.** Multiple choice, select-all, short answer, predict the output, trace tables, fill in the blanks, and code against the hidden tests.
-- **Grade with AI.** Grades all the written answers at once, with a reason for every grade. You can change any of them.
+- **Grade with AI.** On the **Grade** page: grades one question's written answers, or all of them, with a reason for every grade. Each one counts once you save it, as is or changed.
 - **Grade by question.** Grade it yourself: one question across the whole class, with feedback for each student.
 - **Corrections.** Click **Corrections** to open a corrections quiz. Students join it and redo what they missed. It doesn't lock their computer, so they can search online or ask friends. If you ask what went wrong, a fix earns points back only when they say.
 - **Reports.** A class report (averages, the hardest questions, copied code, same wrong answers), a printable report per student, and **Download grades**, a spreadsheet for your gradebook.
@@ -119,7 +121,8 @@ Most questions grade themselves as soon as a student turns in. Only written answ
 | The wifi drops | Nothing. Students keep working, and answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if it's back within 15 minutes. |
 | A laptop dies | Row's ⋯, then **Let back in**. They sign in on another computer and keep going. |
 | Fire drill | Click **Pause quiz** (‖ beside **Announce**). Everyone gets their exact time back when you click **Resume quiz**. |
-| The quiz started late | ⋯, then **Add time for everyone**. |
+| The quiz started late | ⋯, then **Add time for everyone**. With an end time, it moves too. |
+| The bell moved | ⋯, then **Change end time** or **Remove end time**. Everyone still working gets their clock again from it, and a note on their screen. |
 | One student needs more time | Row's ⋯, then **Add time**. Or set extra time on the class for every quiz. |
 | A student got flagged for a good reason | Open them and click **Un-invalidate**. |
 | The answer key was wrong | Fix it in the quiz maker, save, then click **Update scores**. |

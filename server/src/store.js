@@ -80,7 +80,7 @@ const SERVER_EVENTS = {
   // evidence: another student signed in from this browser; a network this student hasn't used before
   'same-browser': 'warning', 'new-network': 'warning',
   'join': 'info', 'admit': 'info', 'start': 'info', 'submit': 'info', 'run': 'info', 'reconnect': 'info', 'resume': 'info',
-  'restore': 'info', 'invalidate': 'info', 'let-in': 'info', 'extend': 'info', 'grade': 'info', 'pause': 'info', 'unpause': 'info',
+  'restore': 'info', 'invalidate': 'info', 'let-in': 'info', 'extend': 'info', 'end-time': 'info', 'grade': 'info', 'pause': 'info', 'unpause': 'info',
 };
 // In Safe Exam Browser with BrowserQuiz's own settings, SEB blocks every other app, so the page losing focus
 // is SEB's own doing (its toolbar, a system dialog, an iPad's notifications): only logged, no strike. The SEB

@@ -1,7 +1,9 @@
 // Grading by question: one question across every student.
 
 import { dash } from './state.js';
-import { ICONS, api, h, icon, mount, plural, post, tip } from './core.js';
+import { ICONS, api, h, icon, labeled, mount, plural, post, tip } from './core.js';
+import { aiDialog } from './ai.js';
+import { moreMenu } from './cells.js';
 import { setHash, shell } from './home.js';
 
 // ---------- grading by question ----------
@@ -10,9 +12,8 @@ import { setHash, shell } from './home.js';
 // the next one still to grade. AI grades count as graded: the teacher chose AI, and can still change one.
 // #grade/<run id>/<question id>
 const QTYPE = { single: 'Multiple choice', multi: 'Select-all', text: 'Short answer', math: 'Math', graph: 'Graph', output: 'Predict the output', trace: 'Trace table', fill: 'Fill in the blanks', essay: 'Written answer', code: 'Code' };
-// Hide names is kept in this browser: a teacher who grades blind does it every time
-const HIDE_KEY = 'bq-hide-names';
-try { dash.hideNames = localStorage.getItem(HIDE_KEY) === '1'; } catch (e) { dash.hideNames = false; }
+// Names hidden (Settings, on unless turned off): Student 1, 2, ... instead
+const hidden = () => !(dash.who && dash.who.hideNames === false);
 async function showGrade(runId, qid, opts) {
   const o = opts || {};
   const seq = ++dash.navSeq;
@@ -44,41 +45,82 @@ async function showGrade(runId, qid, opts) {
     cur = [...students.slice(i + 1), ...students.slice(0, i + 1)].find((s) => !graded(s)) || students[i];
   }
   if (!cur) cur = students.find((s) => !graded(s)) || students[0];
-  const nameOf = (s) => (dash.hideNames ? `Student ${students.indexOf(s) + 1}` : s.name);
+  const nameOf = (s) => (hidden() ? `Student ${students.indexOf(s) + 1}` : s.name);
   const label = (x) => `Question ${x.n}: ${QTYPE[x.type] || x.type}${x.title ? `, ${x.title}` : ''}${x.toGrade ? ` (${x.toGrade} to grade)` : ''}`;
   const go = (x) => showGrade(runId, x.id);
   const prevQ = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Previous question', disabled: at === 0, onclick: () => go(qs[at - 1]) }, icon(ICONS.prev, 18));
   const nextQ = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Next question', disabled: at === qs.length - 1, onclick: () => go(qs[at + 1]) }, icon(ICONS.next, 18));
   const pickQ = h('select', { class: 'input t-gq-select', 'aria-label': 'Question' }, qs.map((x) => h('option', { value: x.id, text: label(x), selected: x.id === q.id })));
   pickQ.addEventListener('change', () => go(qs.find((x) => x.id === pickQ.value)));
-  const hide = h('input', { type: 'checkbox', id: 'gq-hide', checked: dash.hideNames });
-  hide.addEventListener('change', () => {
-    dash.hideNames = hide.checked;
-    try { localStorage.setItem(HIDE_KEY, hide.checked ? '1' : '0'); } catch (e) { /* this page only */ }
-    showGrade(runId, q.id, { pick: cur && cur.attemptId });
-  });
   const done = students.filter(graded).length;
-  const list = h('ul', { class: 't-gq-list', 'aria-label': 'Students' }, students.map((s) => {
-    const st = s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : !graded(s) ? 'Not graded'
+  // Grade with AI: this question's answers still to grade, or every question's, in the background. While it
+  // runs, how far it's got; when it ends, the page again with its grades.
+  const job = data.ai;
+  const allToAi = qs.reduce((n, x) => n + x.toAi, 0); // answers the AI hasn't suggested a grade for yet
+  let aiBtn = h('button', { class: 'btn', type: 'button' });
+  const aiMsg = h('span', { class: 't-small t-muted', role: 'status' });
+  const progress = (j) => labeled(aiBtn, 'spark', `Grading with AI… ${j.graded + j.failed} of ${j.total}`);
+  const stay = () => ({ pick: cur && cur.attemptId });
+  if (job && job.running) {
+    aiBtn.disabled = true;
+    progress(job);
+    const poll = async () => {
+      if (seq !== dash.navSeq) return;
+      let j;
+      try { j = (await api(`/api/t/runs/${encodeURIComponent(runId)}/grade?ai=1`)).ai; } catch (e) { return; }
+      if (seq !== dash.navSeq) return;
+      if (j && j.running) { progress(j); setTimeout(poll, 2000); } else showGrade(runId, q.id, Object.assign(stay(), { aiEnded: true }));
+    };
+    setTimeout(poll, 2000);
+  } else {
+    const after = (text) => showGrade(runId, q.id, Object.assign(stay(), { note: text }));
+    const thisOne = () => aiDialog(runId, null, after, { id: q.id, n: q.n });
+    const all = () => aiDialog(runId, null, after);
+    if (q.toAi && allToAi > q.toAi) {
+      // both make sense: which, from a menu
+      const [mb, menu] = moreMenu('Grade with AI', 'gq:ai', [
+        { text: `Question ${q.n} (${plural(q.toAi, 'answer')})`, onclick: thisOne },
+        { text: `All questions (${plural(allToAi, 'answer')})`, onclick: all }], null, { text: 'Grade with AI' });
+      mb.classList.remove('small');
+      mb.prepend(icon(ICONS.spark, 16));
+      aiBtn = h('span', { class: 't-gq-aimenu' }, mb, menu);
+    } else {
+      labeled(aiBtn, 'spark', 'Grade with AI');
+      aiBtn.hidden = !allToAi;
+      aiBtn.addEventListener('click', q.toAi ? thisOne : all);
+    }
+  }
+  if (o.note) aiMsg.textContent = o.note;
+  else if (o.aiEnded && job && !job.running) {
+    aiMsg.textContent = `AI graded ${plural(job.graded, 'answer')}${job.failed ? `; ${job.failed} didn't work: ${job.errors.join(' ')}` : '.'}${job.graded ? ' Save each one to count it.' : ''}`;
+    if (job.failed) aiMsg.className = 't-small t-error';
+  }
+  const list = h('ul', { class: 't-gq-list', 'aria-label': 'Students', 'aria-describedby': 'gq-count' }, students.map((s) => {
+    // the AI's grade waits for the teacher's Save before it counts
+    const sg = !graded(s) && s.x.ai && s.x.ai.suggest;
+    const st = s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? 'Not graded'
       : `${s.x.points} / ${s.x.max}${s.x.ai && !s.x.ai.changed ? ' (AI)' : ''}`;
     return h('li', {}, h('button', { class: 't-gq-who' + (s === cur ? ' on' : ''), type: 'button', 'aria-current': s === cur ? 'true' : null,
       onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : ''), text: st })));
   }));
   const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
+  // the question, once, above everyone's answers (with random values, the one this student got)
+  const ask = cur && window.BQReport ? h('div', { class: 't-answers r-view t-gq-ask' }, window.BQReport.question(data.quiz, cur.rq, q.n - 1, { teacher: true, part: 'prompt' })) : null;
   mount(shell('grades', h('section', { class: 't-section t-gq-page' },
     back,
-    h('div', { class: 't-gq-bar' },
-      h('h1', { text: 'Grade' }),
-      h('div', { class: 't-gq-qnav' }, prevQ, h('span', { class: 't-gq-pick' }, pickQ), nextQ),
-      h('span', { class: 't-muted', text: `${done} of ${students.length} graded` }),
-      h('label', { class: 't-check t-gq-hide', for: 'gq-hide' }, hide, h('span', { text: 'Hide names' }))),
-    h('div', { class: 't-gq' }, list, pane))));
-  if (cur && window.BQReport) window.BQReport.highlight(pane);
+    h('div', { class: 't-gq-bar' }, h('h1', { text: 'Grade' }), aiBtn),
+    h('div', { class: 't-gq-qnav' }, prevQ, h('span', { class: 't-gq-pick' }, pickQ), nextQ),
+    aiMsg.textContent ? h('p', { class: 't-gq-ai' }, aiMsg) : null,
+    ask,
+    h('div', { class: 't-gq' },
+      h('div', { class: 't-gq-side' }, h('p', { class: 't-gq-count', id: 'gq-count', text: `${done} of ${students.length} graded` }), list),
+      pane))));
+  if (cur && window.BQReport) { window.BQReport.highlight(ask); window.BQReport.highlight(pane); }
   if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
 }
 // One student's answer to the question, with the rubric, points and feedback
 function gradePane(runId, q, s, name, quiz) {
-  const card = window.BQReport.question(quiz, s.rq, q.n - 1, { teacher: true, attemptId: s.attemptId, noFeedback: true });
+  const card = window.BQReport.question(quiz, s.rq, q.n - 1, { teacher: true, attemptId: s.attemptId, noFeedback: true, part: 'answer' });
   return h('section', { class: 't-gq-pane', 'aria-labelledby': 'gq-name' }, h('h2', { id: 'gq-name', tabindex: '-1', text: name }),
     h('div', { class: 't-answers r-view' }, card), gradeBox(runId, q, s)); // the report's styles, as in a student's panel
 }
@@ -98,14 +140,16 @@ const POINTS_TIP = "If this is empty, the score is the total of the ticked items
 // next: Enter in the points box, or Ctrl+Enter in the feedback.
 function gradeBox(runId, q, s) {
   const x = s.x;
+  // the AI's suggestion, filled in for the teacher to check and save
+  const sg = x.review && x.ai && x.ai.suggest;
   const boxes = x.rubric.map((r) => {
-    const cb = h('input', { type: 'checkbox', id: `gq-${r.id}`, checked: r.checked });
+    const cb = h('input', { type: 'checkbox', id: `gq-${r.id}`, checked: sg && sg.override == null ? !!sg.rubric[r.id] : r.checked });
     return { r, cb, el: h('label', { class: 't-check', for: cb.id }, cb, h('span', { text: `${r.text} (${plural(r.points, 'point')})` }),
       r.auto ? h('span', { class: 't-auto', text: 'Auto', title: 'Checked by the server. Change it and save to grade it yourself.' }) : null,
       x.ai && x.ai.items && x.ai.items[r.id] ? h('span', { class: 't-ai-why' }, h('b', { text: 'AI: ' }), x.ai.items[r.id].why) : null) };
   });
   const pts = h('input', { class: 'input t-points', type: 'number', min: '0', max: String(x.max), step: '0.5', id: 'gq-points',
-    value: x.overridePoints != null ? String(x.overridePoints) : (!boxes.length && x.points != null && !x.review ? String(x.points) : '') });
+    value: x.overridePoints != null ? String(x.overridePoints) : sg && sg.override != null ? String(sg.override) : (!boxes.length && x.points != null && !x.review ? String(x.points) : '') });
   livePoints(pts, boxes, x);
   const fb = h('textarea', { class: 'input t-gq-feedback', id: 'gq-feedback', rows: '3', maxlength: '2000', text: s.feedback || '' }); // what the server keeps
   fb.value = s.feedback || '';

@@ -26,6 +26,12 @@ function shift(a, pausedAt, now) {
   a.deadline = later(a.deadline);
   if (a.layout && Array.isArray(a.layout.partEnds)) a.layout.partEnds = a.layout.partEnds.map(later);
   if (a.layout && a.layout.turnInAt) a.layout.turnInAt = later(a.layout.turnInAt);
+  const f = a.layout && a.layout.full; // End at a set time (endat.js): their clock without the end
+  if (f) {
+    f.deadline = later(f.deadline);
+    if (Array.isArray(f.partEnds)) f.partEnds = f.partEnds.map(later);
+    f.turnInAt = later(f.turnInAt);
+  }
   return d;
 }
 

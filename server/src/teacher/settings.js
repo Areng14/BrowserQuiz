@@ -54,7 +54,7 @@ function settingsRoutes(r) {
     const me = requireTeacher(req);
     const t = A.byId(me.id);
     json(res, 200, {
-      name: t.name, tz: t.tz || null, defaults: quizDefaults(t), otherSessions: otherSessions(req, me),
+      name: t.name, tz: t.tz || null, defaults: quizDefaults(t), hideNames: t.hide_names !== 0, otherSessions: otherSessions(req, me),
       // admin with ADMIN_PASSWORD in .env has no quiz key of their own yet, so no recovery code either
       recovery: !!t.key_wrap && !(t.role === 'admin' && V.adminPasswordFromEnv()),
       retention: t.role === 'admin' ? retention() : undefined,
@@ -97,6 +97,15 @@ function settingsRoutes(r) {
     const d = { mode, ipLock: body.ipLock === true, sebMute: body.sebMute !== false, sebKey };
     q('UPDATE teachers SET defaults = ? WHERE id = ?').run(JSON.stringify(d), me.id);
     json(res, 200, { ok: true, defaults: quizDefaults({ defaults: JSON.stringify(d) }) });
+  });
+
+  // Grading: whether Grade by question hides who wrote each answer.
+  r.post('/api/t/settings/grading', async (req, res) => {
+    const me = requireTeacher(req);
+    const body = await readJson(req, 1024);
+    if (typeof body.hideNames !== 'boolean') throw new HttpError(400, 'bad_request');
+    q('UPDATE teachers SET hide_names = ? WHERE id = ?').run(body.hideNames ? 1 : 0, me.id);
+    json(res, 200, { ok: true, hideNames: body.hideNames });
   });
 
   // A new recovery code, and the old one stops working. The quiz key stays the same: it's wrapped again

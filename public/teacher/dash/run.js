@@ -5,6 +5,7 @@ import { actionsHead, api, ask, clock, EVENT_TIP, glyph, h, icon, iconButton, IC
 import { copyText, noteRuns, sebButtons, setHash, shell } from './home.js';
 import { LIVE_SORT, beforeAdmit, browserName, correctionsDialog, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
 import { aiDialog, checkWhy } from './ai.js';
+import { askEnd, endClock } from './endtime.js';
 import { POINTS_TIP, livePoints, showGrade } from './grade.js';
 
 async function showRun(runId) {
@@ -59,14 +60,12 @@ async function showRun(runId) {
       if (admitAll.disabled && lost && first) first.focus({ preventScroll: true });
     }, waitingFlagged.slice(), waitingReading);
   } });
-  // AI grading: everything waiting for the teacher in this run, sent to an AI (server: aigrade.js, aicsv.js).
-  const aiBtn = h('button', { class: 'btn', type: 'button', hidden: true });
   // Answers waiting for the teacher: graded one question at a time, across the class (showGrade)
   const gradeBtn = h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => showGrade(runId) });
+  // AI grading for the whole class is on the Grade page (grade.js); one student's, in their panel
   const aiMsg = h('p', { class: 't-small t-muted', role: 'status', hidden: true });
   let aiWaiting = 0;
   const aiDone = (text) => { if (text) { aiMsg.hidden = false; aiMsg.className = 't-small t-muted'; aiMsg.textContent = text; } lastDetail = ''; refresh(); };
-  aiBtn.addEventListener('click', () => aiDialog(runId, null, aiDone));
   // Read out when the counts change, not on every 2-second refresh.
   const summary = h('p', { class: 'sr-only', 'aria-live': 'polite' });
   // a spreadsheet of the grades, its times in this computer's time zone
@@ -118,11 +117,11 @@ async function showRun(runId) {
   // How much more time (for one student, or everyone still working): 5 minutes unless they say otherwise.
   // "10 min" counts as 10; anything else asks again, with what was typed still there.
   // check: a checkbox under the minutes ({ label, checked }); then it resolves to { mins, checked }
-  async function askMinutes(title, check) {
+  async function askMinutes(title, check, hint) {
     let value = '5';
     let text = null;
     for (;;) {
-      const got = await ask.ask({ title, text, label: 'Minutes', value, ok: 'Add time', check });
+      const got = await ask.ask({ title, text, label: 'Minutes', value, ok: 'Add time', check, hint });
       if (got == null) return null;
       const v = check ? got.value : got;
       const mins = Math.round(parseFloat(v));
@@ -208,18 +207,11 @@ async function showRun(runId) {
     // late student's row has its own Start
     begun = count((a) => a.status === 'admitted' || a.status === 'active' || a.status === 'submitted') > 0;
     labeled(admitAll, 'play', begun ? 'Start everyone waiting' : 'Start quiz');
-    // Grade with AI: shown while there's something waiting for the teacher, or while it runs.
+    // Grade: shown while there's something waiting for the teacher
     aiWaiting = data.students.reduce((n, x) => n + (x.attempt && x.attempt.status === 'submitted' ? x.attempt.review || 0 : 0), 0);
     gradeBtn.hidden = !aiWaiting;
     labeled(gradeBtn, 'check', `Grade ${plural(aiWaiting, 'answer')}`);
     const job = data.ai && data.ai.job;
-    if (job && job.running) {
-      aiBtn.hidden = false; aiBtn.disabled = true;
-      labeled(aiBtn, 'spark', `Grading with AI… ${job.graded + job.failed} of ${job.total}`);
-    } else {
-      aiBtn.hidden = !aiWaiting; aiBtn.disabled = false;
-      labeled(aiBtn, 'spark', 'Grade with AI');
-    }
     if (job && !job.running) {
       aiMsg.hidden = false;
       aiMsg.className = job.failed ? 't-small t-error' : 't-small t-muted';
@@ -239,7 +231,7 @@ async function showRun(runId) {
     meta.textContent = run.corrections
       // each student has their own questions and no clock, so just what it is and what it's worth
       ? `Corrections, ${run.status === 'open' ? 'open' : 'closed'}. Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.`
-      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}. ${run.status === 'open' ? 'Open' : 'Closed'}${run.practice ? ', practice' : ''}${run.status === 'open' && run.ipLock ? ', only your network' : ''}${run.status === 'open' && run.seb ? ', Safe Exam Browser only' : ''}.`; // the lock and SEB are for taking it, not for released scores
+      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}. ${run.status === 'open' ? 'Open' : 'Closed'}${run.practice ? ', practice' : ''}${run.status === 'open' && run.ipLock ? ', only your network' : ''}${run.status === 'open' && run.seb ? ', Safe Exam Browser only' : ''}.`; // the lock and SEB are for taking it, not for released scores
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
     // Closed: the code only shows released scores, in any browser (student.js /api/join), else nothing
@@ -378,17 +370,19 @@ async function showRun(runId) {
       const notes = [];
       if (x.state === 'pending') notes.push('Grading…');
       if (x.state === 'failed') notes.push(`Grading failed (${(x.code && x.code.message) || 'runner offline'})`);
-      if (x.ai && !x.ai.changed) notes.push('Graded by AI');
+      const sg = x.review && x.ai && x.ai.suggest; // the AI's grade, waiting for the teacher's Save
+      if (sg) notes.push('Graded by AI. Save to count it');
+      else if (x.ai && !x.ai.changed) notes.push('Graded by AI');
       else if (x.ai) notes.push('Graded by AI, then changed by you');
       else if (x.override) notes.push('Points set by you');
-      if (x.review) notes.push('Needs review');
+      if (x.review && !sg) notes.push('Needs review');
       if (notes.length) sec.append(h('p', { class: 't-small t-muted', text: notes.join('. ') + '.' }));
       // The AI's reasons, to check before trusting the grade.
       // With a rubric, its reasons sit on each item below; the box only holds a note, if there is one.
       if (x.ai && (!x.ai.items || x.ai.note)) {
         sec.append(h('div', { class: 't-ai' }, x.ai.items
           ? h('p', {}, h('b', { text: 'AI: ' }), x.ai.note)
-          : [h('p', {}, h('b', { text: x.ai.changed || x.points == null ? 'AI: ' : `AI gave ${x.points} / ${x.max} points. ` }), x.ai.why || ''),
+          : [h('p', {}, h('b', { text: sg ? `AI gave ${sg.points} / ${x.max} points. ` : x.ai.changed || x.points == null ? 'AI: ' : `AI gave ${x.points} / ${x.max} points. ` }), x.ai.why || ''),
             x.ai.note ? h('p', { class: 't-muted', text: x.ai.note }) : null]));
       }
       if (d.status === 'submitted') sec.append(gradeControls(id, x));
@@ -456,13 +450,14 @@ async function showRun(runId) {
 
   // Rubric checkboxes and a points override for one answer.
   function gradeControls(id, x) {
+    const sg = x.review && x.ai && x.ai.suggest; // filled in from the AI, for the teacher to check and save
     const boxes = x.rubric.map((r) => {
-      const cb = h('input', { type: 'checkbox', id: `rb-${x.id}-${r.id}`, checked: r.checked });
+      const cb = h('input', { type: 'checkbox', id: `rb-${x.id}-${r.id}`, checked: sg && sg.override == null ? !!sg.rubric[r.id] : r.checked });
       return { r, cb, el: h('label', { class: 't-check', for: cb.id }, cb, h('span', { text: `${r.text} (${plural(r.points, 'point')})` }),
         r.auto ? h('span', { class: 't-auto', text: 'Auto', title: 'Checked by the server. Change it and press Save to grade it yourself.' }) : null,
         x.ai && x.ai.items && x.ai.items[r.id] ? h('span', { class: 't-ai-why' }, h('b', { text: 'AI: ' }), x.ai.items[r.id].why) : null) };
     });
-    const over = h('input', { class: 'input t-points', type: 'number', min: '0', max: String(x.max), step: '0.5', id: `ov-${x.id}`, value: x.overridePoints != null ? String(x.overridePoints) : '' });
+    const over = h('input', { class: 'input t-points', type: 'number', min: '0', max: String(x.max), step: '0.5', id: `ov-${x.id}`, value: x.overridePoints != null ? String(x.overridePoints) : sg && sg.override != null ? String(sg.override) : '' });
     if (boxes.length) livePoints(over, boxes, x); else over.placeholder = 'auto';
     const msg = h('span', { class: 't-small t-muted', role: 'status' });
     const save = h('button', { class: 'btn small', type: 'button', text: 'Save' });
@@ -482,7 +477,7 @@ async function showRun(runId) {
     if (boxes.length) tip(pointsRow, over, POINTS_TIP);
     if (!boxes.length) {
       // Most answers never need this: keep it folded away unless it's in use.
-      return h('details', { class: 't-adjust', open: x.overridePoints != null }, h('summary', { class: 't-small', text: 'Adjust points' }), pointsRow);
+      return h('details', { class: 't-adjust', open: x.overridePoints != null || !!sg }, h('summary', { class: 't-small', text: 'Adjust points' }), pointsRow);
     }
     return h('div', { class: 't-grade' },
       h('div', { class: 't-rubric' }, h('p', { class: 't-small', text: 'Rubric' }), boxes.map((b) => b.el)),
@@ -575,14 +570,23 @@ async function showRun(runId) {
   });
   const runMenu = moreMenu('More for this quiz', 'run:more', () => [
     // a fire drill, the wifi down, a late start: everyone still working gets the same
-    lastRun && lastRun.status === 'open' && lastRun.timeLimitMin ? { text: 'Add time for everyone', onclick: async () => {
+    lastRun && lastRun.status === 'open' && (lastRun.timeLimitMin || lastRun.endAt) ? { text: 'Add time for everyone', onclick: async () => {
       // a quiz that can be turned in any time has nothing to keep them in for
-      const keep = lastRun.turnInEarly ? null : { label: 'Can turn in when the original time is up', checked: true };
-      const got = await askMinutes('Add time for everyone', keep);
+      const keep = lastRun.turnInEarly || !lastRun.timeLimitMin ? null : { label: 'Can turn in when the original time is up', checked: true };
+      // with an end time, it moves too
+      const endAt = lastRun.endAt;
+      const hint = endAt ? (v) => { const m = Math.round(parseFloat(v)); return m >= 1 && m <= 120 ? `Ends at ${endClock(endAt + m * 60000)} instead of ${endClock(endAt)}.` : ''; } : null;
+      const got = await askMinutes('Add time for everyone', keep, hint);
       if (!got) return;
       if (keep) act(`/api/t/runs/${lastRun.id}/extend`, { minutes: got.mins, lockIn: !got.checked });
       else act(`/api/t/runs/${lastRun.id}/extend`, { minutes: got });
     } } : null,
+    // End at a set time (endtime.js): set, change or take away
+    lastRun && lastRun.status === 'open' ? { text: lastRun.endAt ? 'Change end time' : 'End at a set time', onclick: async () => {
+      const at = await askEnd(lastRun);
+      if (at) act(`/api/t/runs/${lastRun.id}/end`, { at });
+    } } : null,
+    lastRun && lastRun.status === 'open' && lastRun.endAt ? { text: 'Remove end time', onclick: () => act(`/api/t/runs/${lastRun.id}/end`, { at: null }) } : null,
     lastRun && !aiWaiting && lastRun.byHand && (lastRun.status !== 'open' || lastRun.practice) ? { text: 'Grade by question', onclick: () => showGrade(runId) } : null,
     lockBtn, notifyBtn,
     ...(lastRun && lastRun.sebFile && lastRun.status === 'open' && sebParts ? sebParts : []),
@@ -597,7 +601,7 @@ async function showRun(runId) {
       h('section', { class: 't-section' },
         h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
         h('div', { class: 't-joinline' }, howTo, copyLink), quitPw,
-        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, aiBtn, msgBtn, pauseBtn, releaseBtn, corrHost, toggle, runMenu), aiMsg,
+        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, msgBtn, pauseBtn, releaseBtn, corrHost, toggle, runMenu), aiMsg,
         failedBox, summary, toasts),
       h('div', { class: 't-livegrid' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
         h('thead', {}, liveHead),

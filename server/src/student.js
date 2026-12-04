@@ -15,6 +15,7 @@ const { fillTemplate } = require('./quizfile');
 const C = require('./corrections');
 const Parts = require('./parts');
 const Pause = require('./pause');
+const EndAt = require('./endat');
 const { storeEdits } = require('./edits');
 const Tabs = require('./tabs'); // one tab per attempt
 const Late = require('./late'); // answers typed offline before time ran out
@@ -150,11 +151,7 @@ function checkPin(a, run, ip) {
 
 // The attempt behind this browser's cookie, plus its run and quiz.
 // Extra time for this student (roster_students.time_x): their own time limit, in minutes.
-function timeX(studentId) {
-  const s = q('SELECT time_x FROM roster_students WHERE id = ?').get(studentId);
-  const x = s ? Number(s.time_x) : 1;
-  return Number.isFinite(x) && x >= 1 && x <= 3 ? x : 1;
-}
+const { timeX } = EndAt;
 const myLimit = (quiz, studentId) => (quiz.timeLimitMin ? Math.round(quiz.timeLimitMin * timeX(studentId)) : quiz.timeLimitMin);
 
 // The same area of the internet, for comparing a student's quizzes: the same public /24 (schools often
@@ -271,6 +268,7 @@ function runInfo(run, quiz, studentId) {
 function runInfoBase(run, quiz) {
   return {
     runId: run.id, title: quiz.title, timeLimitMin: quiz.timeLimitMin,
+    ends: !!run.end_at || undefined, // an end time (endat.js): how long they get depends on when they start
     // Totals only, for the start screen. What's on the quiz (types, names, sections, directions) comes with
     // the questions once the quiz starts.
     questionCount: store.perStudent(quiz).count, // with pools, what each student gets
@@ -505,6 +503,7 @@ module.exports = function studentRoutes(r) {
       noteSameBrowser(existing, run, store.getQuiz(run.quiz_id), student.name);
       noteNewNetwork(existing, run, store.getQuiz(run.quiz_id), trustedIp(req));
     } else {
+      if (EndAt.over(run, now)) throw new HttpError(403, 'run_closed'); // past the end time: no one new joins
       const id = crypto.randomUUID();
       // Practice runs skip the waiting room.
       q(`INSERT INTO attempts (id, run_id, student_id, token_hash, status, ip, user_agent, created_at, device, mark)
@@ -574,6 +573,7 @@ module.exports = function studentRoutes(r) {
     const back = body.claim ? Tabs.claim(a, req) : Tabs.check(a, req);
     const now = Date.now();
     if (a.status === 'admitted') {
+      if (EndAt.over(run, now)) throw new HttpError(403, 'run_closed'); // past the end time: no one new starts
       if (run.corrects) {
         const p = C.plan(quiz, C.examAttemptFor(run, a.studentId), !!run.ask_why);
         if (!p) throw new HttpError(409, 'nothing_to_correct');
@@ -597,6 +597,7 @@ module.exports = function studentRoutes(r) {
         a.layout.partEnds = Parts.partEnds(quiz, a.layout, from, x);
         a.deadline = a.layout.partEnds[a.layout.partEnds.length - 1];
       }
+      if (run.end_at) EndAt.apply(a, run.end_at, x); // End at a set time: the end caps their time
       a.lastBeat = now;
       tx(() => { // one write to disk
         store.logEvent(a, 'start', 'info', x !== 1 && a.deadline ? `${x}× time` : null);

@@ -140,12 +140,13 @@ function readCsv(text, answers) {
 
 // A checked grade as what's saved in result.manual[question], like aigrade.js toManual.
 function toManual(qq, job, g, auto) {
+  const { suggested } = require('./aigrade');
   const at = Date.now();
-  if (!job.items.length) return { rubric: {}, override: g.points, reviewed: true, ai: { model: 'pasted', at, note: '', why: g.why } };
+  if (!job.items.length) return { ai: { model: 'pasted', at, note: '', why: g.why, suggest: suggested(qq, {}, g.points) } };
   const rubric = {};
   for (const r of qq.rubric || []) if (auto[r.id]) rubric[r.id] = true;
   for (const r of job.items) if (g.items[r.id].met) rubric[r.id] = true;
-  return { rubric, override: null, reviewed: true, ai: { model: 'pasted', at, note: '', items: g.items } };
+  return { ai: { model: 'pasted', at, note: '', items: g.items, suggest: suggested(qq, rubric, null) } };
 }
 
 module.exports = { token, buildPrompt, readCsv, toManual };

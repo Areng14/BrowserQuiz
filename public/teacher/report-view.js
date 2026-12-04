@@ -390,7 +390,24 @@
           m.text ? md(m.text, quiz.language, img) : null, m.image ? h('img', { class: 'r-img', src: img(m.image), alt: m.imageAlt || '' }) : null)
         : h('p', { class: 'r-also', text: m.title ? `Uses ${m.title}` : 'Uses the shared material above' });
     });
-    return h('section', { class: `r-q st-${st}` + (q.type === 'code' || q.type === 'fill' ? ' code' : ''), id: o.anchor || null },
+    const code = q.type === 'code' || q.type === 'fill' ? ' code' : '';
+    const img1 = q.image ? h('img', { class: 'r-img', src: img(q.image), alt: q.imageAlt || '' }) : null;
+    const explain = q.explanation ? h('div', { class: 'r-explain' }, h('p', { class: 'r-label', text: 'Explanation' }), md(q.explanation, quiz.language, img)) : null;
+    // Grading by question splits a question in two: what was asked, once at the top (part 'prompt'), and
+    // each student's answer under it (part 'answer'), with the time and replay that are theirs.
+    if (o.part === 'prompt') {
+      // its number, kind and points are in the picker and the grading already
+      return h('section', { class: 'r-q r-q-ask' + code }, sharedEl, md(q.prompt, quiz.language, img), img1, explain);
+    }
+    if (o.part === 'answer') {
+      const replay = q.type === 'code' && o.attemptId && window.BQReplay ? replayButton(o.attemptId, q, q.qn || i + 1) : null;
+      return h('section', { class: 'r-q r-q-answer' + code },
+        q.time || replay ? h('div', { class: 'r-qhead' }, q.time ? h('span', { class: 'r-qtime', title: 'Time on this question', text: clock(q.time) }) : null, replay) : null,
+        body(quiz, q, o),
+        q.why || q.askWhy ? h('div', { class: 'r-side' }, h('p', { class: 'r-label', text: 'What went wrong' }),
+          q.why ? h('p', { class: 'r-essay', text: q.why }) : h('p', { class: 'r-essay r-none', text: 'No explanation, so no points back' })) : null);
+    }
+    return h('section', { class: `r-q st-${st}` + code, id: o.anchor || null },
       h('div', { class: 'r-qhead' },
         h('span', { class: 'n', text: String(q.qn || i + 1) }), h('span', { class: 'kind', text: kind }),
         h('span', { class: 'r-status', role: 'img', 'aria-label': words, title: words }, mark(ICON[st])),

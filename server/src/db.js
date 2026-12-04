@@ -88,6 +88,7 @@ addColumn('quizzes', 'archived', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('rosters', 'archived', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('roster_students', 'removed', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('runs', 'mode', "TEXT NOT NULL DEFAULT 'exam'"); // exam | practice
+addColumn('runs', 'end_at', 'INTEGER'); // End at a set time (endat.js): ms, or null
 
 // Teacher accounts (see accounts.js). Quizzes, classes and runs belong to the teacher who made them.
 db.exec(`CREATE TABLE IF NOT EXISTS teachers (
@@ -162,6 +163,7 @@ addColumn('sessions', 'passkey', 'INTEGER NOT NULL DEFAULT 0');
 // what Give a quiz starts with (JSON: mode, ipLock, sebMute, sebKey).
 addColumn('teachers', 'tz', 'TEXT');
 addColumn('teachers', 'defaults', 'TEXT');
+addColumn('teachers', 'hide_names', 'INTEGER NOT NULL DEFAULT 1'); // Grade by question shows Student 1, 2, ... (on unless turned off)
 db.exec(`CREATE INDEX IF NOT EXISTS quizzes_owner ON quizzes(owner_id);
 CREATE INDEX IF NOT EXISTS rosters_owner ON rosters(owner_id);
 CREATE INDEX IF NOT EXISTS runs_owner ON runs(owner_id);`);

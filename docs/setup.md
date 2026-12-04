@@ -114,7 +114,7 @@ The quiz's page also has the SEB link and the `.seb` file, if you want to post o
 
 ## AI grading
 
-After a quiz, written answers and rubric items that cannot be checked automatically wait for the teacher. **Grade with AI** (on the quiz's live page, or on one student) grades them. It ticks the rubric items it thinks are met, or gives points if there is no rubric, with a reason for each one. Every AI grade is labeled, and you can change any of them.
+After a quiz, written answers and rubric items that cannot be checked automatically wait for the teacher. **Grade with AI** (on the Grade page, for one question or all of them, or on one student) grades them. It ticks the rubric items it thinks are met, or gives points if there is no rubric, with a reason for each one. An AI grade is a suggestion: it counts once the teacher saves it, as is or changed, so the teacher has the final say. Every AI grade stays labeled.
 
 There are two ways to use it:
 
