@@ -88,7 +88,16 @@ function cleanEd(e) {
 }
 
 // The modals a watch page can show as the student sees them (app/watch.js watchView), by their title's id.
-const MODALS = ['submit-title', 'turnin-title', 'exit-title', 'left-title', 'lock-title']; // lock-title: going on to the next locked part
+const MODALS = ['game-title', 'submit-title', 'turnin-title', 'exit-title', 'left-title', 'lock-title']; // lock-title: going on to the next locked part
+
+// Their snake board (student/snake.js state()): cells on its 16 by 11 grid
+const cell = (p) => (Array.isArray(p) && p.length === 2 && Number.isInteger(p[0]) && Number.isInteger(p[1]) && p[0] >= 0 && p[0] < 16 && p[1] >= 0 && p[1] < 11 ? [p[0], p[1]] : null);
+function cleanGame(g) {
+  if (!g || typeof g !== 'object' || !Array.isArray(g.b)) return null;
+  const b = g.b.slice(0, 176).map(cell);
+  if (!b.length || b.some((p) => !p)) return null;
+  return { b, f: cell(g.f) || b[0], s: ['run', 'over', 'paused', 'ready'].includes(g.s) ? g.s : 'ready', best: num(g.best, 0, 176) || 0 };
+}
 
 function cleanView(v) {
   if (!v || typeof v !== 'object') return null;
@@ -103,6 +112,7 @@ function cleanView(v) {
     w: num(v.w, 200, 8000) || 1280, h: num(v.h, 200, 8000) || 800,
     lang: T.LANGS.includes(v.lang) ? v.lang : null, nav: v.nav === true,
     modal: MODALS.includes(v.modal) ? v.modal : v.modal === true,
+    game: cleanGame(v.game),
   };
 }
 

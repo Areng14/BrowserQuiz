@@ -19,6 +19,7 @@ function entry(...kids) {
   return h('main', { class: 'screen center' }, h('div', { class: 'corner' }, themeButton()), ...kids);
 }
 
+const PIN_HERE = 'Join codes are letters. Your PIN goes on the next screen.';
 // code: from the address (?code=), as Safe Exam Browser opens it; joins straight away.
 function screenJoin(err, code) {
   const input = h('input', {
@@ -26,10 +27,13 @@ function screenJoin(err, code) {
     autocapitalize: 'characters',
   });
   // Cut to 6 after the spaces and dashes go, not before: a pasted " KTQXHM" or "KTQ-XHM" keeps its last letter
-  // (a maxlength would cut the paste first).
+  // (a maxlength would cut the paste first). Digits stay, so a PIN typed here shows as typed and gets
+  // the note below instead of losing its 0s and 1s (codes are letters, older ones also 2 to 9).
   input.addEventListener('input', () => {
-    const v = input.value.toUpperCase().replace(CODE_ALPHABET, '').slice(0, 6);
+    const v = input.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 6);
     if (v !== input.value) input.value = v;
+    if (/\d/.test(v)) msg.textContent = PIN_HERE;
+    else if (msg.textContent === PIN_HERE) msg.textContent = '';
   });
   const msg = h('p', { class: 'error', role: 'alert', text: err || '' });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Join' });
@@ -45,6 +49,7 @@ function screenJoin(err, code) {
   const gh = h('a', { class: 'site-link', href: 'https://github.com/Areng14/BrowserQuiz', target: '_blank', rel: 'noopener' }, ghIcon, 'GitHub');
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (/^\d+$|[01]/.test(input.value)) { msg.textContent = PIN_HERE; input.focus(); return; } // never in a code
     if (input.value.length !== 6) { msg.textContent = 'Join codes are 6 characters.'; input.focus(); return; }
     btn.disabled = true; btn.textContent = 'Joining…'; msg.textContent = '';
     try {
@@ -569,6 +574,9 @@ function currentView() {
     toast: toastNow(), fs: !!S.el.fsOverlay, dark: isDark(),
     save: S.saveState || null, phone: phoneSized(), tool: S.scratch ? S.scratch.tool : null,
   };
+  // Snake, while they wait for time to run out (nav.js openGame)
+  const game = S.el.wrap.querySelector('.game-modal .snake');
+  if (game && game.bqSnake) v.game = game.bqSnake.state();
   // The code editor: where it's scrolled, their cursor and selection
   if (S.editor) {
     const sel = S.editor.getSelection();

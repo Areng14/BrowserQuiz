@@ -7,7 +7,7 @@ import { partOf, restoreAnswers } from './answers.js';
 import { disposeEditor, finishPart, renderQuestion } from './quiz.js';
 import { renderScratch } from './scratch.js';
 import { addHighlight, marksIn, rangeAt } from './marks.js';
-import { openNavigator } from './nav.js';
+import { openGame, openNavigator } from './nav.js';
 import { hideFsOverlay, openExit, openSubmit, showFsOverlay, showLeftWarning, submittingOverlay } from './overlays.js';
 import { DONE, screenDone } from './done.js';
 
@@ -95,6 +95,7 @@ function watchView(v, answers, extra) {
   else if (padDraw) renderScratch();
   if (v && v.hl) watchHighlights(v.hl);
   if (v) watchModal(v.modal);
+  if (v && v.game) watchGame(v.game);
   if (v && v.fs && !S.el.fsOverlay) showFsOverlay();
   else if (v && !v.fs && S.el.fsOverlay) hideFsOverlay();
   if (v) watchToast(v.toast);
@@ -107,7 +108,7 @@ function watchView(v, answers, extra) {
     else if (!v.nav && open) open.remove();
   }
   const total = S.quiz.questions.length;
-  return { where: S.pausedAt ? 'Paused' : S.reviewOpen ? 'Check your work' : S.dirOpen ? (S.introOpen ? 'Directions' : partOf(S.idx).title) : `Question ${S.idx + 1} of ${total}` };
+  return { where: S.pausedAt ? 'Paused' : v && v.modal === 'game-title' ? 'Playing snake' : S.reviewOpen ? 'Check your work' : S.dirOpen ? (S.introOpen ? 'Directions' : partOf(S.idx).title) : `Question ${S.idx + 1} of ${total}` };
 }
 // Their highlights, put on the same text here
 function watchHighlights(hl) {
@@ -144,9 +145,14 @@ function watchEditor(ed) {
   const ids = model.deltaDecorations(S.watchDecs && S.watchDecs.model === model ? S.watchDecs.ids : [], marks);
   S.watchDecs = { model, ids };
 }
+// Their snake game, as it is on their board
+function watchGame(game) {
+  const board = S.el.wrap.querySelector('.game-modal .snake');
+  if (board && board.bqSnake) board.bqSnake.show(game);
+}
 // The dialog they have open, if it's one of these
 function watchModal(id) {
-  const show = { 'submit-title': openSubmit, 'turnin-title': submittingOverlay, 'exit-title': openExit, 'left-title': showLeftWarning, 'lock-title': finishPart };
+  const show = { 'game-title': () => openGame(true), 'submit-title': openSubmit, 'turnin-title': submittingOverlay, 'exit-title': openExit, 'left-title': showLeftWarning, 'lock-title': finishPart };
   const want = typeof id === 'string' && show[id] ? id : null;
   const open = S.el.wrap.querySelector('.modal-backdrop:not(.nav-pop)');
   const title = open && open.querySelector('[aria-labelledby]');

@@ -1,7 +1,10 @@
 // A game for the waiting room, while the teacher admits the class: a snake that's a linked list. Each
 // piece is a node pointing at the next; eating a node appends it at the tail. Arrow keys or WASD (swipe
 // on a touch screen); Space or Enter starts. Nothing goes to the server; the best length stays in this
-// browser. It stops by itself once it's off the page (the teacher admitted them).
+// browser. It stops by itself once it's off the page (the teacher admitted them), and pauses while
+// something covers it (a message from the teacher) or they're away from the page, until they press Resume.
+// BQ.snake({ watch: true }) is the teacher's Watch copy: no keys and no clock, it draws what show(state)
+// gives it (the student's state(), sent with their screen).
 (function () {
   'use strict';
   const BQ = (window.BQ = window.BQ || {});
@@ -15,7 +18,8 @@
   function readBest() { try { return Number(localStorage.getItem(BEST_KEY)) || 0; } catch (e) { return 0; } }
   function saveBest(n) { try { localStorage.setItem(BEST_KEY, String(n)); } catch (e) { /* only this game's best */ } }
 
-  BQ.snake = function snake() {
+  BQ.snake = function snake(opts) {
+    const mirror = !!(opts && opts.watch);
     const wrap = document.createElement('div');
     wrap.className = 'snake';
     const canvas = document.createElement('canvas');
@@ -35,7 +39,7 @@
 
     const ctx = canvas.getContext('2d');
     let body; // [[x, y]], head first
-    let dir; let next; let food; let running = false; let over = false; let best = readBest();
+    let dir; let next; let food; let running = false; let over = false; let paused = false; let best = mirror ? 0 : readBest();
     let last = 0; let acc = 0; let raf = 0;
 
     function size() {
@@ -58,9 +62,9 @@
     const speed = () => Math.max(65, 150 - (body.length - 3) * 4); // ms a step, faster as it grows
     function label() {
       score.textContent = `Length ${body.length}${best ? ` · Best ${best}` : ''}`;
-      canvas.setAttribute('aria-label', over ? `Game over, length ${body.length}` : `Snake, length ${body.length}`);
-      play.textContent = over ? 'Play again' : 'Play';
-      play.hidden = running;
+      canvas.setAttribute('aria-label', over ? `Game over, length ${body.length}` : paused ? `Paused, length ${body.length}` : `Snake, length ${body.length}`);
+      play.textContent = over ? 'Play again' : paused ? 'Resume' : 'Play';
+      play.hidden = running || mirror;
     }
 
     function step() {
@@ -110,12 +114,18 @@
       const [fx, fy] = mid(food);
       ctx.strokeStyle = c.good; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(fx, fy, CELL / 2 - 7, 0, Math.PI * 2); ctx.stroke();
+      if (paused) { // the board faded, with a pause mark in its corner
+        ctx.globalAlpha = 0.55; ctx.fillStyle = c.bgPage; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1;
+        ctx.fillStyle = c.ink2;
+        for (const x of [W - 30, W - 21]) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, 12, 6, 18, 2); else ctx.rect(x, 12, 6, 18); ctx.fill(); }
+      }
     }
 
     function loop(t) {
       raf = 0;
       if (!wrap.isConnected) { stop(); return; } // off the page: admitted
-      if (running && !document.hidden) {
+      if (running && away()) pause();
+      if (running) {
         acc += Math.min(250, t - (last || t));
         while (running && acc >= speed()) { acc -= speed(); step(); }
       }
@@ -123,10 +133,13 @@
       draw();
       if (running) raf = requestAnimationFrame(loop);
     }
+    // Covered by a message or a warning (holdFocus makes the rest inert), or the page out of sight
+    const away = () => document.hidden || !!wrap.closest('[inert]');
+    function pause() { running = false; paused = true; label(); }
     function start() {
-      if (running) return;
+      if (running || mirror || away()) return;
       if (over || !body) reset();
-      over = false; running = true; acc = 0; last = 0;
+      over = false; paused = false; running = true; acc = 0; last = 0;
       label();
       canvas.focus({ preventScroll: true });
       if (!raf) raf = requestAnimationFrame(loop);
@@ -147,18 +160,30 @@
       if ((k === ' ' || k === 'Enter') && !running && !own) { e.preventDefault(); start(); }
     }
     let touch = null;
-    canvas.addEventListener('touchstart', (e) => { const p = e.touches[0]; touch = [p.clientX, p.clientY]; if (!running) start(); }, { passive: true });
-    canvas.addEventListener('touchmove', (e) => {
-      if (!touch || !running) return;
-      const p = e.touches[0]; const dx = p.clientX - touch[0]; const dy = p.clientY - touch[1];
-      if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
-      turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
-      touch = [p.clientX, p.clientY];
-      e.preventDefault();
-    }, { passive: false });
-    canvas.addEventListener('click', () => { if (!running) start(); });
-    play.addEventListener('click', start);
-    window.addEventListener('keydown', onKey);
+    if (!mirror) {
+      canvas.addEventListener('touchstart', (e) => { const p = e.touches[0]; touch = [p.clientX, p.clientY]; if (!running) start(); }, { passive: true });
+      canvas.addEventListener('touchmove', (e) => {
+        if (!touch || !running) return;
+        const p = e.touches[0]; const dx = p.clientX - touch[0]; const dy = p.clientY - touch[1];
+        if (Math.max(Math.abs(dx), Math.abs(dy)) < 18) return;
+        turn(Math.abs(dx) > Math.abs(dy) ? [Math.sign(dx), 0] : [0, Math.sign(dy)]);
+        touch = [p.clientX, p.clientY];
+        e.preventDefault();
+      }, { passive: false });
+      canvas.addEventListener('click', () => { if (!running) start(); });
+      play.addEventListener('click', start);
+      window.addEventListener('keydown', onKey);
+    }
+    // For Watch: what's on the board now, and the copy there drawing it
+    const state = () => ({ b: body.map((p) => p.slice()), f: food.slice(), s: running ? 'run' : over ? 'over' : paused ? 'paused' : 'ready', best });
+    function show(st) {
+      if (!st || !Array.isArray(st.b) || !st.b.length) return;
+      body = st.b; food = st.f || food; best = st.best || 0;
+      running = st.s === 'run'; over = st.s === 'over'; paused = st.s === 'paused';
+      label();
+      draw();
+    }
+    wrap.bqSnake = { state, show };
     function stop() { running = false; if (raf) cancelAnimationFrame(raf); raf = 0; window.removeEventListener('keydown', onKey); }
 
     size();
@@ -166,7 +191,7 @@
     label();
     requestAnimationFrame(draw);
     // A theme switch while it's paused: redraw in the new colors (while running, the next frame does)
-    const recolor = () => { if (!wrap.isConnected) { themeWatch.disconnect(); darkQuery.removeEventListener('change', recolor); return; } if (!running) requestAnimationFrame(draw); };
+    const recolor = () => { if (!wrap.isConnected) { themeWatch.disconnect(); darkQuery.removeEventListener('change', recolor); return; } if (!running || mirror) requestAnimationFrame(draw); };
     const themeWatch = new MutationObserver(recolor);
     themeWatch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
     const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');

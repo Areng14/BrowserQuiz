@@ -65,8 +65,10 @@ function reviewView() {
 // Play snake's icon
 const gameIcon = () => icon('game', 18, { class: 'game-glyph' });
 // Done before time is up on a timed exam: snake (snake.js) in a dialog, while they wait. Still in the quiz.
-function openGame() {
-  if (S.done || !S.el || cfg.watch || !BQ.snake || (S.el.gameBtn && S.el.gameBtn.disabled) || S.el.wrap.querySelector('.modal-backdrop')) return;
+// mirror: the teacher's Watch copy of it (watch.js), drawn from what the student sends.
+function openGame(mirror = false) {
+  if (S.done || !S.el || !BQ.snake || S.el.wrap.querySelector('.modal-backdrop')) return;
+  if (!mirror && (cfg.watch || (S.el.gameBtn && S.el.gameBtn.disabled))) return;
   let backdrop;
   let release = null;
   const close = () => { backdrop.remove(); release(); };
@@ -74,7 +76,7 @@ function openGame() {
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal game-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'game-title' },
       h('div', { class: 'nav-head' }, h('h2', { id: 'game-title', text: 'Snake' }), x),
-      BQ.snake()));
+      BQ.snake({ watch: mirror })));
   S.el.wrap.append(backdrop);
   release = holdFocus(backdrop, close);
   const play = backdrop.querySelector('.snake button');
