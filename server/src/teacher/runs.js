@@ -320,8 +320,9 @@ module.exports = function runRoutes(r) {
       const body = await readJson(req, 1024);
       const mins = Math.round(Number(body.minutes));
       if (!(mins >= 1 && mins <= 120)) throw new HttpError(400, 'bad_request');
+      const lockIn = body.lockIn === true; // can't turn in until the new end (else: once the normal time is up)
       tx(() => {
-        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) addTime(store.getAttempt(row.id), mins, run);
+        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) addTime(store.getAttempt(row.id), mins, run, lockIn);
       });
     } else if (p.action === 'regrade-failed') {
       for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(run.id)) {

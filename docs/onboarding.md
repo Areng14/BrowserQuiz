@@ -91,11 +91,13 @@ The live page has one row per student, updated every couple of seconds. To get b
 - **The table.** Status, integrity, strikes, progress and time left. Scores show once you close an exam, or once someone turns in a practice quiz. The progress bar's color shows whether a student is working, reading or idle. Click a column title to sort by it (name, progress and so on).
 - **Watch.** Shows any student's quiz page, not their whole screen.
 - **Announce.** Pops up a message on everyone's screen. To message one student, use their row's ⋯.
-- **Add time.** For one student, use their row. For everyone, use the quiz's ⋯ menu.
+- **Add time.** For one student, use their row. For everyone, use the quiz's ⋯ menu. By default students can still turn in once the original time is up. Untick **Can turn in when the original time is up** to keep everyone in until the new end.
 - **Pause quiz** (the ‖ button beside **Announce**). Hides the questions and freezes the timer. Use it for breaks or emergencies.
 - **Close quiz.** Ends the quiz and turns in every student's work.
 
 **Integrity.** If a student leaves the quiz window during an exam, the attempt is flagged quietly. Students never find out. You see when they left and for how long. If they had a good reason, click **Un-invalidate** to undo it.
+
+A student who sat still for a minute or more before leaving (the screen locked or the computer went to sleep) isn't flagged. You get a notification instead (**Left after sitting idle**), and you decide.
 
 ## Grading the quiz
 

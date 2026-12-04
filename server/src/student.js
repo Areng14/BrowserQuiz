@@ -301,7 +301,7 @@ function takeLate(a, quiz, late, now, upTo = Infinity) {
     const ago = Math.round(agoMs / 1000);
     const d = eventDetail(a, quiz, e[0], e[1]);
     if (d === null) continue;
-    store.record(a, e[0], [d ? String(d).slice(0, 120) : null, `sent ${ago}s late`].filter(Boolean).join(', '), quiz, at);
+    store.record(a, e[0], [d ? String(d).slice(0, 120) : null, `sent ${ago}s late`].filter(Boolean).join(', '), quiz, at, e[3]);
   }
 }
 // Timed parts' ends for the page (its clock and when it moves on), or nothing.
@@ -629,7 +629,7 @@ module.exports = function studentRoutes(r) {
     if (store.watched(a) && Object.hasOwn(store.CLIENT_EVENTS, body.type)
       && (violation ? !a.away || violations(a.id) : allow(a.id, Date.now()))) {
       const detail = eventDetail(a, quiz, body.type, body.detail);
-      if (detail !== null) await txGroup(() => store.record(a, body.type, detail, quiz)); // with the others that came in together: one write to disk
+      if (detail !== null) await txGroup(() => store.record(a, body.type, detail, quiz, undefined, body.idle)); // with the others that came in together: one write to disk
     }
     json(res, 200, { ok: true });
   });
@@ -655,7 +655,7 @@ module.exports = function studentRoutes(r) {
         a.lastBeat = now;
         a.beatLost = false;
         if (body.focused === false || body.visible === false) {
-          if (!a.away) store.record(a, 'unfocused-beat', body.visible === false ? 'tab hidden' : 'window not focused', quiz);
+          if (!a.away) store.record(a, 'unfocused-beat', body.visible === false ? 'tab hidden' : 'window not focused', quiz, undefined, body.idleMs);
         } else {
           store.back(a, now);
         }
@@ -707,7 +707,7 @@ module.exports = function studentRoutes(r) {
       const paused = a.status === 'active' ? Pause.since(a, a.pausedAt) : 0;
       // a page that has the part it's on only as places (offline as it opened): its questions now
       const parts = body.wantParts && a.status === 'active' ? openParts(quiz, a) : undefined;
-      return { ok: true, now, deadline: a.deadline || null, partEnds: partEndsOut(quiz, a), done: a.status === 'submitted', ...(paused ? { paused } : {}), ...(held ? { held } : {}), ...(notice ? { notice } : {}), ...(note ? { note } : {}), ...(parts ? { parts } : {}), ...live };
+      return { ok: true, now, deadline: a.deadline || null, turnInAt: turnInAt(a) || null, partEnds: partEndsOut(quiz, a), done: a.status === 'submitted', ...(paused ? { paused } : {}), ...(held ? { held } : {}), ...(notice ? { notice } : {}), ...(note ? { note } : {}), ...(parts ? { parts } : {}), ...live };
     }));
   });
 

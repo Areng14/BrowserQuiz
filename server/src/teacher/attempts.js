@@ -68,7 +68,7 @@ module.exports = function attemptRoutes(r) {
         : a.deadline && a.submittedAt >= a.deadline - 1500 ? 'time' : 'submitted';
     }
     json(res, 200, {
-      name: student ? student.name : '?', runId: a.runId, status: a.status, integrity: a.integrity, now, ver, ended, submittedAt: a.submittedAt || null, deadline: a.deadline || null,
+      name: student ? student.name : '?', runId: a.runId, status: a.status, integrity: a.integrity, now, ver, ended, submittedAt: a.submittedAt || null, deadline: a.deadline || null, turnInAt: a.deadline ? Math.min(a.deadline, (a.layout && a.layout.turnInAt) || a.deadline) : null,
       partEnds: a.layout && Array.isArray(a.layout.partEnds) ? a.layout.partEnds : undefined,
       paused: a.status === 'active' ? Pause.since(a, run.paused_at) || undefined : undefined, // when their clock stopped
       timeLeft: a.status === 'active' && a.deadline ? Math.max(0, partEnd(a, Pause.clock(a, run.paused_at, now)) - Pause.clock(a, run.paused_at, now)) : null, // timed parts: the part's

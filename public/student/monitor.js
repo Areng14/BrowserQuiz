@@ -154,16 +154,19 @@
       else if (gpu && /SwiftShader|llvmpipe|softpipe|Software Rasterizer/i.test(gpu)) this.report('software-graphics', gpu.slice(0, 120));
     }
 
-    report(type, detail) {
+    // idle: for a leave, how long the page had gone without a key, click or mouse move (store.js record)
+    report(type, detail, idle) {
       if (!this.armed) return;
       const now = Date.now();
       if (now - (this.lastSent[type] || 0) < 500) return; // same event twice in 500ms is one report
       this.lastSent[type] = now;
       const d = detail == null ? undefined : String(detail);
-      Promise.resolve(this.api.event(type, d)).catch(() => {
-        if (this.late.length < 100) this.late.push([type, d || null, now]);
+      Promise.resolve(this.api.event(type, d, idle)).catch(() => {
+        if (this.late.length < 100) this.late.push(idle == null ? [type, d || null, now] : [type, d || null, now, idle]);
       });
     }
+
+    idleFor() { return Math.max(0, Date.now() - (this.lastActivityAt || Date.now())); }
 
     on(target, type, fn, options) {
       target.addEventListener(type, fn, options);
@@ -184,7 +187,7 @@
 
       this.on(window, 'blur', () => {
         if (!this.awaySince) this.awaySince = Date.now();
-        this.report('blur');
+        this.report('blur', null, this.idleFor());
       });
       this.on(window, 'focus', () => {
         if (this.awaySince) {
@@ -199,7 +202,7 @@
       this.on(document, 'visibilitychange', () => {
         if (document.hidden) {
           if (!this.awaySince) this.awaySince = Date.now();
-          this.report('hidden');
+          this.report('hidden', null, this.idleFor());
         } else {
           this.keepAwake(); // the browser drops the wake lock whenever the page is hidden
         }
@@ -210,7 +213,7 @@
         if (document.fullscreenElement) {
           if (o.onFullscreenBack) o.onFullscreenBack();
         } else {
-          this.report('fullscreen-exit');
+          this.report('fullscreen-exit', null, this.idleFor());
           if (o.onFullscreenLost) o.onFullscreenLost();
         }
       });
@@ -496,7 +499,7 @@
       }
       const sentAt = Date.now();
       const late = this.late.splice(0);
-      if (late.length) payload.late = late.map(([type, detail, t]) => [type, detail, sentAt - t]);
+      if (late.length) payload.late = late.map(([type, detail, t, idle]) => (idle == null ? [type, detail, sentAt - t] : [type, detail, sentAt - t, idle]));
       this.lateInFlight = late; // a turn-in meanwhile takes these too (takeLate)
       return Promise.resolve(this.api.beat(payload))
         .then((r) => {
@@ -592,7 +595,7 @@
       const now = Date.now();
       const items = (this.lateInFlight || []).concat(this.late.splice(0));
       this.lateInFlight = null; // so a heartbeat that fails after this doesn't queue them again
-      return items.slice(0, 100).map(([type, detail, t]) => [type, detail, now - t]);
+      return items.slice(0, 100).map(([type, detail, t, idle]) => (idle == null ? [type, detail, now - t] : [type, detail, now - t, idle]));
     }
 
     // Turning in: the edits the next heartbeat would have carried go with the submit instead, since a

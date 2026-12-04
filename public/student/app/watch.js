@@ -70,6 +70,7 @@ function watchView(v, answers, extra) {
     onThemeChange();
   }
   if (v && v.deadline !== undefined) S.deadline = v.deadline || 0; // extra time
+  if (v && v.turnInAt !== undefined) S.turnInAt = v.turnInAt || 0;
   if (v && v.paused !== undefined && (v.paused || 0) !== (S.pausedAt || 0)) { // the teacher paused the quiz, or went on
     if (!!v.paused !== !!S.pausedAt) redraw = true;
     S.pausedAt = v.paused || 0;

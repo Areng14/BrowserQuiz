@@ -93,6 +93,12 @@ const SEB_SOFT = new Set(['blur', 'hidden', 'unfocused-beat']);
 const MERGE_MS = 2000;
 const AWAY_LIMIT_MS = 10000; // away longer than this invalidates the attempt
 const SEB_AWAY_LIMIT_MS = 60000; // in Safe Exam Browser, where losing focus is usually SEB's own doing
+// Asleep, not gone: leaving after this long without a key, click or mouse move on the page is the screen
+// locking or the computer going to sleep, not a student switching windows (that takes a key or the mouse).
+// No strike and no invalidation for it: the teacher gets an idle-away flag and decides.
+const IDLE_LEAVE_MS = 60000;
+const IDLE_LEAVES = new Set(['blur', 'hidden', 'fullscreen-exit', 'unfocused-beat']);
+const mmss = (ms) => { const s = Math.round(ms / 1000); return s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}` : `${s}s`; };
 // A message from the teacher to everyone in a run: run id -> { id, text }. Kept in memory, so a restart drops it.
 const notices = new Map();
 // A message to one student: attempt id -> { id, text }. In memory, like notices.
@@ -138,7 +144,7 @@ function fromRow(r) {
     awayMs: r.away_ms || 0, awayMax: r.away_max || 0, restoreStrikes: r.restore_strikes, pinIp: open('pin_ip') || null,
     qTime: r.q_time ? JSON.parse(r.q_time) : {}, device: r.device || null, readyAt: r.ready_at || null, mark: r.mark ? open('mark') : null,
     // runtime only
-    awaySince: 0, away: false, burstStart: 0, beatLost: false, eventCount: null, warnWindow: new Map(), flagged: new Set(), viewQ: null, viewAt: 0,
+    awaySince: 0, away: false, awayIdle: false, burstStart: 0, beatLost: false, eventCount: null, warnWindow: new Map(), flagged: new Set(), viewQ: null, viewAt: 0,
   };
 }
 function getAttempt(id) {
@@ -211,7 +217,8 @@ function back(a, t) {
     a.awayMax = Math.max(a.awayMax || 0, ms);
     // Gone longer than a stray popup takes: cheating, whatever the grace strikes. Quietly, like any invalidation.
     // In Safe Exam Browser with our settings, only after longer (SEB_SOFT above).
-    if (ms > (a.lockedSeb ? SEB_AWAY_LIMIT_MS : AWAY_LIMIT_MS) && !a.practice && a.integrity === 'clean' && watched(a)) {
+    // (gone after sitting idle: the teacher was told, and decides)
+    if (ms > (a.lockedSeb ? SEB_AWAY_LIMIT_MS : AWAY_LIMIT_MS) && !a.awayIdle && !a.practice && a.integrity === 'clean' && watched(a)) {
       a.integrity = 'invalidated';
       a.reason = 'away-long';
       a.invalidatedAt = t;
@@ -220,6 +227,7 @@ function back(a, t) {
   }
   a.away = false;
   a.awaySince = 0;
+  a.awayIdle = false;
 }
 // Time away so far, counting an absence that is still going on.
 const awayNow = (a, now) => (a.status === 'active' && a.away && a.awaySince ? Math.max(0, now - a.awaySince) : 0);
@@ -231,7 +239,8 @@ const awayNow = (a, now) => (a.status === 'active' && a.away && a.awaySince ? Ma
 // Monitored: taking the quiz, or agreed and waiting in lockdown for the teacher to start it.
 const watched = (a) => a.status === 'active' || (!!a.readyAt && (a.status === 'waiting' || a.status === 'admitted'));
 
-function record(a, type, detail, quiz, at) {
+// idleMs: for a leave, how long the page had gone without input before it (the page says; IDLE_LEAVE_MS)
+function record(a, type, detail, quiz, at, idleMs) {
   let severity = (Object.hasOwn(CLIENT_EVENTS, type) && CLIENT_EVENTS[type]) || (Object.hasOwn(SERVER_EVENTS, type) && SERVER_EVENTS[type]);
   if (!severity) return;
   let soft = false;
@@ -247,6 +256,18 @@ function record(a, type, detail, quiz, at) {
   // shouldn't leave everyone with lost connections.
   if (a.pausedAt && t >= a.pausedAt && (severity !== 'info' || soft)) { severity = 'info'; soft = false; detail = [detail, 'while paused'].filter(Boolean).join(', '); }
   if (a.practice && severity !== 'info') return; // practice runs aren't monitored
+  const idle = Math.min(Number(idleMs) || 0, 86400000);
+  if (severity === 'violation' && a.status === 'active' && IDLE_LEAVES.has(type) && idle >= IDLE_LEAVE_MS) {
+    severity = 'info';
+    detail = [detail, `after ${mmss(idle)} idle`].filter(Boolean).join(', ');
+    if (!a.away) { // the first sign of it: one flag for the teacher, and the away clock runs without a strike
+      a.away = true;
+      a.awaySince = t;
+      a.awayIdle = true;
+      logEvent(a, 'idle-away', 'warning', `${mmss(idle)} idle`);
+      a.warnings++;
+    }
+  }
   if (soft && watched(a) && !a.away) { a.away = true; a.awaySince = t; } // the away clock, without a strike
   if (severity === 'warning') {
     const n = (a.warnWindow.get(type) || []).filter((t) => now - t < 60000);

@@ -87,9 +87,12 @@ function tokens(src, name) {
       if (m) {
         const w = m[0];
         const after = src.slice(i + w.length, i + w.length + 2);
+        // a name followed by "(" is a call or a definition, as the editor colors it (monaco-entry.js richer):
+        // a Capitalized one is a type (new Foo(), Counter(nums)), any other a function (def solve(, helper()
+        const call = /^\s*\(/.test(src.slice(i + w.length, i + w.length + 40));
         const cls = lang === 'rust' && /^![([{]/.test(after) ? 'sy-f' // a macro: println!(
           : l.control.has(w) ? 'sy-c' : l.kw.has(w) ? 'sy-k' : l.fn.has(w) ? 'sy-f'
-            : /^[A-Z]/.test(w) && lang !== 'python' ? 'sy-t' : 'sy-i';
+            : /^[A-Z]/.test(w) && (lang !== 'python' || call) ? 'sy-t' : call ? 'sy-f' : 'sy-i';
         hit = [cls, w];
       }
     }

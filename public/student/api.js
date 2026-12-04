@@ -77,7 +77,7 @@
     admitStatus: () => post('/api/admit-status'),
     ready: () => post('/api/ready'),
     start: (claim) => post('/api/start', claim ? { claim: true } : {}), // claim: this tab takes the quiz over
-    event: (type, detail) => post('/api/event', { type, detail }, true),
+    event: (type, detail, idle) => post('/api/event', idle == null ? { type, detail } : { type, detail, idle: Math.round(idle) }, true),
     beat: (payload) => post('/api/beat', payload),
     run: (body) => post('/api/run', body),
     // keepalive lets a submit survive the page closing, but browsers cap keepalive bodies at 64 KB, in

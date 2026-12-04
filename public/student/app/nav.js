@@ -155,7 +155,7 @@ function startTimer() {
     if (S.lockedIn && !locked && left > 0) {
       if (S.reviewOpen) reviewButtons();
       if (!cfg.watch) toast('You can turn in now.', 6000);
-    }
+    } else if (!S.lockedIn && locked && S.reviewOpen) reviewButtons(); // added time that keeps them in
     S.lockedIn = locked;
   };
   tick();

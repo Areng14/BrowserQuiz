@@ -117,14 +117,17 @@ async function showRun(runId) {
   function alertBox(msg) { detail.prepend(h('p', { class: 't-error', text: msg })); }
   // How much more time (for one student, or everyone still working): 5 minutes unless they say otherwise.
   // "10 min" counts as 10; anything else asks again, with what was typed still there.
-  async function askMinutes(title) {
+  // check: a checkbox under the minutes ({ label, checked }); then it resolves to { mins, checked }
+  async function askMinutes(title, check) {
     let value = '5';
     let text = null;
     for (;;) {
-      const v = await ask.ask({ title, text, label: 'Minutes', value, ok: 'Add time' });
-      if (v == null) return null;
+      const got = await ask.ask({ title, text, label: 'Minutes', value, ok: 'Add time', check });
+      if (got == null) return null;
+      const v = check ? got.value : got;
       const mins = Math.round(parseFloat(v));
-      if (mins >= 1 && mins <= 120) return mins;
+      if (mins >= 1 && mins <= 120) return check ? { mins, checked: got.checked } : mins;
+      if (check) check = { ...check, checked: got.checked };
       value = v;
       text = 'Add 1 to 120 minutes.';
     }
@@ -543,11 +546,12 @@ async function showRun(runId) {
       const a = s.attempt;
       if (!a) continue;
       const was = seen.get(a.id);
-      const now = { strikes: a.strikes || 0, bad: a.integrity === 'invalidated', checks: (a.checks || []).length };
+      const now = { strikes: a.strikes || 0, bad: a.integrity === 'invalidated', checks: (a.checks || []).length, idle: a.idle ? a.idle.n : 0 };
       seen.set(a.id, now);
       if (firstLook) continue; // what was already there when the page opened isn't news
       if (now.bad && !(was && was.bad)) toast(a.id, 'bad', `${s.name} was invalidated`, LABEL[a.reason] || a.reason || '');
       else if (was && now.strikes > was.strikes) toast(a.id, 'bad', `${s.name}: ${LABEL[a.lastStrike] || 'Left the quiz'}`, `Strike ${now.strikes}`);
+      if (now.idle > (was ? was.idle : 0)) toast(a.id, 'check', `${s.name}: ${LABEL['idle-away']}`, a.idle.detail || '');
       if (now.checks > (was ? was.checks : 0)) {
         const c = a.checks[a.checks.length - 1];
         toast(a.id, 'check', `${s.name}: check their computer`, checkWhy(c));
@@ -566,8 +570,12 @@ async function showRun(runId) {
   const runMenu = moreMenu('More for this quiz', 'run:more', () => [
     // a fire drill, the wifi down, a late start: everyone still working gets the same
     lastRun && lastRun.status === 'open' && lastRun.timeLimitMin ? { text: 'Add time for everyone', onclick: async () => {
-      const mins = await askMinutes('Add time for everyone');
-      if (mins) act(`/api/t/runs/${lastRun.id}/extend`, { minutes: mins });
+      // a quiz that can be turned in any time has nothing to keep them in for
+      const keep = lastRun.turnInEarly ? null : { label: 'Can turn in when the original time is up', checked: true };
+      const got = await askMinutes('Add time for everyone', keep);
+      if (!got) return;
+      if (keep) act(`/api/t/runs/${lastRun.id}/extend`, { minutes: got.mins, lockIn: !got.checked });
+      else act(`/api/t/runs/${lastRun.id}/extend`, { minutes: got });
     } } : null,
     lastRun && !aiWaiting && lastRun.byHand && (lastRun.status !== 'open' || lastRun.practice) ? { text: 'Grade by question', onclick: () => showGrade(runId) } : null,
     lockBtn, notifyBtn,

@@ -27,12 +27,19 @@ module.exports = function liveRoutes(r) {
     }
     // wrong student IDs typed for a name: a few are typos, many mean someone is guessing
     const wrongIds = new Map(q('SELECT student_id, n FROM failed_ids WHERE run_id = ? AND n > 0').all(run.id).map((x) => [x.student_id, x.n]));
+    // left after sitting idle (store.js IDLE_LEAVE_MS): no strike, so the teacher is told instead
+    const idles = new Map();
+    for (const e of q(`SELECT e.attempt_id, e.detail FROM events e JOIN attempts a ON a.id = e.attempt_id
+      WHERE a.run_id = ? AND a.archived = 0 AND e.type = 'idle-away' ORDER BY e.id`).all(run.id)) {
+      const n = idles.get(e.attempt_id);
+      idles.set(e.attempt_id, { n: (n ? n.n : 0) + 1, detail: P.openEvent(run.id, e.attempt_id, e.detail) });
+    }
     // what each student's latest strike was, for the teacher's notifications (dash/run.js notice)
     const lastStrike = new Map();
     for (const e of q(`SELECT e.attempt_id, e.type FROM events e JOIN attempts a ON a.id = e.attempt_id
       WHERE a.run_id = ? AND a.archived = 0 AND e.severity = 'violation' ORDER BY e.id`).all(run.id)) lastStrike.set(e.attempt_id, e.type);
     json(res, 200, {
-      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin,
+      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, turnInEarly: !!quiz.turnInEarly,
         timedParts: quiz.timedParts && !run.corrects ? quiz.sections.length : undefined, // how many timed parts
         byHand: quiz.questions.filter(handGraded).length, // questions graded by hand (grading by question)
         corrections: run.corrects ? { earnBack: run.earn_back, why: !!run.ask_why } : null,
@@ -44,6 +51,7 @@ module.exports = function liveRoutes(r) {
         if (wrongIds.has(s.id)) row.wrongIds = wrongIds.get(s.id);
         if (row.attempt && checks.has(row.attempt.id)) row.attempt.checks = checks.get(row.attempt.id);
         if (row.attempt && lastStrike.has(row.attempt.id)) row.attempt.lastStrike = lastStrike.get(row.attempt.id);
+        if (row.attempt && idles.has(row.attempt.id)) row.attempt.idle = idles.get(row.attempt.id);
         return row;
       }),
       ai: { on: !!aiKeyOf(me), job: aiJobs.get(run.id) || null },

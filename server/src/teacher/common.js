@@ -170,7 +170,9 @@ function activity(a, now) {
   return now - (a.activeAt || a.startedAt || 0) < 120000 ? 'reading' : 'idle';
 }
 // More time for one student: their clock, and with timed parts the part they're on and every one after it.
-function addTime(a, mins, run) {
+// lockIn: the time they can turn in from moves along too (Add time for everyone, "keep them in"); without it,
+// they can still turn in once the class's normal time is up.
+function addTime(a, mins, run, lockIn = false) {
   if (a.status !== 'active' || !a.deadline) return false;
   const now = Pause.clock(a, run.paused_at); // paused: their clock is held, so it's from where it stopped
   a.deadline = Math.max(a.deadline, now) + mins * 60000;
@@ -182,7 +184,8 @@ function addTime(a, mins, run) {
     a.layout.partEnds = ends.map((e, k) => (k < at ? e : (k === at ? Math.max(e, now) : e) + mins * 60000));
     a.deadline = a.layout.partEnds[a.layout.partEnds.length - 1];
   }
-  store.logEvent(a, 'extend', 'info', `+${mins} min`);
+  if (lockIn && a.layout && a.layout.turnInAt) a.layout.turnInAt = Math.max(a.layout.turnInAt, now) + mins * 60000;
+  store.logEvent(a, 'extend', 'info', `+${mins} min${lockIn ? ', kept in' : ''}`);
   store.save(a);
   return true;
 }

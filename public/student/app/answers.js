@@ -20,6 +20,7 @@ function onBeat(res, info) {
     if (S.deadline && res.deadline > S.deadline + 30000 && !resumed) toast('Your teacher gave you more time.', 6000);
     S.deadline = res.deadline;
   }
+  if (res && res.turnInAt !== undefined) S.turnInAt = res.turnInAt || 0; // added time can keep them in until its end
   if (res && res.partEnds) S.partEnds = res.partEnds; // added time moves the parts along too
   if (res && res.parts) takeParts(res.parts);
   if (res && res.done && !S.submitting) { sendLast(); return endQuiz('mine'); } // the teacher ended this student's quiz (or time ran out offline)
