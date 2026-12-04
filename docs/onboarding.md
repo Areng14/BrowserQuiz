@@ -105,12 +105,14 @@ A student who sat still for 2 minutes or more before leaving (the screen locked,
 
 Most questions grade themselves as soon as a student turns in. Only written answers and some rubric items wait for you.
 
+Once you close it, the quiz's page shows four steps along the top: **Quiz**, **Grade**, **Corrections** and **Scores**. The main button is always the next step.
+
 - **Auto grading.** Multiple choice, select-all, short answer, predict the output, trace tables, fill in the blanks, and code against the hidden tests.
 - **Grade with AI.** On the **Grade** page: grades one question's written answers, or all of them, with a reason for every grade. Each one counts once you save it, as is or changed.
 - **Grade by question.** Grade it yourself: one question across the whole class, with feedback for each student.
-- **Corrections.** Click **Corrections** to open a corrections quiz. Students join it and redo what they missed. It doesn't lock their computer, so they can search online or ask friends. If you ask what went wrong, a fix earns points back only when they say.
+- **Corrections.** Once everything is graded, click **Start corrections** (or **Start corrections now** under ⋯ before that). Students join with the same code and redo what they missed. The page then shows each student's quiz score, what they fixed, the points earned back and their total. It doesn't lock their computer, so they can search online or ask friends. If you ask what went wrong, a fix earns points back only when they say.
 - **Reports.** A class report (averages, the hardest questions, copied code, same wrong answers), a printable report per student, and **Download grades**, a spreadsheet for your gradebook.
-- **Release scores.** Once a quiz is closed, **Release scores** lets students see their own score: they type the join code and their PIN, and see their points and which questions they got right, never the answers. Corrections are counted in. **Hide scores** takes it back.
+- **Release scores.** Once a quiz is closed, **Release scores** lets students see their own score: they type the same join code and their PIN, and see their points and which questions they got right, never the answers. Corrections are counted in. **Hide scores** takes it back.
 - **Grades.** Every quiz a class took, side by side: each student's percent, their average, and the class's. Practice and open quizzes aren't in it, and corrections are counted in the exam's score. **Download grades** there gives the whole table as a spreadsheet. Every quiz you've given, practice and open ones too, is on **Recent**.
 - **Old results are deleted.** Your server keeps a quiz's results for a set time after it closes, 1 year unless your admin changed it. **Recent** shows the date for each quiz. A month before, your dashboard says which ones are going: download their grades first. Network addresses, activity logs and typing replays go sooner, after 90 days. Scores stay.
 

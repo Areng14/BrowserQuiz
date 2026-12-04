@@ -238,8 +238,11 @@ module.exports = function runRoutes(r) {
     const eb = Number(body.earnBack);
     if (body.earnBack != null && body.earnBack !== '' && !(Number.isFinite(eb) && eb >= 0 && eb <= 1)) throw new HttpError(400, 'bad_earn_back', 'Earn back is a percentage from 0 to 100.');
     const earnBack = body.earnBack == null || body.earnBack === '' ? 0.5 : Math.round(eb * 100) / 100;
+    if (q('SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ?').get(exam.id, me.id)) throw new HttpError(409, 'has_corrections', 'This quiz already has corrections.');
     const id = crypto.randomUUID();
-    const code = newJoinCode();
+    // the exam's code: students join corrections, and later see their scores, with the code they already have
+    // (codes are only unique among open runs, and the exam is closed; another open run could have drawn it)
+    const code = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open'").get(exam.code) ? newJoinCode() : exam.code;
     q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?)")
       .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0);
     q('UPDATE runs SET had_corrections = 1 WHERE id = ?').run(exam.id); // for good, even if they're deleted
@@ -278,7 +281,9 @@ module.exports = function runRoutes(r) {
     } else if (p.action === 'open') {
       // its corrections have shown the right answers: reopened, the exam could be taken with them
       if (run.had_corrections || q('SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ?').get(run.id, me.id)) throw new HttpError(409, 'has_corrections', "This quiz has corrections, so it can't reopen.");
-      q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0 WHERE id = ?").run(run.id);
+      // its code is free again once it closes (codes are unique among open runs): one that's taken gets a new one
+      const taken = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open' AND id != ?").get(run.code, run.id);
+      q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0, code = ? WHERE id = ?").run(taken ? newJoinCode() : run.code, run.id);
     } else if (p.action === 'release' || p.action === 'hide') {
       // Release scores: students sign in with the join code and their PIN and see their own score (student.js /api/scores)
       if (p.action === 'release' && (run.status !== 'closed' || run.mode === 'practice' || run.corrects)) throw new HttpError(409, 'not_closed', 'Close the quiz first.');

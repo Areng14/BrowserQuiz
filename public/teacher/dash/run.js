@@ -7,9 +7,11 @@ import { LIVE_SORT, beforeAdmit, browserName, correctionsDialog, drawTrail, gone
 import { aiDialog, checkWhy } from './ai.js';
 import { askEnd, endClock } from './endtime.js';
 import { POINTS_TIP, livePoints, showGrade } from './grade.js';
+import { CLOSED_COLS, CORR_COLS, FLOW_NUMS, FLOW_SORT, absentCell, corrCells, pageFor, phase, tableFor, toGradeCell, track } from './flow.js';
 
-async function showRun(runId) {
-  setHash('#run/' + encodeURIComponent(runId));
+// replace: in place of the page in the browser's history (an exam's page that's now its corrections')
+async function showRun(runId, replace) {
+  setHash('#run/' + encodeURIComponent(runId), replace);
   dash.menuOpen = false; // a menu left open on the page before went with it
   ++dash.navSeq;
   dash.selected = null;
@@ -29,6 +31,7 @@ async function showRun(runId) {
     "Every student's clock stops and the questions are hidden until you resume. Leaving the quiz while it's paused doesn't count.");
   const lockBtn = h('button', { class: 'btn', type: 'button' });
   const howTo = h('p', { class: 't-muted t-small' });
+  const steps = h('div', { class: 't-steps-host' }); // Quiz, Grade, Corrections, Scores (flow.js)
   // The join link: opening it joins with the code already in (the student app reads ?code=), to post in a
   // class's page or a chat. Not on localhost: students can't open that.
   let joinLink = '', copyReset = 0;
@@ -78,6 +81,16 @@ async function showRun(runId) {
     a.style.textDecoration = 'none';
   }
 
+  // Release (or hide) an exam's scores: from its page, or its corrections'. Asks first, saying who isn't graded yet.
+  async function releaseScores(run) {
+    const f = run.flow;
+    if (!f.released) {
+      const left = f.toGrade + (f.corr ? f.corr.toGrade : 0);
+      const text = `Students see their ${f.corr ? 'total' : 'score'} and which questions they got right when they join with this code.${left ? ` ${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading.` : ''}`;
+      if (!(await ask.confirm({ title: 'Release scores?', text, ok: 'Release' }))) return;
+    }
+    act(`/api/t/runs/${f.exam}/${f.released ? 'hide' : 'release'}`);
+  }
   // What the less obvious actions do (shown on hover, beside the menu)
   const LET_IN = "For 10 minutes, the student can sign in again on any computer and continue with the same answers and clock.";
   const INVALIDATE = "Their score counts as 0. They can keep working and aren't told. Un-invalidate restores the score.";
@@ -93,16 +106,21 @@ async function showRun(runId) {
     Status: "Ready means the student agreed to the rules and is waiting for you to start them. Check first means something about their sign-in looks off, written under it, so look before you start them. No signal means their computer stopped checking in.",
     Integrity: "Invalidated means the student left the quiz or you invalidated it, and Restored means you un-invalidated it. Otherwise it's Clean. Students aren't told.",
     Strikes: "The number of times the student left the quiz for another tab, window or app, and their total time away.",
+    'To grade': "Answers graded by hand, and AI suggestions you haven't saved yet.",
+    Fixed: "Questions they got more points on than in the quiz, out of the ones they lost points on.",
+    'Earned back': "Points their fixed answers won back. The total adds them to the quiz score.",
     Progress: "Questions answered out of the total. The bar is green if they answered in the last 30 seconds, blue while they're reading, and gray after 2 minutes idle.",
   };
   // Score only when there can be one: an open exam keeps scores from the teacher's screen (teacher/common.js
   // sealed), so not until it's closed; practice once someone has turned in
   let showScore = false;
-  const liveCols = () => (showScore ? LIVE_COLS : LIVE_COLS.filter((c) => c !== 'Score'));
-  const drawLiveHead = () => liveHead.replaceChildren(...sortHeads(liveCols(), LIVE_NUMS, dash.liveSort, (next) => {
+  // which columns: an open quiz's, a closed exam's, or corrections' (flow.js tableFor)
+  let table = 'live';
+  const liveCols = () => (table === 'corr' ? CORR_COLS : table === 'closed' ? CLOSED_COLS : showScore ? LIVE_COLS : LIVE_COLS.filter((c) => c !== 'Score'));
+  const drawLiveHead = () => liveHead.replaceChildren(...sortHeads(liveCols(), [...LIVE_NUMS, ...FLOW_NUMS], dash.liveSort, (next) => {
     dash.liveSort = next;
     drawLiveHead();
-    const b = liveHead.querySelector(`th:nth-child(${LIVE_COLS.indexOf((next || { by: '' }).by) + 1}) .t-sort`);
+    const b = liveHead.querySelector(`th:nth-child(${liveCols().indexOf((next || { by: '' }).by) + 1}) .t-sort`);
     (b || liveHead.querySelector('.t-sort')).focus();
     refresh();
   }, LIVE_TIPS), actionsHead());
@@ -172,9 +190,16 @@ async function showRun(runId) {
       return false;
     }
     const run = data.run;
+    // an exam with corrections: its page is theirs, on the same code (flow.js)
+    // (in place of it in the history, so Back doesn't land on the exam and come straight back)
+    if (pageFor(run) !== runId) { if (tbody.isConnected) showRun(pageFor(run), true); return false; }
     lastRun = run;
     const scores = run.status !== 'open' || (run.practice && data.students.some((x) => x.attempt && x.attempt.status === 'submitted'));
-    if (scores !== showScore) { showScore = scores; drawLiveHead(); }
+    const nextTable = tableFor(run);
+    if (scores !== showScore || nextTable !== table) { showScore = scores; table = nextTable; drawLiveHead(); }
+    const ph = run.flow ? phase(run.flow) : -1;
+    const tr = run.flow ? track(run.flow) : null;
+    if ((tr ? tr.outerHTML : '') !== steps.innerHTML) steps.replaceChildren(tr || ''); // redrawn only when it changes
     // paused: the bar, and every row still working says so
     const paused = run.status === 'open' && run.pausedMs != null;
     if (pausedBar.hidden === paused) {
@@ -186,8 +211,8 @@ async function showRun(runId) {
     if (paused) { pausedFor.dataset.tick = 'since'; pausedFor.dataset.at = String(Date.now() - run.pausedMs); pausedFor.textContent = mmss(run.pausedMs); } else delete pausedFor.dataset.tick;
     for (const x of data.students) if (x.attempt && x.attempt.status === 'active') x.attempt.paused = paused;
     notice(data.students);
-    // on the row: Announce while it's open; Corrections once an exam is closed (just once)
-    corrHost.hidden = corrBtn.hidden = run.practice || !!run.corrections || run.status === 'open';
+    // on the row: Announce while it's open; Start corrections once the exam is graded (or from ⋯ before that)
+    corrHost.hidden = corrBtn.hidden = ph !== 2;
     msgBtn.hidden = run.status !== 'open';
     code.textContent = run.code;
     document.title = `${run.code} - ${run.title} - BrowserQuiz`;
@@ -210,7 +235,7 @@ async function showRun(runId) {
     // Grade: shown while there's something waiting for the teacher
     aiWaiting = data.students.reduce((n, x) => n + (x.attempt && x.attempt.status === 'submitted' ? x.attempt.review || 0 : 0), 0);
     gradeBtn.hidden = !aiWaiting;
-    labeled(gradeBtn, 'check', `Grade ${plural(aiWaiting, 'answer')}`);
+    labeled(gradeBtn, 'check', run.corrections ? `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}` : `Grade ${plural(aiWaiting, 'answer')}`);
     const job = data.ai && data.ai.job;
     if (job && !job.running) {
       aiMsg.hidden = false;
@@ -228,14 +253,18 @@ async function showRun(runId) {
     }
     title.textContent = run.title;
     code.setAttribute('aria-label', `Join code ${run.code}. Show it big`);
+    // with steps (flow.js), open or closed is theirs to say
+    const says = [run.flow ? '' : run.status === 'open' ? 'Open' : 'Closed', run.practice && !run.corrections ? 'practice' : '', run.status === 'open' && run.ipLock ? 'only your network' : '', run.status === 'open' && run.seb ? 'Safe Exam Browser only' : ''].filter(Boolean); // the lock and SEB are for taking it, not for released scores
+    const how = says.length ? ` ${says[0][0].toUpperCase()}${says.join(', ').slice(1)}.` : '';
     meta.textContent = run.corrections
-      // each student has their own questions and no clock, so just what it is and what it's worth
-      ? `Corrections, ${run.status === 'open' ? 'open' : 'closed'}. Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.`
-      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}. ${run.status === 'open' ? 'Open' : 'Closed'}${run.practice ? ', practice' : ''}${run.status === 'open' && run.ipLock ? ', only your network' : ''}${run.status === 'open' && run.seb ? ', Safe Exam Browser only' : ''}.`; // the lock and SEB are for taking it, not for released scores
+      // each student has their own questions and no clock, so just what it's worth
+      ? `Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.${run.flow ? '' : ` Corrections, ${run.status === 'open' ? 'open' : 'closed'}.`}`
+      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}.${how}`;
+    const released = run.flow ? run.flow.released : run.released;
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
     // Closed: the code only shows released scores, in any browser (student.js /api/join), else nothing
-    howTo.textContent = run.status !== 'open' ? (run.released ? `Scores at ${joinAt}` : '')
+    howTo.textContent = run.status !== 'open' ? (released ? `Scores at ${joinAt}` : '')
       : run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
     howTo.hidden = !howTo.textContent;
     joinLink = run.joinUrl ? `${run.joinUrl}/?code=${encodeURIComponent(run.code)}` : '';
@@ -243,24 +272,26 @@ async function showRun(runId) {
     quitPw.hidden = !run.sebQuit || run.released; // kept after it closes, for a laptop stuck in SEB, until scores are out
     if (run.sebQuit && !quitPw.childNodes.length) quitPw.append('SEB quit password: ', h('code', { class: 't-temp t-reveal', tabindex: '0', title: 'Hover to show', text: run.sebQuit }));
     if (run.sebFile && !sebParts) sebParts = sebButtons(run.code, run.joinUrl);
-    labeled(toggle, run.status === 'open' ? 'stop' : 'reopen', run.status === 'open' ? 'Close quiz' : 'Reopen quiz');
+    const what = run.corrections ? 'corrections' : 'quiz';
+    labeled(toggle, run.status === 'open' ? 'stop' : 'reopen', run.status === 'open' ? `Close ${what}` : `Reopen ${what}`);
     toggle.classList.toggle('outline-danger', run.status === 'open'); // closing turns everyone in: red, like its confirm
+    const hadFocus = document.activeElement === toggle;
+    toggle.hidden = run.status !== 'open' && !!run.flow; // with steps, Reopen is under ⋯: the next step is what's on the row
     pauseBtn.hidden = run.status !== 'open' || run.pausedMs != null;
     toggle.onclick = async () => {
-      if (run.status === 'open' && !(await ask.confirm({ title: 'Close the quiz?', text: 'Anyone still working gets turned in.', ok: 'Close quiz', danger: true }))) return;
+      if (run.status === 'open' && !(await ask.confirm({ title: `Close the ${what}?`, text: run.corrections ? 'Anyone still fixing answers gets turned in.' : 'Anyone still working gets turned in.', ok: `Close ${what}`, danger: true }))) return;
       act(`/api/t/runs/${runId}/${run.status === 'open' ? 'close' : 'open'}`);
     };
-    releaseBtn.hidden = run.status === 'open' || run.practice || !!run.corrections;
+    // Release scores: the exam's, also from its corrections' page (a student's score then counts what they earned back)
+    releaseBtn.hidden = ![2, 4, 5].includes(ph);
     if (!releaseBtn.hidden) {
-      labeled(releaseBtn, run.released ? 'eye-off' : 'eye', run.released ? 'Hide scores' : 'Release scores');
-      releaseBtn.classList.toggle('primary', !run.released);
-      const grading = count((a) => a.status === 'submitted' && (a.score == null || a.pending || a.failed || a.review));
-      releaseBtn.onclick = async () => {
-        if (!run.released && !(await ask.confirm({ title: 'Release scores?', text: `Students see their score and which questions they got right.${grading ? ` ${plural(grading, 'student')} still ${grading === 1 ? 'needs' : 'need'} grading.` : ''}`, ok: 'Release' }))) return;
-        act(`/api/t/runs/${runId}/${run.released ? 'hide' : 'release'}`);
-      };
+      labeled(releaseBtn, released ? 'eye-off' : 'eye', released ? 'Hide scores' : 'Release scores');
+      releaseBtn.classList.toggle('primary', ph === 4 && !aiWaiting);
+      releaseBtn.onclick = () => releaseScores(run);
     }
-    if (run.released && !run.corrections && run.status !== 'open') meta.append(releasedNote);
+    // Close quiz just went (closed, with steps): keyboard focus goes on to the next step's button, not lost
+    if (hadFocus && toggle.hidden) ([gradeBtn, corrBtn, releaseBtn].find((b) => !b.hidden) || runMenu[0]).focus({ preventScroll: true });
+    if (run.released && !run.flow && run.status !== 'open') meta.append(releasedNote);
     lockBtn.textContent = run.ipLock ? 'Network lock: on' : 'Network lock: off';
     lockBtn.dataset.tip = run.ipLock ? "Only students on your network, or on a network a student has already used in this quiz, can join."
       : "Students can join from any network. Turning the lock on limits joining to your network and the networks students have already used in this quiz.";
@@ -270,7 +301,7 @@ async function showRun(runId) {
       h('button', { class: 'btn small', type: 'button', text: 'Retry now', onclick: () => act(`/api/t/runs/${runId}/regrade-failed`) })) : '');
     const order = (s) => (s.attempt ? (s.attempt.integrity === 'invalidated' || s.attempt.leftAgain ? 0 : s.attempt.status === 'waiting' ? 1 : 2) : 3);
     // the teacher's sort (a column header); it opens on Status: flagged first, then waiting, then everyone else
-    const rows = sortRows(data.students.slice().sort((x, y) => order(x) - order(y) || x.name.localeCompare(y.name)), dash.liveSort, LIVE_SORT, (s) => s.name);
+    const rows = sortRows(data.students.slice().sort((x, y) => order(x) - order(y) || x.name.localeCompare(y.name)), dash.liveSort, Object.assign({}, LIVE_SORT, FLOW_SORT), (s) => s.name);
     const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
     // not while a menu is open, or a row's tip is being read (a redraw would take it away)
     const reading = !!tbody.querySelector('.t-tip-host:hover, .t-tip-host:focus-within');
@@ -313,19 +344,20 @@ async function showRun(runId) {
         if (a.pending) score += ' (grading)';
         else if (a.failed) score += ' (grading failed)';
         else if (a.review) score += ' (needs review)';
-        if (a.corrections) score += `, total ${a.corrections.final} / ${a.corrections.max}`; // exam, plus what corrections earned back
+        if (a.corrections && table !== 'corr') score += `, total ${a.corrections.final} / ${a.corrections.max}`; // exam, plus what corrections earned back
       }
       const open = () => { dash.selected = a.id; lastDetail = ''; showDetail(a.id); refresh(); };
       return h('tr', { class: dash.selected === (a && a.id) ? 'sel' : null, onclick: a ? (e) => { if (!e.target.closest('a, button, input') && phone()) open(); } : null },
         h('td', { role: 'rowheader', class: 't-rowhead t-name' }, a ? h('button', { class: 't-link', type: 'button', text: s.name, title: s.name, 'data-key': `${a.id}:name`, 'aria-expanded': String(dash.selected === a.id), onclick: open }) : h('span', { title: s.name, text: s.name })),
-        statusCell(s), integrityCell(a),
-        strikesCell(a),
-        progressCell(a),
+        a || table === 'live' ? statusCell(s) : absentCell(s, table),
+        ...(table === 'corr' ? corrCells(s) : [integrityCell(a), strikesCell(a)]),
+        table === 'live' ? progressCell(a) : null,
         // extra time (the class's settings) shows next to the clock, and on it in words for screen readers
-        h('td', { class: 'num', 'data-label': 'Time left', title: s.timeX && !(a && a.status === 'submitted') ? `${s.timeX}× time` : null },
+        table === 'live' ? h('td', { class: 'num', 'data-label': 'Time left', title: s.timeX && !(a && a.status === 'submitted') ? `${s.timeX}× time` : null },
           h('span', Object.assign({ text: a && a.timeLeft != null ? mmss(a.timeLeft) : '' }, a && a.timeLeft != null && a.status === 'active' && !a.paused ? ticks('left', a.timeLeft) : {})),
-          s.timeX && !(a && a.status === 'submitted') ? h('span', { class: 't-muted t-xtime', text: ` ${s.timeX}×`, 'aria-label': `, ${s.timeX} times the time` }) : null),
-        showScore ? h('td', { class: 'num' + (a && (a.failed || a.review) ? ' st-waiting' : ''), 'data-label': 'Score', text: score }) : null,
+          s.timeX && !(a && a.status === 'submitted') ? h('span', { class: 't-muted t-xtime', text: ` ${s.timeX}×`, 'aria-label': `, ${s.timeX} times the time` }) : null) : null,
+        table === 'closed' ? toGradeCell(a) : null,
+        table !== 'corr' && showScore ? h('td', { class: 'num' + (a && (a.failed || a.review) ? ' st-waiting' : ''), 'data-label': 'Score', text: score }) : null,
         actions);
     }));
     // Keep keyboard focus on the same button after the redraw, without scrolling the page back to it. If
@@ -484,7 +516,7 @@ async function showRun(runId) {
       pointsRow);
   }
 
-  const corrBtn = labeled(h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => correctionsDialog(runId, lastRun) }), 'pencil', 'Corrections');
+  const corrBtn = labeled(h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => correctionsDialog(runId, lastRun) }), 'pencil', 'Start corrections');
   const corrHost = tip(h('span', { class: 't-tip-host' }, corrBtn), corrBtn, "Students redo the questions they lost points on, without lockdown. Each fixed answer earns back part of the points it lost.");
 
   // Notifications: a strike, an invalidation, or a sign-in to look at, as it happens. On this page always
@@ -588,6 +620,19 @@ async function showRun(runId) {
     } } : null,
     lastRun && lastRun.status === 'open' && lastRun.endAt ? { text: 'Remove end time', onclick: () => act(`/api/t/runs/${lastRun.id}/end`, { at: null }) } : null,
     lastRun && !aiWaiting && lastRun.byHand && (lastRun.status !== 'open' || lastRun.practice) ? { text: 'Grade by question', onclick: () => showGrade(runId) } : null,
+    // the steps (flow.js) that aren't next: skipping ahead, going back, and the exam's grading from corrections
+    ...(() => {
+      const f = lastRun && lastRun.flow;
+      if (!f) return [];
+      const ph = phase(f);
+      return [
+        ph === 1 ? { text: 'Start corrections now', onclick: () => correctionsDialog(runId, lastRun) } : null,
+        ph === 1 ? { text: 'Release scores now', onclick: () => releaseScores(lastRun) } : null,
+        lastRun.corrections && f.toGrade ? { text: 'Grade the quiz', onclick: () => showGrade(f.exam) } : null,
+        lastRun.status === 'closed' && !f.corr && !f.had ? { text: 'Reopen quiz', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
+        lastRun.status === 'closed' && lastRun.corrections ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
+      ];
+    })(),
     lockBtn, notifyBtn,
     ...(lastRun && lastRun.sebFile && lastRun.status === 'open' && sebParts ? sebParts : []),
     // results (export, class report) once an exam is closed: while it's open it's proctoring only
@@ -600,8 +645,8 @@ async function showRun(runId) {
       pausedBar,
       h('section', { class: 't-section' },
         h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
-        h('div', { class: 't-joinline' }, howTo, copyLink), quitPw,
-        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, msgBtn, pauseBtn, releaseBtn, corrHost, toggle, runMenu), aiMsg,
+        h('div', { class: 't-joinline' }, howTo, copyLink), quitPw, steps,
+        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
         failedBox, summary, toasts),
       h('div', { class: 't-livegrid' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
         h('thead', {}, liveHead),

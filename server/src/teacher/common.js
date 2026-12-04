@@ -205,7 +205,8 @@ function partEnd(a, now) {
 function liveRow(student, a, quiz, run) {
   const clk = a ? Pause.clock(a, run.paused_at) : 0; // their clock: held while the quiz is paused
   const timeX = student.time_x && student.time_x !== 1 ? student.time_x : undefined; // extra time
-  if (!a) return { rosterId: student.id, name: student.name, timeX, attempt: null };
+  // corrections: a student who hasn't joined still has an exam score, and maybe something to fix
+  if (!a) return { rosterId: student.id, name: student.name, timeX, attempt: null, corrections: run && run.corrects ? C.standingBefore(quiz, run, student.id) || undefined : undefined };
   const t = totals(a.result, quiz, a.answers, a.layout);
   // Corrections start with the exam's answers filled in: there, a question counts once it's been changed.
   const start = a.layout && a.layout.startAnswers;
@@ -239,7 +240,7 @@ function liveRow(student, a, quiz, run) {
       score: t && !sealed(run) ? (a.integrity === 'invalidated' ? 0 : t.score) : null, rawScore: t && !sealed(run) ? t.score : null, max: t && !sealed(run) ? t.max : null,
       pending: t && !sealed(run) ? t.pending : 0, failed: t && !sealed(run) ? t.failed : 0, review: t && !sealed(run) ? t.review : 0,
       // corrections: the exam score, what corrections add, and the total (the teacher's view only)
-      corrections: run && run.corrects && a.status === 'submitted' ? C.standing(quiz, run, a) : undefined,
+      corrections: run && run.corrects ? C.standing(quiz, run, a) || undefined : undefined,
     },
   };
 }

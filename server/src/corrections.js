@@ -71,15 +71,42 @@ function earned(quiz, corr, earnBack) {
   return Math.round(earnBack * gain * 100) / 100;
 }
 
-// The teacher's view of a corrections attempt: the exam score, what corrections add, and the total.
+// How many of a corrections attempt's questions came out better than on the exam (once it's turned in), and
+// with what went wrong written, when asked.
+function fixedCount(quiz, corr) {
+  if (!corr || !corr.result || !corr.layout || !corr.layout.fix) return null;
+  let n = 0;
+  for (const [id, f] of Object.entries(corr.layout.fix)) {
+    const qq = quiz.questions.find((x) => x.id === id);
+    if (!qq || (corr.layout.why && !hasWhy(corr.answers, id))) continue; // as earned: no reason given, not a fix
+    const sc = questionScore(qq, corr.result, corr.answers);
+    if (sc.state === 'done' && (sc.points / qq.points) * f.max > f.old) n++;
+  }
+  return n;
+}
+
+// The teacher's view of a corrections attempt: the exam score, what corrections add, and the total, and how
+// many questions they had to fix (of) and fixed (fixed: once turned in). An invalidated exam counts as 0.
 function standing(quiz, run, corr) {
   const exam = corr && corr.layout && corr.layout.exam ? store.getAttempt(corr.layout.exam) : null;
   const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
   if (!t) return null;
   const invalid = exam.integrity === 'invalidated';
   const base = invalid ? 0 : t.score;
-  const bonus = invalid ? 0 : earned(quiz, corr, run.earn_back);
-  return { exam: base, bonus, final: Math.min(t.max, Math.round((base + bonus) * 100) / 100), max: t.max };
+  const bonus = invalid || corr.status !== 'submitted' ? 0 : earned(quiz, corr, run.earn_back);
+  return { exam: base, bonus, final: Math.min(t.max, Math.round((base + bonus) * 100) / 100), max: t.max,
+    of: corr.layout.fix ? Object.keys(corr.layout.fix).length : 0, fixed: corr.status === 'submitted' ? fixedCount(quiz, corr) : null };
 }
 
-module.exports = { examAttemptFor, plan, preview, earned, standing };
+// The same for a student who hasn't started corrections: their exam score and how much there is to fix.
+// null when they didn't turn in the exam.
+function standingBefore(quiz, run, studentId) {
+  const exam = examAttemptFor(run, studentId);
+  const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
+  if (!t) return null;
+  const base = exam.integrity === 'invalidated' ? 0 : t.score;
+  const p = plan(quiz, exam, false);
+  return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null };
+}
+
+module.exports = { examAttemptFor, plan, preview, earned, standing, standingBefore };

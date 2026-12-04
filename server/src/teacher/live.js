@@ -11,6 +11,31 @@ const { aiJobs, aiKeyOf, getRun, joinOrigin, liveRow, notWhileOpen, requireTeach
 const { handGraded, rosterStudentsForRun } = require('./library');
 const { isSuggested } = require('../aigrade');
 
+// Answers in a run's turned-in attempts still waiting for the teacher (graded by hand, or an AI suggestion).
+function waitingIn(runId, quiz) {
+  let n = 0;
+  for (const x of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(runId)) {
+    const a = store.getAttempt(x.id);
+    const t = a && totals(a.result, quiz, a.answers, a.layout);
+    if (t) n += t.pending + t.review;
+  }
+  return n;
+}
+
+// Where an exam is in its steps, Quiz, Grade, Corrections and Scores, from its page or its corrections' (they
+// share the join code and the page: dash/flow.js). null for practice, or corrections whose exam was deleted.
+function flowOf(me, run, quiz, waiting) {
+  if (run.mode === 'practice' && !run.corrects) return null;
+  const exam = run.corrects ? q('SELECT id, status, released FROM runs WHERE id = ? AND owner_id = ?').get(run.corrects, me.id) : run;
+  if (!exam) return null;
+  const corr = run.corrects ? run : q('SELECT id, status FROM runs WHERE corrects = ? AND owner_id = ? ORDER BY created_at DESC').get(exam.id, me.id);
+  return {
+    exam: exam.id, quiz: exam.status, released: exam.released > 1, had: !!exam.had_corrections, // had: can't reopen
+    toGrade: run.corrects ? (exam.status === 'open' ? 0 : waitingIn(exam.id, quiz)) : waiting, // the exam's
+    corr: corr ? { id: corr.id, status: corr.status, toGrade: run.corrects ? waiting : 0 } : null,
+  };
+}
+
 module.exports = function liveRoutes(r) {
   r.get('/api/t/runs/:id/live', (req, res, p) => {
     const me = requireTeacher(req);
@@ -39,14 +64,15 @@ module.exports = function liveRoutes(r) {
     const lastStrike = new Map();
     for (const e of q(`SELECT e.attempt_id, e.type FROM events e JOIN attempts a ON a.id = e.attempt_id
       WHERE a.run_id = ? AND a.archived = 0 AND e.severity = 'violation' ORDER BY e.id`).all(run.id)) lastStrike.set(e.attempt_id, e.type);
+    // an exam's or corrections' answers still waiting for the teacher (corrections plans leave the exam's out)
+    const waiting = run.mode !== 'practice' || run.corrects ? roster.reduce((n, s) => { const a = byStudent.get(s.id); const t = a && a.status === 'submitted' ? totals(a.result, quiz, a.answers, a.layout) : null; return n + (t ? t.pending + t.review : 0); }, 0) : 0;
     json(res, 200, {
       run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, endAt: run.end_at || null, turnInEarly: !!quiz.turnInEarly,
         timedParts: quiz.timedParts && !run.corrects ? quiz.sections.length : undefined, // how many timed parts
         byHand: quiz.questions.filter(handGraded).length, // questions graded by hand (grading by question)
         corrections: run.corrects ? { earnBack: run.earn_back, why: !!run.ask_why } : null,
         joinUrl: joinOrigin(req), // where students go (not localhost)
-        // an exam's answers still waiting for the teacher: corrections leave those out
-        waiting: !run.corrects && run.mode !== 'practice' ? roster.reduce((n, s) => { const a = byStudent.get(s.id); const t = a && a.status === 'submitted' ? totals(a.result, quiz, a.answers, a.layout) : null; return n + (t ? t.pending + t.review : 0); }, 0) : 0 },
+        waiting, flow: flowOf(me, run, quiz, waiting) },
       students: roster.map((s) => {
         const row = liveRow(s, byStudent.get(s.id), quiz, run);
         if (wrongIds.has(s.id)) row.wrongIds = wrongIds.get(s.id);

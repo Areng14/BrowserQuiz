@@ -14,12 +14,14 @@ import { setHash, shell } from './home.js';
 const QTYPE = { single: 'Multiple choice', multi: 'Select-all', text: 'Short answer', math: 'Math', graph: 'Graph', output: 'Predict the output', trace: 'Trace table', fill: 'Fill in the blanks', essay: 'Written answer', code: 'Code' };
 // Names hidden (Settings, on unless turned off): Student 1, 2, ... instead
 const hidden = () => !(dash.who && dash.who.hideNames === false);
+// the sidebar as on the quiz's own page (run.js), so going to grade and back doesn't move it
+const tabOf = (runId) => (dash.openRuns && dash.openRuns.some((r) => r.id === runId) ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give');
 async function showGrade(runId, qid, opts) {
   const o = opts || {};
   const seq = ++dash.navSeq;
   let data;
   try { data = await api(`/api/t/runs/${encodeURIComponent(runId)}/grade${qid ? `?q=${encodeURIComponent(qid)}` : ''}`); } catch (e) {
-    if (e.message !== 'login') mount(shell('grades', h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
+    if (e.message !== 'login') mount(shell(tabOf(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
     return;
   }
   if (seq !== dash.navSeq) return;
@@ -30,7 +32,7 @@ async function showGrade(runId, qid, opts) {
   document.title = `Grade - ${data.run.title} - BrowserQuiz`;
   const back = h('a', { class: 't-link t-back', href: '#run/' + encodeURIComponent(runId) }, icon(ICONS.back, 16), data.run.title);
   if (!q) {
-    mount(shell('grades', h('section', { class: 't-section' }, back, h('h1', { text: 'Grade' }), h('p', { class: 't-muted', text: 'Nothing here is graded by hand.' }))));
+    mount(shell(tabOf(runId), h('section', { class: 't-section' }, back, h('h1', { text: 'Grade' }), h('p', { class: 't-muted', text: 'Nothing here is graded by hand.' }))));
     return;
   }
   // Save and next on this question's last answer to grade: on to the next question that has some
@@ -90,7 +92,10 @@ async function showGrade(runId, qid, opts) {
       aiBtn.addEventListener('click', q.toAi ? thisOne : all);
     }
   }
-  if (o.note) aiMsg.textContent = o.note;
+  // the last one just saved: say so, and Enter goes back to the quiz's page for the next step
+  const allDone = o.after && !qs.some((x) => x.toGrade) && !(job && job.running);
+  if (allDone) aiMsg.textContent = 'All answers are graded.';
+  else if (o.note) aiMsg.textContent = o.note;
   else if (o.aiEnded && job && !job.running) {
     aiMsg.textContent = `AI graded ${plural(job.graded, 'answer')}${job.failed ? `; ${job.failed} didn't work: ${job.errors.join(' ')}` : '.'}${job.graded ? ' Save each one to count it.' : ''}`;
     if (job.failed) aiMsg.className = 't-small t-error';
@@ -106,7 +111,7 @@ async function showGrade(runId, qid, opts) {
   const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
   // the question, once, above everyone's answers (with random values, the one this student got)
   const ask = cur && window.BQReport ? h('div', { class: 't-answers r-view t-gq-ask' }, window.BQReport.question(data.quiz, cur.rq, q.n - 1, { teacher: true, part: 'prompt' })) : null;
-  mount(shell('grades', h('section', { class: 't-section t-gq-page' },
+  mount(shell(tabOf(runId), h('section', { class: 't-section t-gq-page' },
     back,
     h('div', { class: 't-gq-bar' }, h('h1', { text: 'Grade' }), aiBtn),
     h('div', { class: 't-gq-qnav' }, prevQ, h('span', { class: 't-gq-pick' }, pickQ), nextQ),
@@ -116,7 +121,8 @@ async function showGrade(runId, qid, opts) {
       h('div', { class: 't-gq-side' }, h('p', { class: 't-gq-count', id: 'gq-count', text: `${done} of ${students.length} graded` }), list),
       pane))));
   if (cur && window.BQReport) { window.BQReport.highlight(ask); window.BQReport.highlight(pane); }
-  if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
+  if (allDone) back.focus(); // scrolled to, with the line saying so under it
+  else if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
 }
 // One student's answer to the question, with the rubric, points and feedback
 function gradePane(runId, q, s, name, quiz) {

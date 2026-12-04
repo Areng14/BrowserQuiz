@@ -100,6 +100,7 @@ function correctionsDialog(runId, run) {
   const why = h('input', { type: 'checkbox', id: 't-corr-why', checked: true });
   const msg = h('p', { class: 't-error t-small', role: 'alert' });
   const ok = h('button', { class: 'btn primary', type: 'button', text: 'Start corrections' });
+  earn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } }); // as in the app's other dialogs
   ok.addEventListener('click', async () => {
     const pct = Number(earn.value);
     if (earn.value.trim() === '' || !(pct >= 0 && pct <= 100)) { msg.textContent = 'Earn back is a percentage from 0 to 100.'; earn.focus(); return; }
@@ -107,7 +108,7 @@ function correctionsDialog(runId, run) {
     try {
       const r = await post(`/api/t/runs/${runId}/corrections`, { earnBack: pct / 100, why: why.checked });
       dlg.close();
-      showRun(r.id);
+      showRun(r.id, true); // the exam's page is theirs now (flow.js pageFor)
     } catch (e) { msg.textContent = e.message; ok.disabled = false; }
   });
   const x = h('button', { class: 'btn small ghost t-dialog-x', type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, icon(ICONS.x, 18));
@@ -136,12 +137,12 @@ function browserName(ua) {
     : /Android/.test(ua) ? 'Android' : /Mac OS X|Macintosh/.test(ua) ? 'macOS' : /Linux/.test(ua) ? 'Linux' : '';
   return os ? `${app} on ${os}` : app;
 }
-// Strikes, and how long they were away in all after a dot (ticking, in red, while they're away now)
+// Strikes, and how long they were away in all after a comma (ticking, in red, while they're away now)
 function strikesCell(a) {
   if (!a) return h('td', { class: 'num', 'data-label': 'Strikes' });
   const away = a.awayMs ? h('span', Object.assign({ class: a.awayNow ? 'st-bad' : 't-muted', text: (a.awayNow ? 'away ' : '') + mmss(a.awayMs) }, a.awayNow ? ticks('away', -a.awayMs) : {})) : null;
   return h('td', { class: 'num' + (!a.strikes && !away ? ' t-zero' : ''), 'data-label': 'Strikes', title: a.awayMs ? `Away ${mmss(a.awayMs)} in all` : null },
-    String(a.strikes), away ? [h('span', { class: 't-muted', text: ' · ' }), away] : null);
+    String(a.strikes), away ? [h('span', { class: 't-muted', text: ', ' }), away] : null);
 }
 // The bar: answered out of all, colored by what they're doing (green working, blue reading, gray idle,
 // plain on directions), which hovering (and a screen reader) says in words.

@@ -194,7 +194,9 @@ function openTab(data) {
 // Every quiz given, open ones first, then newest first: where a practice run, corrections or one still
 // open is found (Grades has closed exams only). Search, once the list is long enough to need it.
 function recentTab(data) {
-  const runs = [...data.runs.filter((r) => r.status === 'open'), ...data.runs.filter((r) => r.status !== 'open')];
+  // an exam with corrections is one row, its corrections': they share the code and the page (flow.js)
+  const all = data.runs.filter((r) => !r.hasCorrections);
+  const runs = [...all.filter((r) => r.status === 'open'), ...all.filter((r) => r.status !== 'open')];
   if (!runs.length) return h('section', { class: 't-section' }, h('h1', { text: 'Recent' }), h('p', { class: 't-muted', text: 'None yet.' }));
   const table = runsTable(runs, runs.some((r) => r.deletesAt));
   const rows = [...table.querySelectorAll('tbody tr')];
