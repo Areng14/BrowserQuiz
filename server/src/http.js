@@ -168,6 +168,7 @@ function router() {
   return {
     get: (p, h) => add('GET', p, h),
     post: (p, h) => add('POST', p, h),
+    head: (p, h) => add('HEAD', p, h), // Node sends the headers only
     match(method, pathname) {
       for (const r of routes) {
         if (r.method !== method) continue;

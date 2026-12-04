@@ -22,7 +22,9 @@ const { RELEASED, releasedRun, scoreFor } = require('./scores');
 const { HttpError, addressKey, clientIp, trustedIp, sameNetwork, isHttps, cookies, setCookie, json, readJson, limiter, send, sha256, newToken, sleep } = require('./http');
 
 const PEPPER = process.env.ID_PEPPER || '';
-const joinFails = limiter(20, 60000); // wrong join codes, per address (an IPv6 /48)
+// Wrong join codes, per address (an IPv6 /48). A school is often one address for every class in it, so
+// typos add up; 60 a minute still leaves 23^6 codes far out of reach.
+const joinFails = limiter(60, 60000);
 // Name lookups: per browser (its device cookie), so one student can't use up the class's share; browsers
 // without one share a budget per run and address (a whole class can share one school IP).
 const nameLookups = limiter(60, 5 * 60000);
@@ -388,6 +390,9 @@ module.exports = function studentRoutes(r) {
     const run = code.length === 6 ? q("SELECT * FROM runs WHERE code = ? AND status = 'open'").get(code) : null;
     const done = run || code.length !== 6 ? null : q(`SELECT * FROM runs WHERE code = ? AND ${RELEASED} ORDER BY closed_at DESC`).get(code);
     if (!run && !done) {
+      // A quiz that just closed (scores not out yet): its own words, and not a wrong try. Students type the
+      // code again to see if it's back, and on a school's one address that would lock out everyone.
+      if (code.length === 6 && q("SELECT 1 FROM runs WHERE code = ? AND status != 'open'").get(code)) throw new HttpError(403, 'run_closed');
       if (!joinFails(addressKey(ip, 48))) throw new HttpError(429, 'too_many');
       throw new HttpError(404, 'bad_code');
     }
@@ -401,7 +406,7 @@ module.exports = function studentRoutes(r) {
   // The .seb file for a quiz BrowserQuiz made SEB settings for. Opening it (or the seb:// / sebs:// link
   // to it) starts SEB on the join page. It holds no secrets: the same settings are on every student's
   // computer anyway.
-  r.get('/api/seb/:file', (req, res, p) => {
+  const sebFile = (req, res, p) => {
     const m = /^([A-Za-z0-9]{6})\.seb$/.exec(String(p.file || ''));
     const run = m ? q("SELECT code, seb_config FROM runs WHERE code = ? AND status = 'open'").get(m[1].toUpperCase()) : null;
     if (!run || !run.seb_config) {
@@ -411,7 +416,9 @@ module.exports = function studentRoutes(r) {
     send(res, 200, run.seb_config, {
       'Content-Type': 'application/seb', 'Content-Disposition': `attachment; filename="${run.code}.seb"`, 'Cache-Control': 'no-store',
     });
-  });
+  };
+  r.get('/api/seb/:file', sebFile);
+  r.head('/api/seb/:file', sebFile); // SEB asks before it downloads
 
   // Page load: is this browser already signed in? Lets a reloaded page skip the join screens.
   r.post('/api/resume', async (req, res) => {
