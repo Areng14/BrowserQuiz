@@ -91,6 +91,12 @@ async function showRun(runId, replace) {
     }
     act(`/api/t/runs/${f.exam}/${f.released ? 'hide' : 'release'}`);
   }
+  // Reopen the exam, e.g. for someone who missed it. After corrections or released scores, asks first.
+  async function reopenQuiz(f) {
+    const said = [f.had ? 'Students who did corrections have seen what they got wrong.' : '', f.released ? 'Scores are hidden until you release them again.' : ''].filter(Boolean).join(' ');
+    if (said && !(await ask.confirm({ title: 'Reopen the quiz?', text: said, ok: 'Reopen quiz' }))) return;
+    act(`/api/t/runs/${f.exam}/open`);
+  }
   // What the less obvious actions do (shown on hover, beside the menu)
   const LET_IN = "For 10 minutes, the student can sign in again on any computer and continue with the same answers and clock.";
   const INVALIDATE = "Their score counts as 0. They can keep working and aren't told. Un-invalidate restores the score.";
@@ -198,7 +204,7 @@ async function showRun(runId, replace) {
     const nextTable = tableFor(run);
     if (scores !== showScore || nextTable !== table) { showScore = scores; table = nextTable; drawLiveHead(); }
     const ph = run.flow ? phase(run.flow) : -1;
-    const tr = run.flow ? track(run.flow) : null;
+    const tr = run.flow ? track(run.flow, run.joinUrl ? run.joinUrl.replace(/^https?:\/\//, '') : '') : null;
     if ((tr ? tr.outerHTML : '') !== steps.innerHTML) steps.replaceChildren(tr || ''); // redrawn only when it changes
     // paused: the bar, and every row still working says so
     const paused = run.status === 'open' && run.pausedMs != null;
@@ -264,7 +270,8 @@ async function showRun(runId, replace) {
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
     // Closed: the code only shows released scores, in any browser (student.js /api/join), else nothing
-    howTo.textContent = run.status !== 'open' ? (released ? `Scores at ${joinAt}` : '')
+    // with steps, the Scores step says where (flow.js track), so nothing above it moves
+    howTo.textContent = run.status !== 'open' ? (released && !run.flow ? `Scores at ${joinAt}` : '')
       : run.sebFile ? `Join at ${joinAt}, which opens Safe Exam Browser` : `Join at ${joinAt}`;
     howTo.hidden = !howTo.textContent;
     joinLink = run.joinUrl ? `${run.joinUrl}/?code=${encodeURIComponent(run.code)}` : '';
@@ -629,8 +636,9 @@ async function showRun(runId, replace) {
         ph === 1 ? { text: 'Start corrections now', onclick: () => correctionsDialog(runId, lastRun) } : null,
         ph === 1 ? { text: 'Release scores now', onclick: () => releaseScores(lastRun) } : null,
         lastRun.corrections && f.toGrade ? { text: 'Grade the quiz', onclick: () => showGrade(f.exam) } : null,
-        lastRun.status === 'closed' && !f.corr && !f.had ? { text: 'Reopen quiz', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
-        lastRun.status === 'closed' && lastRun.corrections ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
+        // a make-up for whoever missed it: only while the corrections are closed (they share the code)
+        f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
+        lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
       ];
     })(),
     lockBtn, notifyBtn,

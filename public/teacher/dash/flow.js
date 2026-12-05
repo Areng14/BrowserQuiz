@@ -12,10 +12,15 @@ function phase(f) {
   return f.toGrade ? 1 : 2;
 }
 
-// The page to show for a run: an exam with corrections shows its corrections (their table has the exam's scores).
-const pageFor = (run) => (run.flow && run.flow.corr && run.id === run.flow.exam ? run.flow.corr.id : run.id);
+// The page to show for a run: an exam with corrections shows its corrections (their table has the exam's
+// scores), except while the exam is open again for a make-up: then the exam's live table.
+const pageFor = (run) => {
+  const f = run.flow;
+  if (!f || !f.corr) return run.id;
+  return f.quiz === 'open' ? f.exam : f.corr.id;
+};
 
-function track(f) {
+function track(f, where) {
   const p = phase(f);
   const nq = f.toGrade;
   const nf = f.corr ? f.corr.toGrade : 0;
@@ -25,8 +30,9 @@ function track(f) {
   const says = [
     p === 0 ? 'Open' : 'Closed',
     p === 0 ? '' : nq ? `${plural(nq, 'answer')} to grade` : 'Done',
-    p <= 2 ? 'Optional' : p === 3 ? 'Open' : p === 4 ? (nf ? `${nf} ${nf === 1 ? 'fix' : 'fixes'} to grade` : 'Closed') : had ? 'Closed' : 'Skipped',
-    p === 5 ? 'Released' : '',
+    p === 0 && had ? 'Closed' : p <= 2 ? 'Optional' : p === 3 ? 'Open' : p === 4 ? (nf ? `${nf} ${nf === 1 ? 'fix' : 'fixes'} to grade` : 'Closed') : had ? 'Closed' : 'Skipped',
+    // where students see them, here rather than a line above the steps that comes and goes
+    p === 5 ? (where ? `Released at ${where}` : 'Released') : '',
   ];
   const todo = [false, p >= 1 && !!nq, p === 4 && !!nf, false];
   return h('ol', { class: 't-steps', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Corrections', 'Scores'].map((label, i) => {

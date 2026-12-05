@@ -283,8 +283,11 @@ module.exports = function runRoutes(r) {
         }
       });
     } else if (p.action === 'open') {
-      // its corrections have shown the right answers: reopened, the exam could be taken with them
-      if (run.had_corrections || q('SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ?').get(run.id, me.id)) throw new HttpError(409, 'has_corrections', "This quiz has corrections, so it can't reopen.");
+      // An exam and its corrections share a join code, so only one of them is open at a time. A reopened exam
+      // is for whoever didn't take it (a make-up): everyone else has turned it in, and Let back in skips
+      // anyone who did corrections (teacher/attempts.js).
+      if (q("SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ? AND status = 'open'").get(run.id, me.id)) throw new HttpError(409, 'corrections_open', 'Close the corrections first.');
+      if (run.corrects && q("SELECT 1 FROM runs WHERE id = ? AND owner_id = ? AND status = 'open'").get(run.corrects, me.id)) throw new HttpError(409, 'quiz_open', 'Close the quiz first.');
       // its code is free again once it closes (codes are unique among open runs): one that's taken gets a new one
       const taken = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open' AND id != ?").get(run.code, run.id);
       q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0, code = ? WHERE id = ?").run(taken ? newJoinCode() : run.code, run.id);

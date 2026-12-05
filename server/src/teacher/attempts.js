@@ -168,6 +168,8 @@ module.exports = function attemptRoutes(r) {
       // A crashed PC or a seat change: the next sign-in with this name and ID picks up the same attempt.
       // Turned in by Close quiz and the quiz is open again: they go back to work with the time they had left.
       if (a.status === 'submitted' && a.layout && a.layout.cutOff && run.status === 'open') {
+        // their corrections showed them what they got wrong: back in the quiz, they'd know the answers
+        if (q('SELECT 1 FROM attempts x JOIN runs c ON c.id = x.run_id WHERE c.corrects = ? AND x.student_id = ? AND x.archived = 0').get(run.id, a.studentId)) throw new HttpError(409, 'did_corrections', "They did corrections, so they can't go back to the quiz.");
         const now = Date.now();
         const from = a.submittedAt || now;
         a.status = 'active';

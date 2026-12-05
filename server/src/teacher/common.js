@@ -236,7 +236,9 @@ function liveRow(student, a, quiz, run) {
       timeLeft: a.status === 'active' && a.deadline ? Math.max(0, partEnd(a, clk) - clk) : null,
       parts: Parts.liveParts(quiz, a, clk), // timed parts: each one's size and answered, and the one they're on
       letIn: !!(a.letIn && Date.now() - a.letIn < LET_IN_MS),
-      cutOff: a.status === 'submitted' && run.status === 'open' && !!(a.layout && a.layout.cutOff), // turned in by Close quiz, now open again
+      // turned in by Close quiz, now open again; not after their corrections, which showed them what was wrong
+      cutOff: a.status === 'submitted' && run.status === 'open' && !!(a.layout && a.layout.cutOff)
+        && !(run.had_corrections && q('SELECT 1 FROM attempts x JOIN runs c ON c.id = x.run_id WHERE c.corrects = ? AND x.student_id = ? AND x.archived = 0').get(run.id, a.studentId)),
       score: t && !sealed(run) ? (a.integrity === 'invalidated' ? 0 : t.score) : null, rawScore: t && !sealed(run) ? t.score : null, max: t && !sealed(run) ? t.max : null,
       pending: t && !sealed(run) ? t.pending : 0, failed: t && !sealed(run) ? t.failed : 0, review: t && !sealed(run) ? t.review : 0,
       // corrections: the exam score, what corrections add, and the total (the teacher's view only)

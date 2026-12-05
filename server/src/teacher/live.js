@@ -26,11 +26,11 @@ function waitingIn(runId, quiz) {
 // share the join code and the page: dash/flow.js). null for practice, or corrections whose exam was deleted.
 function flowOf(me, run, quiz, waiting) {
   if (run.mode === 'practice' && !run.corrects) return null;
-  const exam = run.corrects ? q('SELECT id, status, released FROM runs WHERE id = ? AND owner_id = ?').get(run.corrects, me.id) : run;
+  const exam = run.corrects ? q('SELECT id, status, released, had_corrections FROM runs WHERE id = ? AND owner_id = ?').get(run.corrects, me.id) : run;
   if (!exam) return null;
   const corr = run.corrects ? run : q('SELECT id, status FROM runs WHERE corrects = ? AND owner_id = ? ORDER BY created_at DESC').get(exam.id, me.id);
   return {
-    exam: exam.id, quiz: exam.status, released: exam.released > 1, had: !!exam.had_corrections, // had: can't reopen
+    exam: exam.id, quiz: exam.status, released: exam.released > 1, had: !!exam.had_corrections, // had: corrections showed answers (Reopen quiz says so)
     toGrade: run.corrects ? (exam.status === 'open' ? 0 : waitingIn(exam.id, quiz)) : waiting, // the exam's
     corr: corr ? { id: corr.id, status: corr.status, toGrade: run.corrects ? waiting : 0 } : null,
   };
