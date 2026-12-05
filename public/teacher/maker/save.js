@@ -121,7 +121,7 @@ async function pastScores(id, past) {
   const names = past.classes.length > 3 ? [...past.classes.slice(0, 2), `${past.classes.length - 2} more`] : past.classes;
   const who = names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
   const yes = await window.BQAsk.confirm({ title: 'Update past scores?', ok: 'Update scores', no: 'Keep old scores',
-    text: `${who} took this quiz with the old ${past.questions === 1 ? 'answer' : 'answers'}. Grades you gave by hand stay.` });
+    text: `${who} took this quiz with the old ${past.questions === 1 ? 'answer' : 'answers'}. Grades you gave by hand stay, except on code whose tests now come out different.` });
   if (!yes) return;
   try {
     await post(`/api/t/quizzes/${encodeURIComponent(id)}/rekey`, {});

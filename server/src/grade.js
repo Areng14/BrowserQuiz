@@ -230,6 +230,29 @@ const queued = new Map(); // attempt id -> quiz
 const retryWait = (tries) => Math.min(30, 2 ** Math.max(0, (tries || 1) - 1)) * 60000;
 const waitsToRetry = (c, now) => !!c && c.status === 'error' && now - (c.at || 0) < retryWait(c.tries);
 // sweep: the sweeper's retry (and a restart's), which waits for an answer's turn to be tried again
+// What a code answer's tests found, to tell whether a regrade changed it. null: not graded (yet).
+const testPrint = (c) => (c && c.status === 'done' ? JSON.stringify([!!c.compileError, !!c.banned, (c.tests || []).map((t) => !!t.pass), c.sample ? c.sample.failed : null]) : null);
+
+// Before a regrade: what stays of the teacher's grading. keepHand false: nothing they gave (only corrections'
+// kept marks, which aren't theirs). keepHand: all of it, except that a code answer's grade stays only while
+// its tests come out the same: `was` is what they found, checked as each answer's new result lands (gradeAttempt).
+function regradeStart(quiz, a, keepHand) {
+  const old = a.result || {};
+  const manual = {};
+  for (const [id, m] of Object.entries(old.manual || {})) if (m.kept || keepHand) manual[id] = m;
+  a.result = Object.keys(manual).length ? { manual, code: old.code } : null;
+  if (a.result) { markWas(quiz, a, Object.keys(manual)); delete a.result.code; }
+}
+// The teacher's grades on these code answers stay only if the tests find the same when they run again.
+function markWas(quiz, a, ids) {
+  const res = a.result || {};
+  for (const id of ids) {
+    const m = (res.manual || {})[id];
+    const qq = quiz.questions.find((x) => x.id === id);
+    if (m && !m.kept && !('was' in m) && qq && isRun(qq)) m.was = testPrint((res.code || {})[id]);
+  }
+}
+
 async function gradeAttempt(a, quiz, again, sweep) {
   if (running.has(a.id)) { if (again) queued.set(a.id, quiz); return; }
   const now = Date.now();
@@ -271,6 +294,12 @@ async function gradeAttempt(a, quiz, again, sweep) {
         out = { ...out, tries: (was && was.status === 'error' ? was.tries || 1 : 0) + 1, at: Date.now() };
       }
       res.code[qq.id] = out;
+      // a regrade (regradeStart): the teacher's grade goes if the tests found something else this time
+      const m = res.manual[qq.id];
+      if (m && 'was' in m && out.status === 'done') {
+        if (m.was != null && m.was !== testPrint(out)) delete res.manual[qq.id];
+        else { const { was, ...rest } = m; res.manual[qq.id] = rest; }
+      }
       store.save(a);
     }));
     const failed = graded.find((g) => g.status === 'rejected');
@@ -463,4 +492,4 @@ const reportQuiz = (fullQuiz, quizId, layout) => {
   };
 };
 
-module.exports = { cleanAnswers, gradeAuto, gradeAttempt, totals, questionScore, autoMarks, codeAnswered, answerReport, studentReport, reportQuiz, grading: running, isRun, textMatches, mathMatches };
+module.exports = { cleanAnswers, gradeAuto, gradeAttempt, regradeStart, markWas, totals, questionScore, autoMarks, codeAnswered, answerReport, studentReport, reportQuiz, grading: running, isRun, textMatches, mathMatches };

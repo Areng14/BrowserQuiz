@@ -6,7 +6,7 @@ const store = require('../store');
 const { json, readBody, readJson, send, HttpError } = require('../http');
 const { normalizeQuiz, loadQuizFile, ASSET_TYPES, QuizError, fillTemplate, imageProblem, imageMime } = require('../quizfile');
 const Rekey = require('../rekey');
-const { gradeAttempt, isRun, cleanAnswers, gradeAuto } = require('../grade');
+const { gradeAttempt, markWas, isRun, cleanAnswers, gradeAuto } = require('../grade');
 const { writeZip } = require('../zip');
 const { quizJsonText } = require('../quiztext');
 const { publicQuiz } = require('../student');
@@ -96,7 +96,8 @@ module.exports = function quizRoutes(r) {
   });
 
   // "Update past scores?": runs given with an earlier version get this version's answers (rekey.js), each
-  // on a copy of the quiz it was given with, and are graded again. Grades the teacher gave by hand stay.
+  // on a copy of the quiz it was given with, and are graded again. Grades the teacher gave by hand stay, except
+  // on code whose tests now come out different.
   r.post('/api/t/quizzes/:id/rekey', async (req, res, p) => {
     const me = requireTeacher(req);
     const row = getQuizRow(me, p.id);
@@ -116,7 +117,8 @@ module.exports = function quizRoutes(r) {
         for (const a of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(runId)) {
           const att = store.getAttempt(a.id);
           // code answers whose tests changed run again; the rest is scored from the new answers
-          if (att.result && att.result.code) for (const qid of m.changed) delete att.result.code[qid];
+          // (a grade the teacher gave one stays only if the new tests find the same: grade.js markWas)
+          if (att.result && att.result.code) { markWas(quiz, att, m.changed); for (const qid of m.changed) delete att.result.code[qid]; }
           gradeAttempt(att, quiz, true).catch((e) => console.error('regrading failed', att.id, e));
           regraded++;
         }

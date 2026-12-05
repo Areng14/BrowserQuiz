@@ -111,10 +111,11 @@ async function showRun(runId, replace) {
   }
   // Regrade everyone: the exam's answers and its corrections', against the version of the quiz they took (a
   // fixed answer key in a newer version counts through Update past scores, when it's saved)
-  const REGRADE = 'Every answer is graded again with the version of the quiz they took. Points and rubric marks you gave by hand stay.';
+  const REGRADE = 'Every answer is graded again with the version of the quiz they took. Points you gave code are dropped if its tests now come out different.';
   async function regradeAll(f) {
-    if (!(await ask.confirm({ title: 'Regrade everyone?', text: REGRADE, ok: 'Regrade' }))) return;
-    try { const r = await post(`/api/t/runs/${f.exam}/regrade`); aiDone(`Regrading ${plural(r.regraded, 'student')}.`); } catch (e) { alertBox(e.message); }
+    const got = await ask.confirm({ title: 'Regrade everyone?', text: REGRADE, ok: 'Regrade', check: { label: 'Keep points you gave by hand', checked: true } });
+    if (!got) return;
+    try { const r = await post(`/api/t/runs/${f.exam}/regrade`, { keepHand: got.checked }); aiDone(`Regrading ${plural(r.regraded, 'student')}.`); } catch (e) { alertBox(e.message); }
   }
   // What the less obvious actions do (shown on hover, beside the menu)
   const LET_IN = "For 10 minutes, the student can sign in again on any computer and continue with the same answers and clock.";
@@ -483,7 +484,7 @@ async function showRun(runId, replace) {
           d.status === 'active' && d.deadline ? { text: 'Add time', onclick: async () => { const mins = await askMinutes(`Add time for ${d.name}`); if (mins) { lastDetail = ''; act(`/api/t/attempts/${id}/extend`, { minutes: mins }); } } } : null,
           d.status !== 'submitted' ? { text: 'Message', onclick: () => messageStudent(id, d.name) } : null,
           d.integrity !== 'invalidated' && !(lastRun && lastRun.practice) ? { text: 'Invalidate', tip: INVALIDATE, onclick: () => invalidate(id, d.name) } : null,
-          d.status === 'submitted' && !d.sealed ? { text: 'Regrade', tip: "Grades their answers again against the current version of the quiz. Points you set by hand and rubric items you ticked are kept.", onclick: () => act(`/api/t/attempts/${id}/regrade`) } : null,
+          d.status === 'submitted' && !d.sealed ? { text: 'Regrade', tip: "Grades their answers again. Points you gave by hand stay, except on code whose tests now come out different.", onclick: () => act(`/api/t/attempts/${id}/regrade`) } : null,
           (d.status === 'active' || d.status === 'admitted' || d.cutOff) && !(lastRun && lastRun.practice) ? { text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${id}/let-in`) } : null,
           { text: 'Kick', danger: true, onclick: () => resetAttempt(id, d.name, closeDetail) },
         ], () => refresh())),

@@ -394,16 +394,16 @@ module.exports = function runRoutes(r) {
     } else if (p.action === 'regrade') {
       // Regrade everyone: every answer turned in, graded again against the version of the quiz each run was
       // given with (run.quiz_id), in this exam and its corrections. A fixed answer key in a newer version counts
-      // only through Update past scores (rekey.js). Points and rubric marks the teacher gave by hand
-      // stay (as attempts.js regrade).
+      // only through Update past scores (rekey.js). The teacher's own grades stay, unless they say not to, and
+      // on code only while its tests find the same as before (grade.js regradeStart).
+      const keepHand = (await readJson(req, 1024)).keepHand !== false; // the dialog's checkbox, on by default
       const runs = [run, ...q('SELECT * FROM runs WHERE corrects = ? AND owner_id = ?').all(run.id, me.id)];
       let n = 0;
       for (const r of runs) {
         const rq = r === run ? quiz : store.getQuiz(r.quiz_id);
         for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(r.id)) {
           const a = store.getAttempt(row.id);
-          const manual = a.result && a.result.manual;
-          a.result = manual ? { manual } : null;
+          G.regradeStart(rq, a, keepHand);
           store.save(a);
           gradeAttempt(a, rq, true).catch(() => {});
           n++;

@@ -6,7 +6,7 @@ const { q } = require('../db');
 const P = require('../people');
 const { json, HttpError, send, readJson } = require('../http');
 const Pause = require('../pause');
-const { totals, answerReport, reportQuiz, studentReport, gradeAttempt } = require('../grade');
+const { totals, answerReport, reportQuiz, studentReport, gradeAttempt, regradeStart } = require('../grade');
 const { publicQuiz, submit } = require('../student');
 const Parts = require('../parts');
 const crypto = require('node:crypto');
@@ -192,8 +192,7 @@ module.exports = function attemptRoutes(r) {
       store.forget(a.id);
     } else if (p.action === 'regrade') {
       if (a.status === 'submitted') {
-        const manual = a.result && a.result.manual;
-        a.result = manual ? { manual } : null; // keep the teacher's rubric marks and overrides
+        regradeStart(quiz, a, true); // the teacher's grades stay, but not on code whose tests now find something else
         store.save(a);
         gradeAttempt(a, quiz, true).catch(() => {});
       }

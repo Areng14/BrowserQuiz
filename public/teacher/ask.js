@@ -4,6 +4,7 @@
 //   BQAsk.ask({ title, text, label, value, ok, danger, copy, password, max }) -> Promise<string | null> (null: cancelled; max: most characters)
 //     with check: { label, checked }, a checkbox under the field, and it resolves to { value, checked } instead;
 //     type: the field's type ('time'); hint(value): a line under the field, kept up to date as they type
+//   BQAsk.confirm({ ..., check: { label, checked } })  -> Promise<{ checked } | null>: a checkbox and no field
 // One at a time; Escape or Cancel says no. A destructive one starts on Cancel, so Enter can't delete.
 // One with a password field isn't a modal dialog (that makes the rest of the page inert, a password
 // manager's list included), so iCloud Passwords and the like still work: our own backdrop covers the
@@ -88,8 +89,14 @@
     return { node: wrap, input, value: () => ({ value: input.value, checked: box.checked }) };
   }
 
+  function checkField(check) {
+    const cid = `bq-ask-ck-${++seq}`;
+    const box = el('input', { type: 'checkbox', id: cid, checked: !!check.checked });
+    return { node: el('label', { class: 't-check t-ask-check', for: cid }, box, el('span', { text: check.label })), value: () => ({ checked: box.checked }) };
+  }
+
   window.BQAsk = {
-    confirm: (o) => open(o).then((a) => a === true),
+    confirm: (o) => (o.check ? open(Object.assign({}, o, { field: checkField(o.check) })).then((a) => a || null) : open(o).then((a) => a === true)),
     notice: (o) => open(Object.assign({ ok: 'OK', cancel: false }, o)).then(() => undefined),
     // copy: a read-only box with the text selected, to copy by hand when the clipboard isn't allowed
     ask: (o) => open(Object.assign({}, o, { cancel: !o.copy, field: inputField(o.label, o.value, o.copy, o.password, o.max, o.check, o) }))
