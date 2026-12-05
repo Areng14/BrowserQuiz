@@ -25,7 +25,7 @@ function track(f, where) {
   const nq = f.toGrade;
   const nf = f.corr ? f.corr.toGrade : 0;
   const had = !!f.corr;
-  const cur = p === 0 ? 0 : p <= 2 && nq ? 1 : p <= 4 ? 2 : 3;
+  const cur = p === 0 ? 0 : nq && p !== 3 ? 1 : p <= 4 ? 2 : 3; // answers left to grade: Grade is next, unless corrections are open
   const done = [p >= 1, p >= 1 && !nq, (p === 4 && !nf) || (p === 5 && had), p === 5];
   const says = [
     p === 0 ? 'Open' : 'Closed',

@@ -7,6 +7,7 @@ import { bench } from './bench.js';
 import { typeIn } from './typein.js';
 import { moreMenu } from './cells.js';
 import { setHash, shell } from './home.js';
+import { showRun } from './run.js';
 
 // ---------- grading by question ----------
 // One question at a time, across the class: everyone who got it down the left (their points for it, or
@@ -35,10 +36,7 @@ async function showGrade(runId, qid, opts) {
   setHash('#grade/' + encodeURIComponent(runId) + (q ? '/' + encodeURIComponent(q.id) : ''), true);
   document.title = `Grade - ${data.run.title} - BrowserQuiz`;
   const back = h('a', { class: 't-link t-back', href: '#run/' + encodeURIComponent(runId) }, icon(ICONS.back, 16), data.run.title);
-  if (!q) {
-    mount(shell(tabOf(runId), h('section', { class: 't-section' }, back, h('h1', { text: 'Grade' }), h('p', { class: 't-muted', text: 'Nothing here is graded by hand.' }))));
-    return;
-  }
+  if (!q) { showRun(runId, true); return; } // nothing to grade here: back to the quiz's page
   // Save and next on this question's last answer to grade: on to the next question that has some
   const onTo = o.after && !q.toGrade && [...qs.slice(at + 1), ...qs.slice(0, at)].find((x) => x.toGrade);
   if (onTo) { showGrade(runId, onTo.id, { moved: true }); return; }
@@ -96,10 +94,9 @@ async function showGrade(runId, qid, opts) {
       aiBtn.addEventListener('click', q.toAi ? thisOne : all);
     }
   }
-  // the last one just saved: say so, and Enter goes back to the quiz's page for the next step
-  const allDone = o.after && !qs.some((x) => x.toGrade) && !(job && job.running);
-  if (allDone) aiMsg.textContent = 'All answers are graded.';
-  else if (o.note) aiMsg.textContent = o.note;
+  // the last one just saved: back to the quiz's page, where the next step is
+  if (o.after && !qs.some((x) => x.toGrade) && !(job && job.running)) { showRun(runId, true); return; }
+  if (o.note) aiMsg.textContent = o.note;
   else if (o.aiEnded && job && !job.running) {
     aiMsg.textContent = `AI graded ${plural(job.graded, 'answer')}${job.failed ? `; ${job.failed} didn't work: ${job.errors.join(' ')}` : '.'}${job.graded ? ' Save each one to count it.' : ''}`;
     if (job.failed) aiMsg.className = 't-small t-error';
@@ -130,8 +127,7 @@ async function showGrade(runId, qid, opts) {
   // on another question, from the top
   const where = `${runId}/${q.id}`;
   if (dash.gradeAt !== where) { dash.gradeAt = where; window.scrollTo(0, 0); }
-  if (allDone) back.focus(); // scrolled to, with the line saying so under it
-  else if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
+  if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
 }
 // One student's answer to the question, with the rubric, points and feedback
 function gradePane(runId, q, s, name, quiz, o) {

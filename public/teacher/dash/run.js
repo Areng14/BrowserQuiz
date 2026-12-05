@@ -15,6 +15,9 @@ async function showRun(runId, replace) {
   dash.menuOpen = false; // a menu left open on the page before went with it
   ++dash.navSeq;
   dash.selected = null;
+  // the table's data, asked for now, alongside everything else the page waits on
+  let first = api(`/api/t/runs/${runId}/live`);
+  first.catch(() => {});
   // The join code: click it to show it big, for a projector
   const code = h('button', { class: 't-joincode', type: 'button', title: 'Show it big' });
   code.addEventListener('click', () => projector(code.textContent, title.textContent, lastRun && lastRun.joinUrl));
@@ -64,7 +67,8 @@ async function showRun(runId, replace) {
     }, waitingFlagged.slice(), waitingReading);
   } });
   // Answers waiting for the teacher: graded one question at a time, across the class (showGrade)
-  const gradeBtn = h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => showGrade(runId) });
+  const gradeBtn = h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => showGrade(gradeTarget) });
+  let gradeTarget = runId; // this run, or from corrections, the quiz's own answers
   // AI grading for the whole class is on the Grade page (grade.js); one student's, in their panel
   const aiMsg = h('p', { class: 't-small t-muted', role: 'status', hidden: true });
   let aiWaiting = 0;
@@ -195,7 +199,7 @@ async function showRun(runId, replace) {
   // false: the run isn't there (deleted, here or in another tab, or an old link), and the page says so
   async function refresh() {
     let data;
-    try { data = await api(`/api/t/runs/${runId}/live`); } catch (e) {
+    try { const pre = first; first = null; data = await (pre || api(`/api/t/runs/${runId}/live`)); } catch (e) {
       if (!['not_found', 'bad_request'].includes(e.code) || !tbody.isConnected) return true;
       mount(shell('recent', h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
       return false;
@@ -245,8 +249,11 @@ async function showRun(runId, replace) {
     labeled(admitAll, 'play', begun ? 'Start everyone waiting' : 'Start quiz');
     // Grade: shown while there's something waiting for the teacher
     aiWaiting = data.students.reduce((n, x) => n + (x.attempt && x.attempt.status === 'submitted' ? x.attempt.review || 0 : 0), 0);
-    gradeBtn.hidden = !aiWaiting;
-    labeled(gradeBtn, 'check', run.corrections ? `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}` : `Grade ${plural(aiWaiting, 'answer')}`);
+    // corrections closed with the quiz's own answers still to grade: grading them comes before scores go out
+    const quizLeft = !aiWaiting && run.corrections && run.flow && [4, 5].includes(ph) ? run.flow.toGrade : 0;
+    gradeTarget = quizLeft ? run.flow.exam : runId;
+    gradeBtn.hidden = !aiWaiting && !quizLeft;
+    labeled(gradeBtn, 'check', quizLeft ? `Grade ${plural(quizLeft, 'answer')}` : run.corrections ? `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}` : `Grade ${plural(aiWaiting, 'answer')}`);
     const job = data.ai && data.ai.job;
     if (job && !job.running) {
       aiMsg.hidden = false;
@@ -298,7 +305,7 @@ async function showRun(runId, replace) {
     releaseBtn.hidden = ![2, 4, 5].includes(ph);
     if (!releaseBtn.hidden) {
       labeled(releaseBtn, released ? 'eye-off' : 'eye', released ? 'Hide scores' : 'Release scores');
-      releaseBtn.classList.toggle('primary', ph === 4 && !aiWaiting);
+      releaseBtn.classList.toggle('primary', ph === 4 && gradeBtn.hidden);
       releaseBtn.onclick = () => releaseScores(run);
     }
     // Close quiz just went (closed, with steps): keyboard focus goes on to the next step's button, not lost
@@ -640,7 +647,7 @@ async function showRun(runId, replace) {
       return [
         ph === 1 ? { text: 'Start corrections now', onclick: () => correctionsDialog(runId, lastRun) } : null,
         ph === 1 ? { text: 'Release scores now', onclick: () => releaseScores(lastRun) } : null,
-        lastRun.corrections && f.toGrade ? { text: 'Grade the quiz', onclick: () => showGrade(f.exam) } : null,
+        lastRun.corrections && f.toGrade && gradeTarget !== f.exam ? { text: 'Grade the quiz', onclick: () => showGrade(f.exam) } : null,
         // a make-up for whoever missed it: only while the corrections are closed (they share the code)
         f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
         lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
@@ -657,18 +664,24 @@ async function showRun(runId, replace) {
   detail.setAttribute('aria-labelledby', 't-detail-name');
   if (dash.openRuns === null) { try { noteRuns((await api('/api/t/overview')).runs); } catch (e) { /* the tab can wait */ } }
   const isOpen = dash.openRuns && dash.openRuns.some((r) => r.id === runId);
+  // shown once the first data is in, not as an empty frame before it
+  const top = h('section', { class: 't-section', style: 'visibility: hidden' },
+    h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
+    h('div', { class: 't-joinline' }, howTo, copyLink), quitPw, steps,
+    h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
+    failedBox, summary, toasts);
+  const grid = h('div', { class: 't-livegrid', style: 'visibility: hidden' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
+    h('thead', {}, liveHead),
+    tbody)),
+  detail);
   mount(shell(isOpen ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give',
       pausedBar,
-      h('section', { class: 't-section' },
-        h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
-        h('div', { class: 't-joinline' }, howTo, copyLink), quitPw, steps,
-        h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
-        failedBox, summary, toasts),
-      h('div', { class: 't-livegrid' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
-        h('thead', {}, liveHead),
-        tbody)),
-      detail)));
+      top,
+      grid));
   if ((await refresh()) === false) return;
+  top.style.visibility = grid.style.visibility = '';
+  // what mount() would have done, now that there's a heading to land on
+  if (!root.contains(document.activeElement) || document.activeElement === document.body) { title.tabIndex = -1; title.focus({ preventScroll: true }); }
   dash.pollTimer = setInterval(refresh, 2000);
   dash.tickTimer = setInterval(tick, 1000);
 }
