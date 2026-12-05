@@ -36,6 +36,13 @@ function flowOf(me, run, quiz, waiting) {
   };
 }
 
+// The quiz a run was given with, as it is now: a newer version replaces it (library.js replaced_by). null once deleted.
+function headQuiz(me, id) {
+  const row = q('SELECT id, replaced_by FROM quizzes WHERE id = ? AND owner_id = ?').get(id, me.id);
+  const head = row && q('SELECT id FROM quizzes WHERE id = ? AND owner_id = ? AND archived = 0').get(row.replaced_by || row.id, me.id);
+  return head ? head.id : null;
+}
+
 module.exports = function liveRoutes(r) {
   r.get('/api/t/runs/:id/live', (req, res, p) => {
     const me = requireTeacher(req);
@@ -70,6 +77,7 @@ module.exports = function liveRoutes(r) {
       run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, endAt: run.end_at || null, turnInEarly: !!quiz.turnInEarly,
         timedParts: quiz.timedParts && !run.corrects ? quiz.sections.length : undefined, // how many timed parts
         byHand: quiz.questions.filter(handGraded).length, // questions graded by hand (grading by question)
+        editQuiz: headQuiz(me, run.quiz_id), // the quiz as it is now in Quizzes, to fix its answer key
         corrections: run.corrects ? { earnBack: run.earn_back, why: !!run.ask_why } : null,
         joinUrl: joinOrigin(req), // where students go (not localhost)
         waiting, flow: flowOf(me, run, quiz, waiting) },

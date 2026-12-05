@@ -97,6 +97,11 @@ async function showRun(runId, replace) {
     if (said && !(await ask.confirm({ title: 'Reopen the quiz?', text: said, ok: 'Reopen quiz' }))) return;
     act(`/api/t/runs/${f.exam}/open`);
   }
+  // Regrade everyone: the exam's answers and its corrections', against the quiz as it is now
+  async function regradeAll(f) {
+    if (!(await ask.confirm({ title: 'Regrade everyone?', text: 'Every answer is graded again against the quiz as it is now. Points and rubric marks you gave by hand stay.', ok: 'Regrade' }))) return;
+    try { const r = await post(`/api/t/runs/${f.exam}/regrade`); aiDone(`Regrading ${plural(r.regraded, 'student')}.`); } catch (e) { alertBox(e.message); }
+  }
   // What the less obvious actions do (shown on hover, beside the menu)
   const LET_IN = "For 10 minutes, the student can sign in again on any computer and continue with the same answers and clock.";
   const INVALIDATE = "Their score counts as 0. They can keep working and aren't told. Un-invalidate restores the score.";
@@ -639,6 +644,9 @@ async function showRun(runId, replace) {
         // a make-up for whoever missed it: only while the corrections are closed (they share the code)
         f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
         lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
+        // a wrong answer key: fix it in the quiz (saving asks to update past scores), or grade again as it is
+        lastRun.editQuiz ? { text: 'Edit quiz', onclick: () => { location.hash = `#quiz/${encodeURIComponent(lastRun.editQuiz)}`; } } : null,
+        f.quiz === 'closed' ? { text: 'Regrade everyone', tip: 'Grades every answer again against the quiz as it is now. Points and rubric marks you gave by hand stay.', onclick: () => regradeAll(f) } : null,
       ];
     })(),
     lockBtn, notifyBtn,

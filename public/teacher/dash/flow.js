@@ -35,11 +35,15 @@ function track(f, where) {
     p === 5 ? (where ? `Released at ${where}` : 'Released') : '',
   ];
   const todo = [false, p >= 1 && !!nq, p === 4 && !!nf, false];
+  // Reopened after corrections (a make-up): Grade and Corrections were done, and stay so, in amber
+  const again = p === 0 && had;
+  if (again) says[1] = nq ? `${plural(nq, 'answer')} to grade` : 'Done';
   return h('ol', { class: 't-steps', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Corrections', 'Scores'].map((label, i) => {
-    const d = done[i] && !(i === 2 && p === 5 && !had);
+    const held = again && (i === 1 || i === 2);
+    const d = held || (done[i] && !(i === 2 && p === 5 && !had));
     const c = i === cur && !d;
-    const cls = d ? 'done' : c ? 'cur' : '';
-    return h('li', { class: cls, 'aria-current': i === cur ? 'step' : null },
+    const cls = held ? 'held' : d ? 'done' : c ? 'cur' : '';
+    return h('li', { class: cls, 'aria-current': i === cur ? 'step' : null, title: held ? 'Done before the quiz was reopened.' : null },
       h('span', { class: 't-step-l' }, h('span', { class: 't-step-dot', 'aria-hidden': 'true' }, d ? icon(ICONS.check, 12, { 'stroke-width': 3 }) : String(i + 1)), label),
       h('span', { class: 't-step-s' + (todo[i] ? ' todo' : ''), text: says[i] }));
   }));

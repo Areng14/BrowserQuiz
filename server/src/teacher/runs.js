@@ -382,6 +382,24 @@ module.exports = function runRoutes(r) {
         const t = totals(a.result, quiz, a.answers, a.layout);
         if (!a.result || (t && t.failed)) gradeAttempt(a, quiz).catch(() => {});
       }
+    } else if (p.action === 'regrade') {
+      // Regrade everyone: every answer turned in, graded again against the quiz as it is now, in this exam and
+      // its corrections. Points and rubric marks the teacher gave by hand stay (as attempts.js regrade).
+      const runs = [run, ...q('SELECT * FROM runs WHERE corrects = ? AND owner_id = ?').all(run.id, me.id)];
+      let n = 0;
+      for (const r of runs) {
+        const rq = r === run ? quiz : store.getQuiz(r.quiz_id);
+        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(r.id)) {
+          const a = store.getAttempt(row.id);
+          const manual = a.result && a.result.manual;
+          a.result = manual ? { manual } : null;
+          store.save(a);
+          gradeAttempt(a, rq, true).catch(() => {});
+          n++;
+        }
+      }
+      audit(me, 'regrade-run', null, run.code);
+      return json(res, 200, { ok: true, regraded: n });
     } else throw new HttpError(404, 'not_found');
     audit(me, p.action + '-run', null, run.code);
     json(res, 200, { ok: true });

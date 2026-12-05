@@ -479,17 +479,19 @@ input[type="file"].input { padding: 6px 10px; }
 .t-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
 .t-steps li.done::before { background: var(--good); }
 .t-steps li.cur::before { background: var(--accent); }
+.t-steps li.held::before { background: var(--warn); } /* done, then the quiz reopened (a make-up) */
 .t-step-l { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 20px; color: var(--ink-2); }
-.t-steps li.done .t-step-l, .t-steps li.cur .t-step-l { color: var(--ink); }
+.t-steps li:is(.done, .cur, .held) .t-step-l { color: var(--ink); }
 .t-step-s { padding-left: 28px; font-size: 13px; line-height: 18px; color: var(--ink-2); }
 .t-step-s:empty { display: none; }
 .t-table .t-total { font-weight: 600; }
 .t-step-s.todo { color: var(--accent); font-weight: 600; }
 .t-step-dot { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--ink-2); }
 .t-steps li.done .t-step-dot { background: var(--good); border-color: var(--good); color: var(--bg); }
+.t-steps li.held .t-step-dot { background: var(--warn); border-color: var(--warn); color: var(--bg); }
 .t-steps li.cur .t-step-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 @media (max-width: 600px) { .t-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; } }
-@media (forced-colors: active) { .t-steps li::before { background: GrayText; } .t-steps li.done::before, .t-steps li.cur::before { background: Highlight; } }
+@media (forced-colors: active) { .t-steps li::before { background: GrayText; } .t-steps li:is(.done, .cur, .held)::before { background: Highlight; } }
 .t-code > div { min-width: 0; } .t-code h1 { overflow-wrap: anywhere; } /* a title with no spaces wraps */
 .t-joincode { font: 600 44px var(--mono); letter-spacing: 0.15em; }
 button.t-joincode { margin: 0 -6px; padding: 0 6px; color: inherit; background: none; border: 0; border-radius: 8px; cursor: zoom-in; }
