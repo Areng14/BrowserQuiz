@@ -17,6 +17,7 @@ import { looseSig, shapeForm } from './sigform.js';
 import { testGrid } from './testgrid.js';
 import { checker, names } from './checks.js';
 import { rulesPart } from './code.js';
+import { gradedBy } from './gradedby.js';
 import { renderPane } from './pane.js';
 import { formatTool } from './formatter.js';
 
@@ -144,7 +145,8 @@ function testsParts(q, src, compile, drawn) {
 
   // ---------- the rest ----------
   const unordered = check(q, q.compare === 'unordered', 'Array/list results can be in any order', (v) => { if (v) q.compare = 'unordered'; else delete q.compare; checks.schedule(); });
-  const rules = rulesPart(q, src.langs(), unordered);
+  const rules = rulesPart(q, unordered);
+  const graded = q.type === 'code' ? gradedBy(q, src.langs()) : null;
   // after the code changes
   function sync() {
     const was = q.mode;
@@ -163,7 +165,7 @@ function testsParts(q, src, compile, drawn) {
   checks.schedule();
   const testsCard = (...top) => h('section', { class: 'qe-card' },
     h('div', { class: 'qe-tools' }, h('h2', { class: 'qe-card-title', text: 'Tests' }), checks.status, h('span', { class: 'qe-grow' }), textBtn), ...top, testsBody, checks.gapBox);
-  return { summary, formBox, testsCard, rules, sync, drawSummary, showCompile: checks.showCompile };
+  return { summary, formBox, testsCard, rules, graded, sync, drawSummary, showCompile: checks.showCompile };
 }
 
 function solutionEditor(q) {
@@ -238,8 +240,9 @@ function solutionEditor(q) {
       h('div', { class: 'qe-tools' }, h('h2', { class: 'qe-card-title', text: 'Solution' }), h('span', { class: 'qe-grow' }), q.languagesAny ? h('span', { class: 't-small t-muted', text: 'Any language' }) : null, fmt.btn, tabs),
       ...langs.map((l) => panels[l].el), fmt.note, compile, h('div', {}, starterBtn), parts.summary, parts.formBox),
     parts.testsCard(),
+    parts.graded.node,
     parts.rules.node);
-  return { node, tick: () => parts.rules.tick(readCode(q).rubric) };
+  return { node, tick: parts.graded.tick };
 }
 
 // A fill question graded by running: its code is above (fillEditor), so here the line saying what the tests
@@ -247,7 +250,7 @@ function solutionEditor(q) {
 function fillTestsEditor(q, compile) {
   const parts = testsParts(q, sources.fill(q), compile);
   const node = h('div', { class: 'qe-stack qe-codeq' }, parts.testsCard(parts.summary, parts.formBox), parts.rules.node);
-  return { node, sync: parts.sync, tick: () => parts.rules.tick(readCode(q).rubric) };
+  return { node, sync: parts.sync, tick: () => {} };
 }
 
 export { fillTestsEditor, solutionEditor };

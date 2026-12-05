@@ -50,7 +50,7 @@ function storedResult(result) {
   if (!result || !result.code) return result;
   const code = {};
   for (const [id, c] of Object.entries(result.code)) {
-    code[id] = Array.isArray(c.tests) ? Object.assign({}, c, { tests: c.tests.map((t) => ({ pass: t.pass, got: t.got, error: t.error })) }) : c;
+    code[id] = Array.isArray(c.tests) ? Object.assign({}, c, { tests: c.tests.map((t) => ({ pass: t.pass, got: t.got, error: t.error, crash: t.crash })) }) : c;
   }
   return Object.assign({}, result, { code });
 }

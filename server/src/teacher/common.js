@@ -251,7 +251,20 @@ function liveRow(student, a, quiz, run) {
 // An exam still open is proctoring only: no answers, scores, replays or reports for the teacher until
 // it's closed, so nothing on the teacher's screen can be read over their shoulder. Practice and
 // corrections aren't sealed.
+// The teacher's own code runs (the quiz maker's Run, the Grade page's): a couple at a time each, so one
+// teacher can't fill the runner's queue
+const teacherRunning = new Map(); // teacher id -> runs under way
+const TEACHER_RUNS = 2;
+async function teacherRun(me, fn) {
+  const going = teacherRunning.get(me.id) || 0;
+  if (going >= TEACHER_RUNS) throw new HttpError(429, 'too_many', 'Wait for the last run to finish.');
+  teacherRunning.set(me.id, going + 1);
+  try { return await fn(); } finally {
+    const n = (teacherRunning.get(me.id) || 1) - 1;
+    if (n > 0) teacherRunning.set(me.id, n); else teacherRunning.delete(me.id);
+  }
+}
 const sealed = (run) => !!run && run.mode !== 'practice' && run.status === 'open';
 const notWhileOpen = (run) => { if (sealed(run)) throw new HttpError(409, 'quiz_open', 'Answers and results show once the quiz is closed.'); };
 
-module.exports = { SESSION_MS, TCH, addTime, aiJobs, aiKeyAad, aiKeyOf, audit, dropQuizzes, getAttemptRun, getRoster, getRun, joinOrigin, keyChecks, keyState, liveRow, newJoinCode, notWhileOpen, parseCsv, partEnd, requireAdmin, requireTeacher, sealed };
+module.exports = { SESSION_MS, TCH, addTime, aiJobs, aiKeyAad, aiKeyOf, audit, dropQuizzes, getAttemptRun, getRoster, getRun, joinOrigin, keyChecks, keyState, liveRow, newJoinCode, notWhileOpen, parseCsv, partEnd, requireAdmin, requireTeacher, sealed, teacherRun };

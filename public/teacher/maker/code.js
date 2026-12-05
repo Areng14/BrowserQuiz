@@ -1,12 +1,12 @@
 // Code: what students read (output, trace and fill questions), and the rules of questions graded by running.
 
-import { ICONS, h, icon, plural, tip } from '../dash/core.js';
+import { ICONS, h, icon, tip } from '../dash/core.js';
 import { ed } from './state.js';
 import { BT, LANGS, countBlanks } from './formats.js';
 import { realign } from './model.js';
 import { codeKeys, grow, insert } from './editing.js';
 import { area, check, field, input, touch } from './core.js';
-import { BAN_HINT, rubricEditor } from './prompt.js';
+import { BAN_HINT } from './prompt.js';
 import { colored, recolor } from './colors.js';
 import { renderPane } from './pane.js';
 import { formatTool } from './formatter.js';
@@ -164,12 +164,12 @@ function fillEditor(q, hooks) {
   };
 }
 
-// ---------- a code question's rules: bans, the rubric, running ----------
+// ---------- a code question's rules: bans, running ----------
 // Folded away until one is set; folded, the heading says what's there. extra: more of the same kind.
 // A fill question graded by running gets the running rules only: its students write blanks, not code.
-function rulesPart(q, refLangs, ...extra) {
+// Who grades it (the rubric) is its own card (gradedby.js).
+function rulesPart(q, ...extra) {
   const fill = q.type === 'fill';
-  const rubric = fill ? null : rubricEditor(q, 'Uses private instance variables', refLangs);
   // Methods students may not use: comma separated, one list for every language or one per language (a
   // Class.method entry names one language's class). Using one scores 0 (server/src/bans.js).
   const banLangs = fill ? [] : q.languages.filter(BT.hasBans);
@@ -196,22 +196,12 @@ function rulesPart(q, refLangs, ...extra) {
   const said = [];
   const banned = [...new Set(Array.isArray(q.ban) ? q.ban : Object.values(q.ban || {}).flat())];
   if (banned.length) said.push(`Not allowed: ${banned.slice(0, 4).join(', ')}${banned.length > 4 ? ', …' : ''}`);
-  const items = (q.rubric || []).filter((x) => x.text.trim()).length;
-  if (items) said.push(plural(items, 'rubric item'));
   if (q.noRun) said.push("Students can't run their code");
   if (q.compare === 'unordered') said.push('Lists in any order');
   const node = h('details', { class: 'qe-card qe-rules', open: said.length > 0 },
-    h('summary', {}, h('span', { class: 'qe-card-title', text: 'Rules and grading' }), said.length ? h('span', { class: 't-small t-muted qe-rules-said', text: said.join('. ') + '.' }) : null),
-    h('div', { class: 'qe-stack' }, fields.length ? h('div', { class: 'qe-stack' }, ...fields, split) : null, rubric && rubric.node, noRun, ...extra));
-  // what the rubric leaves the tests
-  const tick = (rubricPoints) => {
-    if (!rubric) return;
-    const any = q.rubric.some((x) => x.text.trim());
-    rubric.worth.textContent = !any ? '' : rubricPoints < Number(q.points) ? `Tests are worth ${Number(q.points) - rubricPoints} of ${q.points}`
-      : `The rubric is worth all ${plural(Number(q.points), 'point')}, so the tests count for nothing.`;
-    rubric.worth.classList.toggle('qe-off', any && rubricPoints >= Number(q.points));
-  };
-  return { node, tick };
+    h('summary', {}, h('span', { class: 'qe-card-title', text: 'Rules' }), said.length ? h('span', { class: 't-small t-muted qe-rules-said', text: said.join('. ') + '.' }) : null),
+    h('div', { class: 'qe-stack' }, fields.length ? h('div', { class: 'qe-stack' }, ...fields, split) : null, noRun, ...extra));
+  return { node };
 }
 
 export { fillEditor, langOf, outputEditor, rulesPart, traceEditor };

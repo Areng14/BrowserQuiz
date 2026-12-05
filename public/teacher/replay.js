@@ -199,5 +199,29 @@
     play.focus();
   }
 
-  window.BQReplay = { open, build };
+  // For the Grade page's quick replay (dash/typein.js): the recording of the language that ends at their
+  // answer, as where each step falls between 0 and 1 (long pauses capped, as when playing) and the text
+  // there. null when nothing was recorded, or the recording doesn't end at what they turned in.
+  async function timeline(attemptId, questionId, final) {
+    const mine = (await load(attemptId))[questionId] || [];
+    const langs = [...new Set(mine.filter((e) => typeof e.init === 'string').map((e) => e.l || ''))];
+    const runs = langs.map((l) => [l, build(mine.filter((e) => (e.l || '') === l))]);
+    const [lang, r] = runs.find(([, x]) => x.final === final) || [];
+    if (!r || r.steps.length < 3) return null;
+    const at = [0];
+    for (let i = 1; i < r.steps.length; i++) at.push(at[i - 1] + Math.min(PAUSE_CAP, Math.max(0, r.steps[i].t - r.steps[i - 1].t)));
+    const total = at[at.length - 1];
+    if (!total) return null;
+    // paint(el, i, m): step i's code into el, colored (m: Monaco, or null for plain), what it typed marked
+    const paintAt = (el, i, m) => {
+      const text = textAt(r, i);
+      const s = r.steps[i];
+      const one = s && s.ch && s.ch.length === 1 ? s.ch[0] : null;
+      const from = one && one[2] ? Math.max(0, Math.min(text.length, one[0])) : null;
+      paint(el, text, lang, from, from == null ? null : from + one[2].length, m);
+    };
+    return { at: at.map((x) => x / total), paint: paintAt };
+  }
+
+  window.BQReplay = { open, build, timeline };
 })();

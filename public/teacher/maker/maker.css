@@ -230,7 +230,7 @@ details.qe-card:not([open]) { padding-bottom: 16px; }
 .qe-paste > summary { display: flex; align-items: center; gap: 8px; font-weight: 500; list-style: none; } /* like More options */
 .qe-paste > summary::-webkit-details-marker { display: none; }
 .qe-paste > summary::before { border-color: var(--accent); }
-/* Settings' "Paste a quiz.json" is a card beside Quiz and Directions: its title looks like theirs (and like Rules and grading) */
+/* Settings' "Paste a quiz.json" is a card beside Quiz and Directions: its title looks like theirs (and like Rules) */
 .qe-card.qe-paste > summary { color: var(--ink); }
 .qe-card.qe-paste > summary::before { border-color: var(--ink-2); }
 .qe-keys > summary { display: flex; align-items: center; gap: 8px; list-style: none; }
@@ -487,3 +487,23 @@ div.qe-group-material { padding: 12px; }
 .qe-gap-fix { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .qe-gap-fix .btn { display: inline-flex; align-items: center; gap: 6px; }
 .qe-gap-fix pre { flex: 1 1 220px; min-width: 0; margin: 0; padding: 7px 10px; overflow-x: auto; font-size: 13px; background: var(--soft); border-radius: 6px; }
+
+/* Graded by (gradedby.js): who grades a code question, and a bar of the points each side gets */
+.qe-graded > .qe-line { gap: 8px 16px; }
+.qe-seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--soft); border: 1px solid var(--line); border-radius: 9px; }
+.qe-seg > button { min-height: 30px; padding: 0 14px; font: 600 14px var(--font); color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.qe-seg > button:hover { color: var(--ink); }
+.qe-seg > button[aria-pressed="true"] { color: var(--ink); background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16); }
+.qe-seg > button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (pointer: coarse) { .qe-seg > button { min-height: 38px; } }
+.qe-split-box { gap: 8px; }
+.qe-split { display: flex; gap: 2px; height: 10px; overflow: hidden; background: var(--line); border-radius: 5px; }
+.qe-split > i { display: block; flex-basis: 0; min-width: 4px; }
+.qe-split > .tests, .qe-split-key > .tests { --c: var(--accent); }
+.qe-split > .auto, .qe-split-key > .auto { --c: var(--ink-2); }
+.qe-split > .you, .qe-split-key > .you { --c: var(--warn); }
+.qe-split > i { background: var(--c); }
+.qe-split-key { display: flex; flex-wrap: wrap; gap: 4px 18px; color: var(--ink-2); }
+.qe-split-key > span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; background: var(--c); border-radius: 3px; }
+.qe-split-hint { margin: 0; }
+@media (forced-colors: active) { .qe-split > i { background: Highlight; } .qe-split-key > span::before { background: CanvasText; } }

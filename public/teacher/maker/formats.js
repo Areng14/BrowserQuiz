@@ -334,4 +334,4 @@ function checkClassTests(p, C, hasRef) {
   });
 }
 
-export { BLANK, BT, LANGS, TYPES, checkClassTests, checkMethodTests, classTestsText, classesJson, classesText, countBlanks, curD, fullSig, methodTestsText, parseClassTests, parseClasses, parseMethodTests, parseSig, setD, sigText };
+export { BLANK, BT, LANGS, TYPES, parseValues, checkClassTests, checkMethodTests, classTestsText, classesJson, classesText, countBlanks, curD, fullSig, methodTestsText, parseClassTests, parseClasses, parseMethodTests, parseSig, setD, sigText };

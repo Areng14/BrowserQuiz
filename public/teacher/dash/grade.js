@@ -3,6 +3,8 @@
 import { dash } from './state.js';
 import { ICONS, api, h, icon, labeled, mount, plural, post, tip } from './core.js';
 import { aiDialog } from './ai.js';
+import { bench } from './bench.js';
+import { typeIn } from './typein.js';
 import { moreMenu } from './cells.js';
 import { setHash, shell } from './home.js';
 
@@ -11,6 +13,8 @@ import { setHash, shell } from './home.js';
 // Not graded), the one picked on the right with the rubric, points and feedback. Save and next goes on to
 // the next one still to grade. AI grades count as graded: the teacher chose AI, and can still change one.
 // #grade/<run id>/<question id>
+// Code that didn't run comes to the teacher instead of getting 0 (grade.js brokenCode)
+const BROKE = { compile: "Didn't compile", crash: 'Crashed' };
 const QTYPE = { single: 'Multiple choice', multi: 'Select-all', text: 'Short answer', math: 'Math', graph: 'Graph', output: 'Predict the output', trace: 'Trace table', fill: 'Fill in the blanks', essay: 'Written answer', code: 'Code' };
 // Names hidden (Settings, on unless turned off): Student 1, 2, ... instead
 const hidden = () => !(dash.who && dash.who.hideNames === false);
@@ -103,10 +107,10 @@ async function showGrade(runId, qid, opts) {
   const list = h('ul', { class: 't-gq-list', 'aria-label': 'Students', 'aria-describedby': 'gq-count' }, students.map((s) => {
     // the AI's grade waits for the teacher's Save before it counts
     const sg = !graded(s) && s.x.ai && s.x.ai.suggest;
-    const st = s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? 'Not graded'
+    const st = s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? BROKE[s.x.broken] || 'Not graded'
       : `${s.x.points} / ${s.x.max}${s.x.ai && !s.x.ai.changed ? ' (AI)' : ''}`;
     return h('li', {}, h('button', { class: 't-gq-who' + (s === cur ? ' on' : ''), type: 'button', 'aria-current': s === cur ? 'true' : null,
-      onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : ''), text: st })));
+      onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : !sg && s.x.broken ? ' warn' : ''), text: st })));
   }));
   // somewhere for Save and next to go: another answer on this question, or on another, still to grade
   const next = !!cur && (students.some((s) => s !== cur && !graded(s)) || qs.some((x) => x !== q && x.toGrade));
@@ -129,6 +133,10 @@ async function showGrade(runId, qid, opts) {
 // One student's answer to the question, with the rubric, points and feedback
 function gradePane(runId, q, s, name, quiz, o) {
   const card = window.BQReport.question(quiz, s.rq, q.n - 1, { teacher: true, attemptId: s.attemptId, noFeedback: true, part: 'answer' });
+  // code graded by running: run it again, try a call, or a fixed copy (bench.js)
+  const runs = s.x.answer != null && (q.type === 'code' || (q.type === 'fill' && s.rq.run));
+  if (runs) bench(q, s, card);
+  if (q.type === 'code') typeIn(card, s.attemptId, q.id, s.x.answer); // how it was typed, in a few seconds
   return h('section', { class: 't-gq-pane', 'aria-labelledby': 'gq-name' }, h('h2', { id: 'gq-name', tabindex: '-1', text: name }),
     h('div', { class: 't-answers r-view' }, card), gradeBox(runId, q, s, o)); // the report's styles, as in a student's panel
 }
@@ -176,7 +184,11 @@ function gradeBox(runId, q, s, o) {
   save.addEventListener('click', send);
   pts.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   fb.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
-  return h('div', { class: 't-gq-grade' },
+  // how this one's graded: by the tests alone, or sent here because the code didn't run
+  const how = x.broken ? h('p', { class: 't-gq-how warn', text: x.broken === 'compile' ? "Sent to you: it didn't compile" : 'Sent to you: it crashed on every test' })
+    : x.byTests && x.state === 'done' ? h('p', { class: 't-gq-how ok', text: 'Graded by tests' }) : null;
+  if (x.broken && !boxes.length && x.overridePoints == null) pts.placeholder = '0';
+  return h('div', { class: 't-gq-grade' }, how,
     // the AI's overall reason, when it graded without a rubric (with one, its reasons sit on each item)
     x.ai && !x.ai.items && x.ai.why ? h('p', { class: 't-ai' }, h('b', { text: 'AI: ' }), x.ai.why) : null,
     boxes.length ? h('div', { class: 't-rubric' }, h('p', { class: 't-small', text: 'Rubric' }), boxes.map((b) => b.el)) : null,

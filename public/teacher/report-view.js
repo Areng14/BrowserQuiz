@@ -670,5 +670,5 @@
       "Correct answers given in under a quarter of the class's typical time on that question.");
   }
 
-  window.BQReport = { question, student, classOverview, similarCode, sameWrong, fastRight, highlight, h, loadMonaco, tokenClass, PSEUDO_CLASS };
+  window.BQReport = { question, student, classOverview, similarCode, sameWrong, fastRight, highlight, h, loadMonaco, tokenClass, PSEUDO_CLASS, markSpan, speedMark };
 })();

@@ -144,8 +144,9 @@ function readCode(q) {
   if (r.sample.tests.length > 10) r.problems.push('At most 10 sample tests.');
   if (r.hidden.tests.length > 100) r.problems.push('At most 100 hidden tests.');
   const rubric = (q.rubric || []).filter((x) => x.text.trim()).reduce((s, x) => s + (Number(x.points) || 0), 0);
-  if (rubric >= Number(q.points)) r.problems.push('Rubric points must add up to less than the question\'s points.');
+  if (rubric > Number(q.points)) r.problems.push('Rubric points add up to more than the question is worth.');
   (q.rubric || []).forEach((x, k) => {
+    if (!x.text.trim() && Number(x.points) > 0) r.problems.push(`Rubric item ${k + 1}: say what earns its points.`);
     for (const v of [x.require, x.forbid]) {
       for (const p of typeof v === 'string' ? [v] : Object.values(v || {})) {
         try { new RegExp(p, 'm'); } catch (e) { r.problems.push(`Rubric item ${k + 1}: the regex isn't valid (${e.message}).`); return; }

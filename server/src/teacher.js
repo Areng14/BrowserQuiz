@@ -9,6 +9,7 @@ module.exports = function teacherRoutes(r) {
   require('./teacher/rosters')(r);
   require('./teacher/runs')(r);
   require('./teacher/live')(r);
+  require('./teacher/runcode')(r); // before attempts' /:action
   require('./teacher/attempts')(r);
   require('./teacher/grades')(r);
   require('./teacher/trace')(r);

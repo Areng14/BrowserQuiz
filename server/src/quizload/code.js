@@ -186,7 +186,8 @@ function normalizeCode(where, q) {
     for (const item of out.rubric) { if (item.require) item.require = only(item.require); if (item.forbid) item.forbid = only(item.forbid); }
   }
   const rubricPoints = out.rubric.reduce((s, r) => s + r.points, 0);
-  if (rubricPoints >= Number(q.points || 1)) fail(`${where}: rubric points must be less than the question's points, so the tests are worth something.`);
+  // A rubric worth all the points makes the tests worth nothing: the teacher grades it, running the code on the Grade page.
+  if (rubricPoints > Number(q.points || 1)) fail(`${where}: rubric points add up to more than the question is worth.`);
   // starter: "empty" | "stubs" (default) | { java: "...custom...", python: "..." }
   out.starterStyle = q.starter === 'empty' ? 'empty' : 'stubs';
   out.starter = {};

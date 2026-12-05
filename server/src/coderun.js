@@ -276,7 +276,33 @@ async function gradeCode(q, answer) {
       call: H.callText(q, tests[i], answer.language),
       expected: H.expectedText(q, tests[i], answer.language),
       got: t.error ? t.error : q.mode === 'method' ? H.show(q.signature.returns, t.got, answer.language, q.types) : undefined,
+      crash: t.error ? true : undefined, // it didn't run to an answer: crashed, ran out of time
     })),
+  };
+}
+
+// The Grade page's run, for the teacher: their code (or the teacher's edited copy) against every test, or one
+// call the teacher typed (expected undefined). Teachers only: hidden tests' inputs and values come back.
+async function runForTeacher(q, lang, code, tests) {
+  const r = await runTests(q, lang, code, tests, { urgent: true });
+  if (r.status === 'compile_error') return { status: 'compile_error', message: String(r.message || "Didn't compile.").slice(0, 4000) };
+  if (r.status !== 'ok') return { status: 'error', message: r.message || 'The code runner had a problem. Try again in a moment.' };
+  const banned = [...new Set([...B.bannedUse(q.ban, lang, r.scan, q.types), ...B.sourceUse(q.ban, lang, code)])];
+  const cut = (x) => (x == null ? null : String(x).length > 400 ? String(x).slice(0, 400) + '…' : String(x));
+  return {
+    status: 'ok',
+    banned: banned.length ? banned : null,
+    printed: cut(r.printed),
+    tests: r.tests.map((t, i) => {
+      const typed = q.mode !== 'method' || tests[i].expected !== undefined;
+      return {
+        pass: typed ? !!t.pass : null,
+        error: t.error ? cut(t.error) : null,
+        call: cut(H.callText(q, tests[i], lang)),
+        expected: typed ? cut(H.expectedText(q, tests[i], lang)) : null,
+        got: t.error ? null : q.mode === 'method' ? cut(H.show(q.signature.returns, t.got, lang, q.types)) : null,
+      };
+    }),
   };
 }
 
@@ -405,4 +431,4 @@ async function checkOutputs(quiz) {
   if (problems.length) throw new QuizError('The output check failed:\n- ' + problems.slice(0, 20).join('\n- '));
 }
 
-module.exports = { asOwner, runSamples, gradeCode, checkReferences, checkSolutions, checkOutputs, runJob, runnerConfigured, runnerHealthy, runnerLanguages, knownLanguages, missingLanguages, studentLanguages };
+module.exports = { asOwner, runSamples, runForTeacher, gradeCode, checkReferences, checkSolutions, checkOutputs, runJob, runnerConfigured, runnerHealthy, runnerLanguages, knownLanguages, missingLanguages, studentLanguages };

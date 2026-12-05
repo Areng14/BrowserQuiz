@@ -12,16 +12,14 @@ const { quizJsonText } = require('../quiztext');
 const { publicQuiz } = require('../student');
 const { asOwner, runSamples, gradeCode, checkSolutions, runJob, runnerConfigured, runnerLanguages } = require('../coderun');
 const { findGaps } = require('../mutants');
-const { audit, requireTeacher } = require('./common');
+const { audit, requireTeacher, teacherRun } = require('./common');
 const Retention = require('../retention');
 const { checkQuiz, getQuizRow, imagePaths, parseQuizJson, previewLayout, questionPrompt, quizError, quizPrompt, quizSource, retireQuiz, saveQuiz, staleRuns } = require('./library');
 
 // A teacher's own use of the code runner (previews, checks, uploads) goes through asOwner, which keeps it to a
 // share of the runner's slots (coderun.js), and these keep how many of their previews are under way at once.
 const mine = (me) => 't:' + me.id;
-const previewRuns = new Map(); // teacher id -> Runs under way
 const previewGrades = new Set(); // teachers with a preview being graded
-const PREVIEW_RUNS = 2;
 
 module.exports = function quizRoutes(r) {
   r.get('/api/t/overview', (req, res) => {
@@ -248,17 +246,9 @@ module.exports = function quizRoutes(r) {
     const qq = quiz.questions.find((x) => x.id === body.questionId && isRun(x));
     const code = qq && qq.type === 'fill' ? (Array.isArray(body.blanks) ? fillTemplate(qq.code, body.blanks.map((b) => String(b || '').slice(0, 500))) : null) : body.code;
     if (!qq || !qq.languages.includes(body.language) || typeof code !== 'string') throw new HttpError(400, 'bad_request');
-    const going = previewRuns.get(me.id) || 0;
-    if (going >= PREVIEW_RUNS) throw new HttpError(429, 'too_many');
-    previewRuns.set(me.id, going + 1);
-    try {
-      json(res, 200, await asOwner(mine(me), () => runSamples(qq, body.language, code.slice(0, 50000))));
-    } catch (e) {
-      json(res, 200, { status: 'error', message: 'Code runner offline.' });
-    } finally {
-      const n = (previewRuns.get(me.id) || 1) - 1;
-      if (n > 0) previewRuns.set(me.id, n); else previewRuns.delete(me.id);
-    }
+    json(res, 200, await teacherRun(me, async () => {
+      try { return await asOwner(mine(me), () => runSamples(qq, body.language, code.slice(0, 50000))); } catch (e) { return { status: 'error', message: 'Code runner offline.' }; }
+    }));
   });
 
   r.post('/api/t/quizzes/:id/grade', async (req, res, p) => {

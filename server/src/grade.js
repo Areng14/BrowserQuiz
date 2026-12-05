@@ -160,6 +160,14 @@ function codeAnswered(qq, ans) {
   return ans.code.trim() !== String(H.starterCode(qq, ans.language) || '').trim();
 }
 
+// 'compile' | 'crash' | null: a run answer that never got to an answer on any test
+function brokenCode(qq, result, answered) {
+  const c = isRun(qq) && answered && result.code ? result.code[qq.id] : null;
+  if (!c || c.status !== 'done' || c.banned || !Array.isArray(c.tests) || !c.tests.length) return null;
+  if (c.compileError) return 'compile';
+  return c.tests.every((t) => t.crash) ? 'crash' : null;
+}
+
 function questionScore(qq, result, answers) {
   const m = (result.manual || {})[qq.id] || {};
   let points = 0;
@@ -180,9 +188,12 @@ function questionScore(qq, result, answers) {
     : qq.type === 'essay' ? typeof ans === 'string' && ans.trim() !== '' : answers ? ans != null : true;
   // Written answers always need the teacher; others only when a rubric item isn't checked automatically.
   const byHand = (qq.rubric || []).some((r) => r.points > 0 && !(r.id in auto));
-  const review = state !== 'pending' && (byHand || qq.type === 'essay') && answered && !m.reviewed && m.override == null;
+  // Code that didn't run (no compile, or every test crashed or ran out of time) goes to the teacher too,
+  // who can give points for what's there. A banned method scores 0 by the question's own rule.
+  const broken = brokenCode(qq, result, answered);
+  const review = state !== 'pending' && (byHand || qq.type === 'essay' || !!broken) && answered && !m.reviewed && m.override == null;
   if (m.override != null) { points = m.override; state = 'done'; }
-  return { points: Math.round(points * 100) / 100, max: qq.points, state, review, override: m.override != null };
+  return { points: Math.round(points * 100) / 100, max: qq.points, state, review, override: m.override != null, broken };
 }
 
 // layout: the attempt's, so a quiz with question pools counts only that student's questions.
@@ -295,6 +306,8 @@ function answerReport(quiz, a) {
       row.language = ans ? ans.language : null;
       row.code = res.code ? res.code[qq.id] : null;
       row.samples = qq.tests.hidden.length;
+      // Try it on the Grade page: the method's name and its parameters' names
+      if (qq.mode === 'method' && qq.signature) row.call = { name: qq.signature.name, params: qq.signature.params.map((p) => p.name) };
       row.starter = ans ? H.starterCode(qq, ans.language) : null;
     }
     if (res.auto && res.auto.detail[qq.id]) row.correct = res.auto.detail[qq.id].correct;
@@ -304,6 +317,7 @@ function answerReport(quiz, a) {
       row.state = sc.state;
       row.override = sc.override;
       row.review = sc.review;
+      row.broken = sc.broken;
       const mm = (res.manual || {})[qq.id];
       if (mm && mm.ai) row.ai = mm.ai; // the AI's grade and reasons (teacher only)
     }
@@ -311,6 +325,8 @@ function answerReport(quiz, a) {
     const auto = autoMarks(qq, res);
     row.rubric = (qq.rubric || []).map((r) => ({ id: r.id, text: r.text, points: r.points, checked: rubricMet(r, m, auto), auto: r.id in auto && !m.reviewed }));
     row.overridePoints = m.override != null ? m.override : null;
+    // nothing for a person to grade on this question: the tests (or the answer key) decide
+    row.byTests = qq.type !== 'essay' && !(qq.rubric || []).some((r) => r.points > 0 && !(r.id in auto));
     return row;
   });
 }

@@ -676,7 +676,14 @@ slow solution can't finish in time. Method mode only.
 
 The code part is worth `points` minus the rubric points. Students earn the share of hidden
 test weight they pass. Rubric items with a check (below) grade themselves; the teacher ticks
-the rest in the dashboard. Rubric points must total less than `points`.
+the rest in the dashboard. Rubric points can't total more than `points`. A rubric worth all of
+them makes the tests worth nothing: the teacher grades the question, and the tests are there to
+run on the Grade page. The quiz maker's **Graded by** (Tests, Tests and me, Me) sets this up.
+
+Code that doesn't compile, or crashes on every hidden test, goes to the teacher whatever the
+rubric says, so they can give partial credit. On the Grade page, **Run tests** runs a student's
+code against every test, hidden ones too; **Edit a copy** runs a fixed copy without saving it;
+and **Try it** calls a method with values the teacher types, beside what the solution returns.
 
 ### Banned methods
 
