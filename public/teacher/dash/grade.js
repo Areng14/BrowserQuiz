@@ -127,6 +127,9 @@ async function showGrade(runId, qid, opts) {
       h('div', { class: 't-gq-side' }, h('p', { class: 't-gq-count', id: 'gq-count', text: `${done} of ${students.length} graded` }), list),
       pane))));
   if (cur && window.BQReport) { window.BQReport.highlight(ask); window.BQReport.highlight(pane); }
+  // on another question, from the top
+  const where = `${runId}/${q.id}`;
+  if (dash.gradeAt !== where) { dash.gradeAt = where; window.scrollTo(0, 0); }
   if (allDone) back.focus(); // scrolled to, with the line saying so under it
   else if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
 }

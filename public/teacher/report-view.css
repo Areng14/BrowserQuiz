@@ -94,6 +94,7 @@
 .r-view .math.display { display: block; margin: 6px 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
 .r-view .r-img { display: block; max-width: 100%; max-height: 320px; margin: 8px 0; border-radius: 6px; }
 .r-view .r-label { margin: 0 0 4px; font-size: 12px; font-weight: 700; letter-spacing: 0.02em; text-transform: uppercase; color: var(--ink-2); }
+.r-view .r-q > .r-label { margin-top: 16px; } /* a part of the answer (Didn't compile, Rubric), clear of what's above it */
 .r-view .r-none { margin: 0; color: var(--ink-2); font-style: italic; }
 .r-view .r-text { margin: 0; }
 .r-view .r-also { margin: 4px 0 0; font-size: 13px; color: var(--ink-2); }
