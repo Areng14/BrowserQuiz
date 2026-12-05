@@ -633,7 +633,7 @@
     const rows = similar.flatMap((qs) => qs.pairs.map((p) => {
       const codeOf = (i) => { const q = students[i].questions.find((x) => x.id === qs.id); return (q && q.answer) || ''; };
       const note = [`Question ${qs.n}`, `${Math.round(p.score * 100)}% alike`, p.names >= 0.6 ? 'same names' : null,
-        p.comments ? `${p.comments} same ${p.comments === 1 ? 'comment' : 'comments'}` : null].filter(Boolean).join(' · ');
+        p.comments ? `${p.comments} same ${p.comments === 1 ? 'comment' : 'comments'}` : null].filter(Boolean).join(', ');
       return pairRow(students, p.a, p.b, note, () => {
         const [left, right] = sideBySide(codeOf(p.a), codeOf(p.b), p.language);
         const col = (i, box) => h('div', { class: 'r-sim-col' }, h('p', { class: 'r-pair-who', text: students[i].name }), box);

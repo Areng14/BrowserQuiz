@@ -331,7 +331,7 @@ function overview(run) {
   groups.forEach((g) => { g.points = g.qs.reduce((t, q) => t + q.points, 0); });
   if (!groups.length) return null;
   return h('div', { class: 'overview' }, groups.map((g) => h('details', { class: 'ov-group' },
-    h('summary', {}, h('span', {}, h('b', { text: `${g.title}: ` }), `${plural(g.qs.length, 'question')} (${plural(round2(g.points), 'point')})${g.mins ? ` · ${g.mins} min` : ''}`)),
+    h('summary', {}, h('span', {}, h('b', { text: `${g.title}: ` }), `${plural(g.qs.length, 'question')} (${plural(round2(g.points), 'point')})${g.mins ? ` in ${plural(g.mins, 'minute')}` : ''}`)),
     h('ul', { class: 'ov-list' }, g.qs.map((q) => h('li', {},
       q.n ? `Question ${q.n}${q.name ? `: ${q.name}` : ''}` : q.name || 'Unnamed question',
       h('span', { class: 'ov-pts', text: ` (${plural(q.points, 'point')})` })))))));

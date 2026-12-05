@@ -343,7 +343,7 @@ async function showRun(runId, replace) {
         score = scoreText(a.score, a.max);
         if (a.pending) score += ' (grading)';
         else if (a.failed) score += ' (grading failed)';
-        else if (a.review) score += ' (needs review)';
+        else if (a.review) score += ' (needs grading)';
         if (a.corrections && table !== 'corr') score += `, total ${a.corrections.final} / ${a.corrections.max}`; // exam, plus what corrections earned back
       }
       const open = () => { dash.selected = a.id; lastDetail = ''; showDetail(a.id); refresh(); };
@@ -407,7 +407,7 @@ async function showRun(runId, replace) {
       else if (x.ai && !x.ai.changed) notes.push('Graded by AI');
       else if (x.ai) notes.push('Graded by AI, then changed by you');
       else if (x.override) notes.push('Points set by you');
-      if (x.review && !sg) notes.push('Needs review');
+      if (x.review && !sg) notes.push('Needs grading');
       if (notes.length) sec.append(h('p', { class: 't-small t-muted', text: notes.join('. ') + '.' }));
       // The AI's reasons, to check before trusting the grade.
       // With a rubric, its reasons sit on each item below; the box only holds a note, if there is one.
@@ -459,7 +459,7 @@ async function showRun(runId, replace) {
           h('ul', { class: 't-events' }, d.events.map((e) => h('li', { class: e.severity }, h('time', { text: clock(e.t) }), h('span', {}, eventName(e), e.detail ? h('span', { class: 't-muted', text: ` ${e.detail}` }) : null))))),
         h('div', { class: 't-section' }, h('h3', { text: 'Mouse trail' }), canvas,
           d.userAgent ? h('p', { class: 't-muted t-small', title: d.userAgent, text: browserName(d.userAgent) }) : null)),
-      h('div', { class: 't-section' }, h('h3', { text: d.sealed ? 'Answers' : d.totals ? `Answers (${scoreText(d.totals.score, d.totals.max)}${d.totals.pending ? ', code still grading' : d.totals.failed ? ', grading failed' : d.totals.review ? ', needs review' : ''})` : 'Answers so far' }), answers)));
+      h('div', { class: 't-section' }, h('h3', { text: d.sealed ? 'Answers' : d.totals ? `Answers (${scoreText(d.totals.score, d.totals.max)}${d.totals.pending ? ', code still grading' : d.totals.failed ? ', grading failed' : d.totals.review ? ', needs grading' : ''})` : 'Answers so far' }), answers)));
     drawTrail(canvas, d.mouse);
     if (!d.sealed) window.BQReport.highlight(answers);
     if (keep) { const again = detail.querySelector(`[data-key="${CSS.escape(keep)}"]`); if (again) again.focus({ preventScroll: true }); }

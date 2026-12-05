@@ -209,8 +209,8 @@ function passkeysSection(card) {
     list.replaceChildren(...keys.map((k) => h('li', {},
       h('span', { class: 't-pk-what' }, h('span', { class: 't-pk-name', text: k.name }),
         h('span', { class: 't-small t-muted t-pk-meta' },
-          h('span', { text: `Added ${day(k.createdAt)}` }), ' · ',
-          h('span', { text: k.lastUsedAt ? `Last used ${date(k.lastUsedAt)}` : 'Not used yet' }))),
+          h('span', { text: `Added ${day(k.createdAt)},` }), ' ',
+          h('span', { text: k.lastUsedAt ? `last used ${date(k.lastUsedAt)}` : 'not used yet' }))),
       h('button', { class: 'btn small outline-danger', type: 'button', text: 'Remove', 'aria-label': `Remove ${k.name}`, onclick: async () => {
         if (!(await ask.confirm({ title: `Remove ${k.name}?`, text: "You can't sign in with it after this.", ok: 'Remove', danger: true }))) return;
         msg.textContent = '';

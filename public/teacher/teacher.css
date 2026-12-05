@@ -381,6 +381,7 @@ input[type="file"].input { padding: 6px 10px; }
 .t-ai-key[hidden] { display: none; }
 .t-ai-key p { margin: 0; }
 .t-ai-ready { margin: 0; }
+.t-ai-ready .t-linkbtn + .t-linkbtn { margin-left: 4px; }
 .t-ai-keyrow { flex-wrap: nowrap; gap: 8px; align-items: stretch; }
 .t-ai-keyrow .input { flex: 1; min-width: 0; font-family: var(--mono); }
 .t-linkbtn { padding: 0; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }

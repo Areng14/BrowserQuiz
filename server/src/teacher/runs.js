@@ -70,10 +70,14 @@ module.exports = function runRoutes(r) {
     const me = requireTeacher(req);
     const run = getRun(me, p.id);
     const quiz = store.getQuiz(run.quiz_id);
-    for (const x of q('SELECT id FROM attempts WHERE run_id = ?').all(run.id)) store.forget(x.id);
+    // an exam's corrections go with it: they share its code and page, and are nothing without it
+    const ids = [run.id, ...q('SELECT id FROM runs WHERE corrects = ? AND owner_id = ?').all(run.id, me.id).map((x) => x.id)];
+    for (const id of ids) for (const x of q('SELECT id FROM attempts WHERE run_id = ?').all(id)) store.forget(x.id);
     tx(() => {
-      q('DELETE FROM failed_ids WHERE run_id = ?').run(run.id);
-      q('DELETE FROM runs WHERE id = ?').run(run.id);
+      for (const id of ids) {
+        q('DELETE FROM failed_ids WHERE run_id = ?').run(id);
+        q('DELETE FROM runs WHERE id = ?').run(id);
+      }
       if (!q('SELECT 1 FROM runs WHERE quiz_id = ? LIMIT 1').get(run.quiz_id)) q('DELETE FROM quizzes WHERE id = ? AND archived = 1').run(run.quiz_id);
       if (!q('SELECT 1 FROM runs WHERE roster_id = ? LIMIT 1').get(run.roster_id)) q('DELETE FROM rosters WHERE id = ? AND archived = 1').run(run.roster_id);
     });

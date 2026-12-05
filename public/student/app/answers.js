@@ -228,7 +228,7 @@ function nextPartRow(withMinutes) {
   if (!next) return null;
   const mins = Math.round((S.partEnds[n] - S.partEnds[n - 1]) / 60000); // their own, with extra time
   return h('div', { class: 'next-part' }, lockIcon(),
-    h('span', { class: 'np-text' }, h('b', { text: next.title }), ` ${rangeOf(next)}${withMinutes ? ` · ${mins} min` : ''}`),
+    h('span', { class: 'np-text' }, h('b', { text: next.title }), ` ${rangeOf(next)}${withMinutes ? `, ${plural(mins, 'minute')}` : ''}`),
     h('span', { class: 'np-when' }, 'Opens in ', h('span', { class: 'np-left', 'data-part-left': '', text: mmss(partLeft(n)) })));
 }
 const lockIcon = (size = 18) => icon('lock', size);

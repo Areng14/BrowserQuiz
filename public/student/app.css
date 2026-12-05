@@ -265,7 +265,6 @@ select.input:not([multiple]), select.select {
 .scratch-note { position: absolute; margin: 0; padding: 2px 6px; font: 14px/1.45 var(--mono); color: var(--ink); background: transparent; border: 1px dashed transparent; border-radius: 4px; resize: none; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
 .scratch-board[data-tool="text"] .scratch-note { pointer-events: auto; }
 .scratch-note:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); background: color-mix(in srgb, var(--bg) 85%, transparent); }
-.qbar-progress { font-size: 14px; color: var(--ink-2); }
 /* time left, in the middle of the top bar: plain text, red under 5 minutes, bold red under 1 */
 .timer { font: 600 16px var(--mono); font-variant-numeric: tabular-nums; transition: color 0.3s; }
 .timer:empty { visibility: hidden; } /* no time limit (or Preview): it still holds the middle, so the tools stay on the right */
@@ -527,7 +526,7 @@ select.input:not([multiple]), select.select {
 
 @media (max-width: 600px) {
   .screen { padding-top: 72px; }
-  .qbar-progress { display: none; }
+  .game-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; } /* the snake and lock say it */
   .qnav .btn { padding: 0 10px; }
   .qbar, .qbar-side { gap: 8px; }
   /* the tools keep their width (they'd run over the clock otherwise); the name gives way */
@@ -643,8 +642,8 @@ h1[tabindex="-1"]:focus { outline: none; }
 .fill-results { border: 1px solid var(--line); border-radius: 6px; }
 
 /* Lines the compiler or a crash points at */
-.bq-err-line { background: rgba(229, 83, 75, 0.16); }
-.bq-err-gutter { background: #e5534b; width: 3px !important; margin-left: 3px; }
+.bq-err-line { background: color-mix(in srgb, var(--bad) 16%, transparent); }
+.bq-err-gutter { background: var(--bad); width: 3px !important; margin-left: 3px; }
 @media (max-width: 360px) { .q-jump-word { display: none; } }
 
 /* Touch screens have no hover: a tapped button would keep its hover color until the next tap elsewhere */
@@ -694,134 +693,6 @@ h1[tabindex="-1"]:focus { outline: none; }
 .pad-dot { display: block; border-radius: 50%; background: currentColor; }
 .pad-fmt { font: 600 15px var(--font); }
 .pad-fmt-i { font-style: italic; } .pad-fmt-u { text-decoration: underline; text-underline-offset: 2px; }
-
-/* ---------- calculator (calculator.js) ---------- */
-.qbar .calc-btn[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); }
-.calc-panel {
-  /* under the top bar and clear of the bottom one, so it never sits on Next */
-  position: fixed; top: 60px; right: 16px; z-index: 18; width: min(var(--calc-w, 360px), calc(100vw - 32px)); max-height: calc(100dvh - 128px);
-  overflow-y: auto; padding: 12px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 12px;
-  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28); font: 15px/1.4 var(--font);
-}
-/* Docked (calculator.js: not dragged anywhere): on a wide screen the question slides left to make room,
-   and with the scratchpad open the calculator sits just left of it. */
-@media (min-width: 960px) {
-  .quiz > .qmain { transition: padding-right 0.2s ease; }
-  .quiz.calc-docked > .qmain { padding-right: calc(var(--calc-w) + 32px); }
-  .quiz.with-scratch.calc-docked > .calc-panel { right: calc(var(--scratch-col) + 16px); }
-}
-@media (prefers-reduced-motion: reduce) { .quiz > .qmain { transition: none; } }
-.calc-panel *, .calc-panel *::before, .calc-panel *::after { box-sizing: border-box; }
-.calc-panel [hidden] { display: none !important; }
-.calc-head {
-  display: flex; align-items: center; gap: 8px; margin: -12px -12px 10px; padding: 6px;
-  border-bottom: 1px solid var(--line); cursor: grab; user-select: none; touch-action: none;
-}
-.calc-head.dragging, .calc-head.dragging * { cursor: grabbing; }
-.calc-head h2 { margin: 0; padding-left: 8px; font-size: 15px; }
-.calc-head-gap { flex: 1; align-self: stretch; }
-.calc-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 50%; cursor: pointer; }
-.calc-close:hover { color: var(--ink); background: var(--soft); }
-.calc-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; } /* like the graph's (graph.css) */
-.calc-seg button { min-height: 28px; padding: 0 12px; font: 600 13px var(--font); color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; }
-.calc-seg button:hover { color: var(--ink); }
-.calc-seg button[aria-pressed="true"], .calc-seg button[aria-selected="true"] { color: var(--ink); background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
-.calc-screen { display: flex; flex-direction: column; gap: 8px; }
-.calc-editor { position: relative; }
-/* the display: what's typed, and under it Clear and the answer */
-.calc-display { display: flex; flex-direction: column; gap: 2px; padding: 6px 10px 8px 12px; background: var(--editor); border: 1px solid var(--field-line); border-radius: 12px; }
-.calc-display:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.calc-mathfield {
-  min-width: 0; min-height: 36px; font-size: 22px; color: var(--ink); background: transparent; border: 0; outline: none;
-  --caret-color: var(--accent); --selection-background-color: var(--hl-b); --selection-color: var(--ink);
-  --contains-highlight-background-color: transparent; --primary-color: var(--accent);
-  --placeholder-color: var(--ink-2); --placeholder-opacity: 1;
-}
-.calc-mathfield::part(menu-toggle), .calc-mathfield::part(virtual-keyboard-toggle) { display: none; }
-.calc-mathfield:focus-visible { outline: none; }
-.calc-suggest {
-  position: absolute; z-index: 2; top: calc(100% + 4px); left: 0; right: 0; max-height: 200px; overflow-y: auto; margin: 0; padding: 4px;
-  list-style: none; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12);
-}
-.calc-suggest button { display: block; width: 100%; padding: 6px 10px; text-align: left; color: var(--ink); background: none; border: 0; border-radius: 6px; cursor: pointer; }
-.calc-suggest button:hover { background: var(--soft); }
-.calc-suggest button.chosen { background: var(--hl-b); }
-.calc-suggest code, .calc-sig code { display: block; padding: 0; background: none; font: 13px var(--mono); }
-.calc-suggest code { color: var(--accent); }
-.calc-suggest span { display: block; font-size: 12px; color: var(--ink-2); }
-.calc-sig { margin: 4px 0 0; font-size: 12px; color: var(--ink-2); }
-.calc-sig code { color: var(--ink); }
-.calc-sig code .on { color: var(--accent); font-weight: 700; }
-.calc-readout {
-  display: flex; flex-direction: column; justify-content: center; min-height: 48px; padding: 6px 10px; overflow-x: auto; overflow-wrap: anywhere;
-  background: var(--soft); border: 1px solid var(--line); border-radius: 12px; font-size: 14px; font-variant-numeric: tabular-nums;
-}
-.calc-readout.quiet { min-height: 0; padding: 0; border: 0; background: none; }
-.calc-result { display: flex; align-items: flex-end; gap: 8px; }
-.calc-result > .calc-out { flex: 1; min-width: 0; }
-.calc-display .calc-readout { min-height: 30px; padding: 0; background: none; border: 0; border-radius: 0; }
-.calc-clear {
-  flex: none; min-height: 28px; padding: 0 10px; font: 500 13px var(--font); color: var(--ink-2);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
-}
-.calc-clear:hover { color: var(--ink); background: var(--soft); }
-.calc-readout > output, .calc-readout > .calc-empty { align-self: flex-end; }
-.calc-single { font-size: 24px; }
-.calc-eq { color: var(--accent); }
-.calc-empty { font-size: 24px; color: var(--ink-2); }
-.calc-error { font-size: 14px; color: var(--bad); }
-.calc-matrix { display: flex; align-items: stretch; gap: 6px; }
-.calc-matrix table { border-collapse: collapse; font-size: 14px; }
-.calc-matrix td { padding: 1px 8px; text-align: right; }
-.calc-bracket { width: 6px; border: 1px solid var(--ink-2); border-right: 0; border-radius: 2px 0 0 2px; }
-.calc-bracket.right { border: 1px solid var(--ink-2); border-left: 0; border-radius: 0 2px 2px 0; }
-/* functions in the first three columns, numbers in the last four */
-.calc-keys { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.calc-keys button {
-  display: grid; place-items: center; min-height: 40px; padding: 0 2px; font: 500 16px var(--font); color: var(--ink);
-  background: var(--bg); border: 1px solid var(--line); border-radius: 12px; cursor: pointer; font-variant-numeric: tabular-nums;
-}
-.calc-keys button:hover:not(:disabled) { background: var(--soft); }
-.calc-keys button:active:not(:disabled) { border-color: var(--accent); }
-.calc-keys button:disabled { color: var(--ink-2); opacity: 0.6; cursor: default; }
-.calc-keys button.fn { font-size: 13px; color: var(--ink-2); background: var(--soft); }
-.calc-keys button.op { color: var(--accent); font-weight: 700; }
-.calc-keys button.eq { color: var(--accent-ink); background: var(--accent); border-color: var(--accent); font-weight: 700; }
-.calc-keys button.eq:hover { background: var(--accent); filter: brightness(1.08); }
-.calc-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-.calc-curve { display: flex; align-items: center; gap: 8px; }
-.calc-curve > label { flex: none; font-size: 13px; color: var(--ink-2); font-variant-numeric: tabular-nums; }
-.calc-curve > .calc-editor { flex: 1; min-width: 0; }
-.calc-swatch { flex: none; align-self: stretch; width: 3px; min-height: 24px; border-radius: 2px; background: currentColor; }
-.calc-panel .c1 { color: var(--accent); }
-.calc-panel .c2 { color: var(--warn); }
-.calc-panel .c3 { color: var(--good); }
-.calc-text, .calc-area input {
-  width: 100%; min-width: 0; height: 34px; padding: 0 10px; color: var(--ink); background: var(--editor);
-  border: 1px solid var(--field-line); border-radius: 10px; font: 14px var(--mono);
-}
-.calc-text:focus, .calc-area input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-.calc-plot { display: block; width: 100%; height: auto; background: var(--editor); border: 1px solid var(--line); border-radius: 12px; cursor: crosshair; touch-action: none; }
-.calc-plot:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.calc-plot .grid { stroke: var(--line); stroke-width: 0.6; }
-.calc-plot .axis { stroke: var(--ink-2); stroke-width: 1; }
-.calc-plot .tick { fill: var(--ink-2); font-size: 8px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-.calc-plot .curve { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
-.calc-plot .trace line { stroke: currentColor; stroke-width: 0.8; stroke-dasharray: 2 3; opacity: 0.6; }
-.calc-plot .trace circle { fill: var(--editor); stroke: currentColor; stroke-width: 2; }
-.calc-plot .trace .snapped { fill: currentColor; stroke: var(--editor); }
-.calc-plot .trace rect { fill: var(--bg); stroke: currentColor; stroke-width: 0.8; }
-.calc-plot .trace text { fill: var(--ink); font-size: 9px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-.calc-area { display: flex; align-items: center; gap: 8px; }
-.calc-area label { display: flex; flex: none; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
-.calc-area input { width: 72px; }
-.calc-area .btn { flex: none; margin-left: auto; border-radius: 10px; }
-@media (max-width: 560px) {
-  /* docked at the bottom, above the question bar (Back, Next) rather than over it */
-  .calc-panel { left: 12px !important; right: 12px !important; top: auto !important; bottom: calc(77px + env(safe-area-inset-bottom, 0px)) !important; width: auto; max-height: calc(100dvh - 146px - env(safe-area-inset-bottom, 0px)); }
-  .calc-head { cursor: default; touch-action: auto; }
-  .calc-keys button { min-height: 44px; }
-}
 
 /* a quiz in progress can't be printed or saved as a PDF */
 @media print { html.bq-noprint body { display: none !important; } }

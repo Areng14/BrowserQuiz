@@ -180,7 +180,7 @@
       i = 0;
       slider.max = String(r.steps.length - 1);
       const st = r.stats;
-      stats.textContent = `${st.typed} characters typed · ${st.deleted} deleted · longest pause ${clock(st.pause)} · biggest single insert ${st.biggest} characters`;
+      stats.textContent = `${st.typed} characters typed, ${st.deleted} deleted, longest pause ${clock(st.pause)}, biggest single insert ${st.biggest} characters`;
       note.hidden = final == null || r.final === final;
       show();
     }

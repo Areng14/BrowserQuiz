@@ -72,7 +72,7 @@ const DONE = {
   time: ["Time's up", 'Your answers were turned in.'],
   ended: ['Quiz ended', 'Your teacher ended the quiz. Your answers were turned in.'],
   mine: ['Quiz ended', 'Your teacher ended your quiz. Your answers were turned in.'],
-  already: ['Already turned in', null],
+  already: ['Already submitted', null],
 };
 function screenDone(kind) {
   S.el = null;

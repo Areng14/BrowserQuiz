@@ -92,7 +92,7 @@ function openNavigator() {
   const close = () => { backdrop.remove(); release(); };
   const pick = (i) => { backdrop.remove(); release(false); go(i); };
   const x = h('button', { class: 'btn small ghost nav-close', type: 'button', 'aria-label': 'Close', onclick: close }, closeIcon());
-  const toReview = h('button', { class: 'btn', type: 'button', text: 'Go to review page', onclick: () => { backdrop.remove(); release(false); openReview(); } });
+  const toReview = h('button', { class: 'btn', type: 'button', text: 'Review', onclick: () => { backdrop.remove(); release(false); openReview(); } });
   backdrop = h('div', { class: 'modal-backdrop nav-pop' },
     h('div', { class: 'modal q-navigator', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nav-title' },
       h('div', { class: 'nav-head' }, h('h2', { id: 'nav-title', text: `Question ${S.idx + 1} of ${S.quiz.questions.length}` }), x),
@@ -158,7 +158,7 @@ function startTimer() {
     const locked = timedExam(); // the class's time is up and they have extra: they can turn in now
     if (S.lockedIn && !locked && left > 0) {
       if (S.reviewOpen) reviewButtons();
-      if (!cfg.watch) toast('You can turn in now.', 6000);
+      if (!cfg.watch) toast('You can submit now.', 6000);
     } else if (!S.lockedIn && locked && S.reviewOpen) reviewButtons(); // added time that keeps them in
     S.lockedIn = locked;
   };

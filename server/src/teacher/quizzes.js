@@ -40,9 +40,10 @@ module.exports = function quizRoutes(r) {
     const deletes = new Map(dates.map((x) => [x.id, x.deletesAt]));
     const runs = q(`SELECT runs.*, quizzes.title AS quiz_title, rosters.name AS roster_name,
         (SELECT COUNT(*) FROM attempts WHERE attempts.run_id = runs.id AND archived = 0) AS joined,
-        EXISTS (SELECT 1 FROM runs c WHERE c.corrects = runs.id) AS has_corr
+        (SELECT c.status FROM runs c WHERE c.corrects = runs.id AND c.owner_id = runs.owner_id LIMIT 1) AS corr_status,
+        (SELECT e.released FROM runs e WHERE e.id = runs.corrects AND e.owner_id = runs.owner_id) AS exam_released
       FROM runs JOIN quizzes ON quizzes.id = runs.quiz_id JOIN rosters ON rosters.id = runs.roster_id WHERE runs.owner_id = ? ORDER BY runs.created_at DESC LIMIT 50`).all(me.id)
-      .map((x) => ({ id: x.id, code: x.code, status: x.status, quiz: x.quiz_title, roster: x.roster_name, rosterId: x.roster_id, joined: x.joined, ipLock: !!x.ip_lock, practice: x.mode === 'practice', corrections: !!x.corrects, hasCorrections: !!x.has_corr, seb: !!x.seb_key, createdAt: x.created_at, deletesAt: deletes.get(x.id) || null }));
+      .map((x) => ({ id: x.id, code: x.code, status: x.status, quiz: x.quiz_title, roster: x.roster_name, rosterId: x.roster_id, joined: x.joined, ipLock: !!x.ip_lock, practice: x.mode === 'practice', corrections: !!x.corrects, corrects: x.corrects || null, hasCorrections: !!x.corr_status, corrOpen: x.corr_status === 'open', released: (x.corrects ? x.exam_released : x.released) > 1 /* corrections: their exam's scores */, seb: !!x.seb_key, createdAt: x.created_at, deletesAt: deletes.get(x.id) || null }));
     const expiring = Retention.expiring(me.id, dates).map((x) => {
       const names = q('SELECT z.title, r.name FROM quizzes z, rosters r WHERE z.id = ? AND r.id = ?').get(x.quiz_id, x.roster_id) || {};
       return { id: x.id, code: x.code, status: x.status, quiz: names.title || '', roster: names.name || '', deletesAt: x.deletesAt };

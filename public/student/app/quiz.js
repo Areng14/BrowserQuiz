@@ -37,7 +37,7 @@ function screenQuiz() {
   // "Question 3 of 20" opens every question; the review page lists them all before turning in.
   const jump = h('button', { class: 'btn q-jump', type: 'button', 'aria-haspopup': 'dialog', onclick: () => openNavigator() });
   // On a timed exam's review page, where there's nothing to turn in yet: snake, while they wait
-  const gameBtn = h('button', { class: 'btn game-btn', type: 'button', hidden: true, onclick: () => openGame() }, gameIcon(), 'Play snake');
+  const gameBtn = h('button', { class: 'btn game-btn', type: 'button', hidden: true, onclick: () => openGame() }, gameIcon(), gameWord());
   const mid = h('div', { class: 'qnav-mid' }, jump, gameBtn);
   const prev = h('button', { class: 'btn', type: 'button', text: 'Back', onclick: () => go(S.reviewOpen ? (reviewPart() || { end: S.quiz.questions.length - 1 }).end : S.idx - 1) });
   const next = h('button', { class: 'btn', type: 'button' });
@@ -190,6 +190,8 @@ function reviewButtons() {
   S.el.gameBtn.hidden = !(locked && !cfg.watch && BQ.snake);
   snakeLock();
 }
+// Its words, which phones keep for screen readers only (app.css)
+const gameWord = () => h('span', { class: 'game-word', text: 'Play snake' });
 // Snake waits until every question they can still change is answered (the review page above says how
 // many are): a lock where the snake goes. Parts that are locked, or not open yet, don't count.
 function snakeLock() {
@@ -199,7 +201,7 @@ function snakeLock() {
   btn.dataset.locked = String(left > 0);
   btn.disabled = left > 0;
   btn.title = left > 0 ? 'Answer every question to play' : '';
-  btn.replaceChildren(left > 0 ? lockIcon(16) : gameIcon(), 'Play snake');
+  btn.replaceChildren(left > 0 ? lockIcon(16) : gameIcon(), gameWord());
 }
 
 // Where the student is, kept for this tab (sessionStorage) under this attempt's tag, so a reload comes back

@@ -45,7 +45,7 @@ function codeView(q) {
   const results = h('div', { class: 'results', 'aria-live': 'polite' });
   const host = h('div', { class: 'editor-host', 'data-answer-field': true });
   // Back to the starter code, for when the class or method around their code got broken.
-  const resetBtn = h('button', { class: 'btn small', type: 'button', text: 'Reset', title: 'Start over from the starter code',
+  const resetBtn = h('button', { class: 'btn small outline-danger', type: 'button', text: 'Reset', title: 'Puts the starter code back in place of yours.',
     onclick: () => confirmReset(q, ans, host, resetBtn) });
   runBtn.addEventListener('click', () => runCode(q, runBtn, results));
   runSpot(q, runBtn, results);
@@ -120,7 +120,7 @@ function confirmReset(q, ans, host, opener) {
   let release = null;
   const close = () => { backdrop.remove(); release(false); opener.focus(); };
   const keep = h('button', { class: 'btn', type: 'button', text: 'Keep my code', onclick: close });
-  const reset = h('button', { class: 'btn primary', type: 'button', text: 'Reset', onclick: () => {
+  const reset = h('button', { class: 'btn danger', type: 'button', text: 'Reset', onclick: () => {
     close();
     const ed = S.editor && host.contains(S.editor.getDomNode()) ? S.editor : null;
     if (ed) { // an edit, so Ctrl+Z brings their code back

@@ -63,7 +63,7 @@ function showFsOverlay() {
       h('h2', { id: 'fs-title', text: 'You left fullscreen' }),
       // waiting for the teacher's Start (no quiz yet): leaving doesn't count until it starts (store.record)
       h('p', { text: !S.quiz ? 'Once the quiz starts, this counts as cheating.' : S.pausedAt ? 'Once the quiz goes on, this counts as cheating.' : 'Leaving fullscreen counts as cheating, and your teacher can see that you left. Go back to keep working.' }),
-      h('div', { class: 'row-actions' }, btn, S.quiz && !(S.run && S.run.sebQuit) ? h('button', { class: 'btn outline-danger', type: 'button', text: 'Exit', onclick: () => openExit() }) : null)));
+      h('div', { class: 'modal-actions' }, S.quiz && !(S.run && S.run.sebQuit) ? h('button', { class: 'btn outline-danger', type: 'button', text: 'Exit', onclick: () => openExit() }) : null, btn)));
   S.el.fsOverlay = ov;
   S.el.wrap.append(ov);
   S.el.fsRelease = holdFocus(ov);
@@ -103,8 +103,8 @@ function openExit() {
   let release = null;
   const close = () => { backdrop.remove(); release(); };
   const keep = h('button', { class: 'btn', type: 'button', text: 'Keep working', onclick: close });
-  // Turn in shows the usual check first: unanswered questions, and that answers can't change after.
-  const turnIn = h('button', { class: 'btn outline-success', type: 'button', text: 'Turn in', onclick: () => { backdrop.remove(); release(false); openSubmit(); } });
+  // Submit shows the usual check first: unanswered questions, and that answers can't change after.
+  const turnIn = h('button', { class: 'btn outline-success', type: 'button', text: 'Submit', onclick: () => { backdrop.remove(); release(false); openSubmit(); } });
   const exit = h('button', { class: 'btn danger', type: 'button', text: 'Exit', onclick: () => { backdrop.remove(); release(false); exitQuiz(); } });
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'exit-title' },

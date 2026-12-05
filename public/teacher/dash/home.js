@@ -130,20 +130,26 @@ const keptCell = (r) => {
   const show = r.deletesAt && (r.status !== 'open' || soon);
   return h('td', { class: soon ? 'st-waiting' : 't-muted', 'data-label': 'Kept until', 'data-sort': show ? String(r.deletesAt) : '', text: show ? day(r.deletesAt) : '' });
 };
+// where it is, in the words of its page's steps (flow.js track): Open, Closed, Released once scores are out
+// An exam with corrections is one row, the exam's, and is open while either is.
+const isOpen = (r) => r.status === 'open' || !!r.corrOpen;
+const runStatus = (r) => (r.corrOpen ? 'Open (corrections)'
+  : `${r.status === 'open' ? 'Open' : r.released ? 'Released' : 'Closed'}${r.corrections ? (r.released ? '' : ' (corrections)') : r.practice ? ' (practice)' : r.seb ? ' (SEB)' : ''}`);
 const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
   h('thead', {}, h('tr', {}, heads(['Code', 'Quiz', 'Class', 'Status', 'Joined', 'Started', ...(kept ? ['Kept until'] : [])], ['Joined']), actionsHead())),
   h('tbody', {}, runs.map((r) => h('tr', {},
     h('td', {}, h('button', { class: 't-link t-mono', type: 'button', text: r.code, onclick: () => showRun(r.id) })),
     // the quiz's name opens its results too, as the code does (where a teacher looks for it)
     h('td', {}, h('button', { class: 't-link', type: 'button', text: r.quiz, onclick: () => showRun(r.id) })), h('td', { text: r.roster }),
-    h('td', { class: r.status === 'open' ? 'st-good' : 't-muted', text: `${r.status === 'open' ? 'Open' : 'Closed'}${r.corrections ? ' (corrections)' : r.practice ? ' (practice)' : r.seb ? ' (SEB)' : ''}` }),
+    h('td', { class: isOpen(r) ? 'st-good' : 't-muted', text: runStatus(r) }),
     h('td', { class: 'num', 'data-label': 'Joined', text: String(r.joined) }), h('td', { 'data-label': 'Started', 'data-sort': String(r.createdAt), text: date(r.createdAt) }),
     kept ? keptCell(r) : null,
     // like every list: the rest, and Delete in red, under ⋯
     h('td', { class: 't-actions' }, moreMenu(`More for ${r.code}`, `run:${r.id}`, [
       h('a', { href: `/teacher/report.html?run=${encodeURIComponent(r.id)}`, target: '_blank', rel: 'noopener', text: 'Class report' }),
       r.status === 'open' ? null : h('a', { href: gradesHref(r.id), download: true, text: 'Download grades' }),
-      { text: 'Delete', danger: true, onclick: () => remove(`/api/t/runs/${r.id}/delete`, `Delete ${r.code} and all its results?`, r.status === 'open' ? "It's still open: anyone taking it gets signed out." : null) }])))))), ['Joined'], { by: 'Started', dir: -1 }));
+      { text: 'Delete', danger: true, onclick: () => remove(`/api/t/runs/${r.id}/delete`, `Delete ${r.code} and all its results?`,
+        [r.hasCorrections ? 'Its corrections go too.' : null, isOpen(r) ? "It's still open: anyone taking it gets signed out." : null].filter(Boolean).join(' ') || null) }])))))), ['Joined'], { by: 'Started', dir: -1 }));
 
 // Start a quiz: what, who, and how it's locked down. (Open ones are under the Open tab.)
 function giveTab(data, me) {
@@ -194,9 +200,11 @@ function openTab(data) {
 // Every quiz given, open ones first, then newest first: where a practice run, corrections or one still
 // open is found (Grades has closed exams only). Search, once the list is long enough to need it.
 function recentTab(data) {
-  // an exam with corrections is one row, its corrections': they share the code and the page (flow.js)
-  const all = data.runs.filter((r) => !r.hasCorrections);
-  const runs = [...all.filter((r) => r.status === 'open'), ...all.filter((r) => r.status !== 'open')];
+  // an exam with corrections is one row, the exam's: they share the code and the page (flow.js), and its
+  // Joined, report, grades and Delete are the exam's. Corrections show alone only when their exam isn't listed.
+  const ids = new Set(data.runs.map((r) => r.id));
+  const all = data.runs.filter((r) => !(r.corrections && r.corrects && ids.has(r.corrects)));
+  const runs = [...all.filter(isOpen), ...all.filter((r) => !isOpen(r))];
   if (!runs.length) return h('section', { class: 't-section' }, h('h1', { text: 'Recent' }), h('p', { class: 't-muted', text: 'None yet.' }));
   const table = runsTable(runs, runs.some((r) => r.deletesAt));
   const rows = [...table.querySelectorAll('tbody tr')];

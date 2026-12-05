@@ -1,7 +1,7 @@
 // Released scores: after the teacher's Release scores, the join code and PIN show the student their own
 // score and which questions they got right (server scores.js). Points only: no answers.
 
-import { h, mount } from './dom.js';
+import { h, mount, plural } from './dom.js';
 import { entry } from './entry.js';
 import { confetti } from './done.js';
 import { markIcon } from './theme.js';
@@ -10,12 +10,14 @@ import { markIcon } from './theme.js';
 const CHEER_PCT = 80;
 
 const pts = (n) => String(Math.round(n * 100) / 100);
+// named the way the quiz names them: "Question 3: Loop count"
+const qName = (x) => `Question ${x.n}${x.name ? `: ${x.name}` : ''}`;
 const kind = (x) => (x.points >= x.max ? 'right' : x.points <= 0 ? 'wrong' : 'some');
 
 function cell(x) {
   const k = kind(x);
   const said = k === 'right' ? 'right' : k === 'wrong' ? 'wrong' : `part credit, ${pts(x.points)} of ${pts(x.max)}`;
-  const tip = [x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`, k === 'some' ? `Part credit: ${pts(x.points)} / ${pts(x.max)}` : null].filter(Boolean).join('\n');
+  const tip = `${qName(x)}${k === 'some' ? `\nPart credit, ${pts(x.points)} of ${plural(Number(pts(x.max)), 'point')}.` : ''}`;
   return h('li', { class: `sc-cell ${k}`, 'aria-label': `Question ${x.n}${x.name ? ` (${x.name})` : ''}: ${said}`, title: tip },
     h('span', { text: String(x.n) }),
     // the app's check and x icons (theme.js markIcon), like run results; part credit shows its points
@@ -24,7 +26,7 @@ function cell(x) {
 
 function row(x) {
   const k = kind(x);
-  const label = x.name ? `Q${x.n} ${x.name}` : `Question ${x.n}`;
+  const label = qName(x);
   return h('li', { class: 'sc-row' }, h('span', { text: label, title: label }),
     h('b', { class: `sc-${k}` }, k === 'some' ? null : markIcon(k === 'right'), `${pts(x.points)} / ${pts(x.max)}`));
 }

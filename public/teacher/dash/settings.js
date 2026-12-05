@@ -172,7 +172,7 @@ async function aiCard() {
   try { ks = await api('/api/t/ai-key'); } catch (e) { /* drawn without one */ }
   const keys = aiKeyEditor(ks, (now, editing, focus) => {
     if (!editing && focus) { const b = keys.el.querySelector('.t-linkbtn'); if (b) b.focus(); }
-  }, 'set-ai');
+  }, 'set-ai', true);
   keys.draw(false);
   return card('set-ai', 'AI grading key',
     keys.el);

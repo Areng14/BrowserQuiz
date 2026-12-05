@@ -201,7 +201,7 @@ function rulesPart(q, refLangs, ...extra) {
   if (q.noRun) said.push("Students can't run their code");
   if (q.compare === 'unordered') said.push('Lists in any order');
   const node = h('details', { class: 'qe-card qe-rules', open: said.length > 0 },
-    h('summary', {}, h('span', { class: 'qe-card-title', text: 'Rules and grading' }), said.length ? h('span', { class: 't-small t-muted qe-rules-said', text: said.join(' · ') }) : null),
+    h('summary', {}, h('span', { class: 'qe-card-title', text: 'Rules and grading' }), said.length ? h('span', { class: 't-small t-muted qe-rules-said', text: said.join('. ') + '.' }) : null),
     h('div', { class: 'qe-stack' }, fields.length ? h('div', { class: 'qe-stack' }, ...fields, split) : null, rubric && rubric.node, noRun, ...extra));
   // what the rubric leaves the tests
   const tick = (rubricPoints) => {

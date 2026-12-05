@@ -108,7 +108,9 @@ async function showGrade(runId, qid, opts) {
     return h('li', {}, h('button', { class: 't-gq-who' + (s === cur ? ' on' : ''), type: 'button', 'aria-current': s === cur ? 'true' : null,
       onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : ''), text: st })));
   }));
-  const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
+  // somewhere for Save and next to go: another answer on this question, or on another, still to grade
+  const next = !!cur && (students.some((s) => s !== cur && !graded(s)) || qs.some((x) => x !== q && x.toGrade));
+  const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz, { next, todo: !graded(cur) }) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
   // the question, once, above everyone's answers (with random values, the one this student got)
   const ask = cur && window.BQReport ? h('div', { class: 't-answers r-view t-gq-ask' }, window.BQReport.question(data.quiz, cur.rq, q.n - 1, { teacher: true, part: 'prompt' })) : null;
   mount(shell(tabOf(runId), h('section', { class: 't-section t-gq-page' },
@@ -125,10 +127,10 @@ async function showGrade(runId, qid, opts) {
   else if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
 }
 // One student's answer to the question, with the rubric, points and feedback
-function gradePane(runId, q, s, name, quiz) {
+function gradePane(runId, q, s, name, quiz, o) {
   const card = window.BQReport.question(quiz, s.rq, q.n - 1, { teacher: true, attemptId: s.attemptId, noFeedback: true, part: 'answer' });
   return h('section', { class: 't-gq-pane', 'aria-labelledby': 'gq-name' }, h('h2', { id: 'gq-name', tabindex: '-1', text: name }),
-    h('div', { class: 't-answers r-view' }, card), gradeBox(runId, q, s)); // the report's styles, as in a student's panel
+    h('div', { class: 't-answers r-view' }, card), gradeBox(runId, q, s, o)); // the report's styles, as in a student's panel
 }
 // With a rubric, the points box can stay empty: it shows, greyed, the total the ticked items come to (with
 // any automatic score), updated as boxes are ticked. A number typed in replaces it.
@@ -143,8 +145,9 @@ function livePoints(input, boxes, x) {
 }
 const POINTS_TIP = "If this is empty, the score is the total of the ticked items plus any automatic score. A number entered here replaces it.";
 // The rubric (with the AI's reasons, when it graded), the points, and feedback for the student. Save and
-// next: Enter in the points box, or Ctrl+Enter in the feedback.
-function gradeBox(runId, q, s) {
+// next: Enter in the points box, or Ctrl+Enter in the feedback. With nothing left after this one, just Save,
+// and solid only while this answer still needs it.
+function gradeBox(runId, q, s, o) {
   const x = s.x;
   // the AI's suggestion, filled in for the teacher to check and save
   const sg = x.review && x.ai && x.ai.suggest;
@@ -160,7 +163,7 @@ function gradeBox(runId, q, s) {
   const fb = h('textarea', { class: 'input t-gq-feedback', id: 'gq-feedback', rows: '3', maxlength: '2000', text: s.feedback || '' }); // what the server keeps
   fb.value = s.feedback || '';
   const msg = h('span', { class: 't-small t-muted', role: 'status' });
-  const save = h('button', { class: 'btn primary', type: 'button', text: 'Save and next' });
+  const save = h('button', { class: o.next || o.todo ? 'btn primary' : 'btn', type: 'button', text: o.next ? 'Save and next' : 'Save' });
   const send = async () => {
     if (save.disabled) return;
     save.disabled = true; msg.textContent = '';
