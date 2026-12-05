@@ -321,6 +321,7 @@ function submit(a, quiz, answers, why, late) {
   store.back(a, now); // turned in while out of the window: the time away stops here
   a.status = 'submitted';
   a.submittedAt = now;
+  C.markKept(quiz, a); // corrections: what's left as it was in the exam isn't a fix
   store.logEvent(a, 'submit', 'info', why === 'student' ? null : why);
   store.save(a);
   gradeAttempt(a, quiz).catch((e) => console.error('grading failed', a.id, e));

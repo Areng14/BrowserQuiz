@@ -69,9 +69,12 @@ async function showRun(runId, replace) {
   // Answers waiting for the teacher: graded one question at a time, across the class (showGrade)
   const gradeBtn = h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => showGrade(gradeTarget) });
   let gradeTarget = runId; // this run, or from corrections, the quiz's own answers
+  // corrections closed with the quiz's own answers to grade as well: those first (gradeBtn), the fixes beside
+  const fixBtn = h('button', { class: 'btn', type: 'button', hidden: true, onclick: () => showGrade(runId) });
   // AI grading for the whole class is on the Grade page (grade.js); one student's, in their panel
   const aiMsg = h('p', { class: 't-small t-muted', role: 'status', hidden: true });
   let aiWaiting = 0;
+  let turnedIn = false; // anyone has turned in: something to grade by question
   const aiDone = (text) => { if (text) { aiMsg.hidden = false; aiMsg.className = 't-small t-muted'; aiMsg.textContent = text; } lastDetail = ''; refresh(); };
   // Read out when the counts change, not on every 2-second refresh.
   const summary = h('p', { class: 'sr-only', 'aria-live': 'polite' });
@@ -89,7 +92,7 @@ async function showRun(runId, replace) {
   async function releaseScores(run) {
     const f = run.flow;
     if (!f.released) {
-      const left = f.toGrade + (f.corr ? f.corr.toGrade : 0);
+      const left = f.toGrade + (f.grading || 0) + (f.corr ? f.corr.toGrade + (f.corr.grading || 0) : 0); // the teacher's, and code still grading
       const text = `Students see their ${f.corr ? 'total' : 'score'} and which questions they got right when they join with this code.${left ? ` ${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading.` : ''}`;
       if (!(await ask.confirm({ title: 'Release scores?', text, ok: 'Release' }))) return;
     }
@@ -101,9 +104,16 @@ async function showRun(runId, replace) {
     if (said && !(await ask.confirm({ title: 'Reopen the quiz?', text: said, ok: 'Reopen quiz' }))) return;
     act(`/api/t/runs/${f.exam}/open`);
   }
-  // Regrade everyone: the exam's answers and its corrections', against the quiz as it is now
+  // Corrections again, e.g. for a make-up. Released scores are hidden while they're open (teacher/runs.js).
+  async function reopenCorrections(f) {
+    if (f.released && !(await ask.confirm({ title: 'Reopen corrections?', text: 'Scores are hidden until you release them again.', ok: 'Reopen corrections' }))) return;
+    act(`/api/t/runs/${f.corr.id}/open`);
+  }
+  // Regrade everyone: the exam's answers and its corrections', against the version of the quiz they took (a
+  // fixed answer key in a newer version counts through Update past scores, when it's saved)
+  const REGRADE = 'Every answer is graded again with the version of the quiz they took. Points and rubric marks you gave by hand stay.';
   async function regradeAll(f) {
-    if (!(await ask.confirm({ title: 'Regrade everyone?', text: 'Every answer is graded again against the quiz as it is now. Points and rubric marks you gave by hand stay.', ok: 'Regrade' }))) return;
+    if (!(await ask.confirm({ title: 'Regrade everyone?', text: REGRADE, ok: 'Regrade' }))) return;
     try { const r = await post(`/api/t/runs/${f.exam}/regrade`); aiDone(`Regrading ${plural(r.regraded, 'student')}.`); } catch (e) { alertBox(e.message); }
   }
   // What the less obvious actions do (shown on hover, beside the menu)
@@ -249,11 +259,15 @@ async function showRun(runId, replace) {
     labeled(admitAll, 'play', begun ? 'Start everyone waiting' : 'Start quiz');
     // Grade: shown while there's something waiting for the teacher
     aiWaiting = data.students.reduce((n, x) => n + (x.attempt && x.attempt.status === 'submitted' ? x.attempt.review || 0 : 0), 0);
-    // corrections closed with the quiz's own answers still to grade: grading them comes before scores go out
-    const quizLeft = !aiWaiting && run.corrections && run.flow && [4, 5].includes(ph) ? run.flow.toGrade : 0;
+    turnedIn = data.students.some((x) => x.attempt && x.attempt.status === 'submitted');
+    // corrections closed with the quiz's own answers still to grade: those come first, as the steps say (flow.js)
+    const quizLeft = run.corrections && run.flow && [4, 5].includes(ph) ? run.flow.toGrade : 0;
+    const fixes = `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}`;
     gradeTarget = quizLeft ? run.flow.exam : runId;
     gradeBtn.hidden = !aiWaiting && !quizLeft;
-    labeled(gradeBtn, 'check', quizLeft ? `Grade ${plural(quizLeft, 'answer')}` : run.corrections ? `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}` : `Grade ${plural(aiWaiting, 'answer')}`);
+    labeled(gradeBtn, 'check', quizLeft ? `Grade ${plural(quizLeft, 'answer')}` : run.corrections ? fixes : `Grade ${plural(aiWaiting, 'answer')}`);
+    fixBtn.hidden = !(quizLeft && aiWaiting);
+    if (!fixBtn.hidden) labeled(fixBtn, 'check', fixes);
     const job = data.ai && data.ai.job;
     if (job && !job.running) {
       aiMsg.hidden = false;
@@ -309,15 +323,17 @@ async function showRun(runId, replace) {
       releaseBtn.onclick = () => releaseScores(run);
     }
     // Close quiz just went (closed, with steps): keyboard focus goes on to the next step's button, not lost
-    if (hadFocus && toggle.hidden) ([gradeBtn, corrBtn, releaseBtn].find((b) => !b.hidden) || runMenu[0]).focus({ preventScroll: true });
+    if (hadFocus && toggle.hidden) ([gradeBtn, fixBtn, corrBtn, releaseBtn].find((b) => !b.hidden) || runMenu[0]).focus({ preventScroll: true });
     if (run.released && !run.flow && run.status !== 'open') meta.append(releasedNote);
     lockBtn.textContent = run.ipLock ? 'Network lock: on' : 'Network lock: off';
     lockBtn.dataset.tip = run.ipLock ? "Only students on your network, or on a network a student has already used in this quiz, can join."
       : "Students can join from any network. Turning the lock on limits joining to your network and the networks students have already used in this quiz.";
     lockBtn.onclick = () => act(`/api/t/runs/${runId}/${run.ipLock ? 'unlock' : 'lock'}`);
-    const failed = data.students.filter((x) => x.attempt && x.attempt.failed).length;
+    // on a corrections page, the exam's too (its own page is this one): Retry now does both
+    const examFailed = new Set((run.flow && run.flow.failed) || []);
+    const failed = data.students.filter((x) => (x.attempt && x.attempt.failed) || examFailed.has(x.rosterId)).length;
     failedBox.replaceChildren(failed ? h('p', { class: 't-error' }, `Code grading failed for ${plural(failed, 'student')}. `,
-      h('button', { class: 'btn small', type: 'button', text: 'Retry now', onclick: () => act(`/api/t/runs/${runId}/regrade-failed`) })) : '');
+      h('button', { class: 'btn small', type: 'button', text: 'Retry now', onclick: () => act(`/api/t/runs/${run.flow ? run.flow.exam : runId}/regrade-failed`) })) : '');
     const order = (s) => (s.attempt ? (s.attempt.integrity === 'invalidated' || s.attempt.leftAgain ? 0 : s.attempt.status === 'waiting' ? 1 : 2) : 3);
     // the teacher's sort (a column header); it opens on Status: flagged first, then waiting, then everyone else
     const rows = sortRows(data.students.slice().sort((x, y) => order(x) - order(y) || x.name.localeCompare(y.name)), dash.liveSort, Object.assign({}, LIVE_SORT, FLOW_SORT), (s) => s.name);
@@ -638,7 +654,12 @@ async function showRun(runId, replace) {
       if (at) act(`/api/t/runs/${lastRun.id}/end`, { at });
     } } : null,
     lastRun && lastRun.status === 'open' && lastRun.endAt ? { text: 'Remove end time', onclick: () => act(`/api/t/runs/${lastRun.id}/end`, { at: null }) } : null,
-    lastRun && !aiWaiting && lastRun.byHand && (lastRun.status !== 'open' || lastRun.practice) ? { text: 'Grade by question', onclick: () => showGrade(runId) } : null,
+    // grading by question, once something's turned in (not when the row's Grade button goes there already);
+    // on a corrections page, the quiz's own answers too, named apart
+    lastRun && lastRun.corrections && lastRun.flow && lastRun.flow.quiz !== 'open' && gradeTarget !== lastRun.flow.exam && (lastRun.byHand || lastRun.flow.toGrade)
+      ? { text: 'Grade the quiz by question', onclick: () => showGrade(lastRun.flow.exam) } : null,
+    lastRun && !aiWaiting && lastRun.byHand && (lastRun.status !== 'open' || lastRun.practice) && turnedIn
+      ? { text: lastRun.corrections && lastRun.flow ? 'Grade corrections by question' : 'Grade by question', onclick: () => showGrade(runId) } : null,
     // the steps (flow.js) that aren't next: skipping ahead, going back, and the exam's grading from corrections
     ...(() => {
       const f = lastRun && lastRun.flow;
@@ -647,13 +668,14 @@ async function showRun(runId, replace) {
       return [
         ph === 1 ? { text: 'Start corrections now', onclick: () => correctionsDialog(runId, lastRun) } : null,
         ph === 1 ? { text: 'Release scores now', onclick: () => releaseScores(lastRun) } : null,
-        lastRun.corrections && f.toGrade && gradeTarget !== f.exam ? { text: 'Grade the quiz', onclick: () => showGrade(f.exam) } : null,
+        // scores released without corrections: they can still come (and hide the scores while they're open)
+        ph === 5 && !f.corr ? { text: 'Start corrections', onclick: () => correctionsDialog(runId, lastRun) } : null,
         // a make-up for whoever missed it: only while the corrections are closed (they share the code)
         f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
-        lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => act(`/api/t/runs/${runId}/open`) } : null,
+        lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => reopenCorrections(f) } : null,
         // a wrong answer key: fix it in the quiz (saving asks to update past scores), or grade again as it is
         lastRun.editQuiz ? { text: 'Edit quiz', onclick: () => { location.hash = `#quiz/${encodeURIComponent(lastRun.editQuiz)}`; } } : null,
-        f.quiz === 'closed' ? { text: 'Regrade everyone', tip: 'Grades every answer again against the quiz as it is now. Points and rubric marks you gave by hand stay.', onclick: () => regradeAll(f) } : null,
+        f.quiz === 'closed' ? { text: 'Regrade everyone', tip: REGRADE, onclick: () => regradeAll(f) } : null,
       ];
     })(),
     lockBtn, notifyBtn,
@@ -668,7 +690,7 @@ async function showRun(runId, replace) {
   const top = h('section', { class: 't-section', style: 'visibility: hidden' },
     h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
     h('div', { class: 't-joinline' }, howTo, copyLink), quitPw, steps,
-    h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
+    h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, fixBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
     failedBox, summary, toasts);
   const grid = h('div', { class: 't-livegrid', style: 'visibility: hidden' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
     h('thead', {}, liveHead),

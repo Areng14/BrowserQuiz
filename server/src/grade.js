@@ -160,12 +160,16 @@ function codeAnswered(qq, ans) {
   return ans.code.trim() !== String(H.starterCode(qq, ans.language) || '').trim();
 }
 
-// 'compile' | 'crash' | null: a run answer that never got to an answer on any test
+// Why an answer's code goes to the teacher rather than the tests: 'compile' (didn't), 'crash' (never got to an
+// answer on any test), 'sample' (failed an example, a test students could run), or, on a question with no
+// examples (or graded before examples were checked), 'none' (passed no test). null: the tests grade it.
 function brokenCode(qq, result, answered) {
   const c = isRun(qq) && answered && result.code ? result.code[qq.id] : null;
   if (!c || c.status !== 'done' || c.banned || !Array.isArray(c.tests) || !c.tests.length) return null;
   if (c.compileError) return 'compile';
-  return c.tests.every((t) => t.crash) ? 'crash' : null;
+  if (c.tests.every((t) => t.crash)) return 'crash';
+  if (c.sample) return c.sample.failed > 0 ? 'sample' : null;
+  return c.tests.every((t) => !t.pass) ? 'none' : null;
 }
 
 function questionScore(qq, result, answers) {
@@ -188,8 +192,8 @@ function questionScore(qq, result, answers) {
     : qq.type === 'essay' ? typeof ans === 'string' && ans.trim() !== '' : answers ? ans != null : true;
   // Written answers always need the teacher; others only when a rubric item isn't checked automatically.
   const byHand = (qq.rubric || []).some((r) => r.points > 0 && !(r.id in auto));
-  // Code that didn't run (no compile, or every test crashed or ran out of time) goes to the teacher too,
-  // who can give points for what's there. A banned method scores 0 by the question's own rule.
+  // Code that didn't run (no compile, or every test crashed or ran out of time), or failed an example, goes to
+  // the teacher too, who can give points for what's there. A banned method scores 0 by the question's own rule.
   const broken = brokenCode(qq, result, answered);
   const review = state !== 'pending' && (byHand || qq.type === 'essay' || !!broken) && answered && !m.reviewed && m.override == null;
   if (m.override != null) { points = m.override; state = 'done'; }
@@ -320,6 +324,7 @@ function answerReport(quiz, a) {
       row.broken = sc.broken;
       const mm = (res.manual || {})[qq.id];
       if (mm && mm.ai) row.ai = mm.ai; // the AI's grade and reasons (teacher only)
+      if (mm && mm.kept) row.kept = mm.kept; // corrections: left as it was, or no reason given (corrections.js markKept)
     }
     const m = (res.manual || {})[qq.id] || {};
     const auto = autoMarks(qq, res);

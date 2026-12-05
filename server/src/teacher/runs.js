@@ -249,7 +249,8 @@ module.exports = function runRoutes(r) {
     const code = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open'").get(exam.code) ? newJoinCode() : exam.code;
     q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?)")
       .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0);
-    q('UPDATE runs SET had_corrections = 1 WHERE id = ?').run(exam.id); // for good, even if they're deleted
+    // had: for good, even if they're deleted. Released scores are hidden while corrections are open (runs.js release)
+    q('UPDATE runs SET had_corrections = 1, released = 0 WHERE id = ?').run(exam.id);
     audit(me, 'open-corrections', exam.id, code);
     json(res, 200, { id, code });
   });
@@ -291,9 +292,13 @@ module.exports = function runRoutes(r) {
       // its code is free again once it closes (codes are unique among open runs): one that's taken gets a new one
       const taken = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open' AND id != ?").get(run.code, run.id);
       q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0, code = ? WHERE id = ?").run(taken ? newJoinCode() : run.code, run.id);
+      // corrections again: the exam's scores are hidden while they're open, as when they began (released again by hand)
+      if (run.corrects) q('UPDATE runs SET released = 0 WHERE id = ? AND owner_id = ?').run(run.corrects, me.id);
     } else if (p.action === 'release' || p.action === 'hide') {
       // Release scores: students sign in with the join code and their PIN and see their own score (student.js /api/scores)
       if (p.action === 'release' && (run.status !== 'closed' || run.mode === 'practice' || run.corrects)) throw new HttpError(409, 'not_closed', 'Close the quiz first.');
+      // not while corrections are open: their totals aren't in yet
+      if (p.action === 'release' && q("SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ? AND status = 'open'").get(run.id, me.id)) throw new HttpError(409, 'corrections_open', 'Close the corrections first.');
       q('UPDATE runs SET released = ? WHERE id = ?').run(p.action === 'release' ? Date.now() : 0, run.id);
     } else if (p.action === 'admit-all') {
       // The dashboard sends the students it showed when the teacher checked them in; anyone who joined
@@ -377,14 +382,20 @@ module.exports = function runRoutes(r) {
         }
       });
     } else if (p.action === 'regrade-failed') {
-      for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(run.id)) {
-        const a = store.getAttempt(row.id);
-        const t = totals(a.result, quiz, a.answers, a.layout);
-        if (!a.result || (t && t.failed)) gradeAttempt(a, quiz).catch(() => {});
+      // Retry now: code the runner couldn't grade, in this quiz and its corrections (whose page shows both)
+      for (const r of [run, ...q('SELECT * FROM runs WHERE corrects = ? AND owner_id = ?').all(run.id, me.id)]) {
+        const rq = r === run ? quiz : store.getQuiz(r.quiz_id);
+        for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'submitted'").all(r.id)) {
+          const a = store.getAttempt(row.id);
+          const t = totals(a.result, rq, a.answers, a.layout);
+          if (!a.result || (t && t.failed)) gradeAttempt(a, rq).catch(() => {});
+        }
       }
     } else if (p.action === 'regrade') {
-      // Regrade everyone: every answer turned in, graded again against the quiz as it is now, in this exam and
-      // its corrections. Points and rubric marks the teacher gave by hand stay (as attempts.js regrade).
+      // Regrade everyone: every answer turned in, graded again against the version of the quiz each run was
+      // given with (run.quiz_id), in this exam and its corrections. A fixed answer key in a newer version counts
+      // only through Update past scores (rekey.js). Points and rubric marks the teacher gave by hand
+      // stay (as attempts.js regrade).
       const runs = [run, ...q('SELECT * FROM runs WHERE corrects = ? AND owner_id = ?').all(run.id, me.id)];
       let n = 0;
       for (const r of runs) {

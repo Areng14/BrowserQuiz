@@ -1,7 +1,8 @@
 // Who grades a code question: the tests, the tests and the teacher, or the teacher. It isn't stored as
 // such: it's read from the rubric (items the teacher ticks, and how much of the question they're worth),
 // and picking one changes the rubric to match. A bar under it shows the points each side gets. Code that
-// doesn't compile or crashes on every test goes to the teacher whatever this says (server/src/grade.js).
+// doesn't compile, crashes on every test or fails an example goes to the teacher whatever this says
+// (server/src/grade.js brokenCode).
 
 import { h, plural } from '../dash/core.js';
 import { ed } from './state.js';
@@ -55,7 +56,7 @@ function gradedBy(q, langs) {
   const btns = MODES.map(([m, text]) => h('button', { type: 'button', text, 'aria-pressed': 'false', onclick: () => pick(m) }));
   const bar = h('div', { class: 'qe-split', 'aria-hidden': 'true' });
   const key = h('div', { class: 'qe-split-key t-small' });
-  const hint = h('p', { class: 't-small t-muted qe-split-hint', text: "Tests grade it. Code that doesn't run comes to you." });
+  const hint = h('p', { class: 't-small t-muted qe-split-hint', text: 'Tests grade it. Code that fails an example comes to you.' });
   const node = h('section', { class: 'qe-card qe-graded' },
     h('div', { class: 'qe-line' }, h('h2', { class: 'qe-card-title', id: 'qe-graded-t', text: 'Graded by' }),
       h('div', { class: 'qe-seg', role: 'group', 'aria-labelledby': 'qe-graded-t' }, btns)),

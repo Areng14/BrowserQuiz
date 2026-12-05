@@ -120,6 +120,8 @@ function correctionsDialog(runId, run) {
       tip(h('label', { class: 't-check', for: 't-corr-why' }, why, h('span', { text: 'Ask what went wrong' })), why,
         "Students also write what went wrong on each question they fix. A fix without one earns nothing back. You can read it in their report."),
       run && run.waiting ? h('p', { class: 't-small', text: `${plural(run.waiting, 'answer')} still ${run.waiting === 1 ? 'needs' : 'need'} grading, so ${run.waiting === 1 ? "it isn't" : "they aren't"} in corrections.` }) : null,
+      // released already: hidden while corrections are open (teacher/runs.js)
+      run && run.flow && run.flow.released ? h('p', { class: 't-small', text: 'Scores are hidden until you release them again.' }) : null,
       msg),
     h('footer', { class: 't-dialog-foot' }, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: () => dlg.close() }), ok));
   dlg.addEventListener('close', () => dlg.remove());

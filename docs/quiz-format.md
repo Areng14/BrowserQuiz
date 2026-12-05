@@ -680,10 +680,14 @@ the rest in the dashboard. Rubric points can't total more than `points`. A rubri
 them makes the tests worth nothing: the teacher grades the question, and the tests are there to
 run on the Grade page. The quiz maker's **Graded by** (Tests, Tests and me, Me) sets this up.
 
-Code that doesn't compile, or crashes on every hidden test, goes to the teacher whatever the
-rubric says, so they can give partial credit. On the Grade page, **Run tests** runs a student's
-code against every test, hidden ones too; **Edit a copy** runs a fixed copy without saving it;
-and **Try it** calls a method with values the teacher types, beside what the solution returns.
+Code that doesn't compile, crashes on every hidden test, or fails a sample test (one students can
+run with **Run examples**) goes to the teacher whatever the rubric says, so they can give partial
+credit. With no sample tests, code that fails every hidden test does. Code that passes the samples
+but misses some hidden tests is graded by the tests. In corrections, an answer left as it was in
+the quiz keeps the quiz's points and doesn't go to the teacher. On the Grade page, **Run tests**
+runs a student's code against every test, hidden ones too; **Edit a copy** runs a fixed copy
+without saving it; and **Try it** calls a method with values the teacher types, beside what the
+solution returns.
 
 ### Banned methods
 

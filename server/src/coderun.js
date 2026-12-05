@@ -237,6 +237,24 @@ async function runSamples(q, lang, code) {
   return H.studentView(q, lang, q.tests.sample, r);
 }
 
+// How the answer does on the examples (the sample tests students could run): { failed, of }, or null with none.
+// An example that's also a hidden test has its result from grading already; the rest run once, together, as
+// Run examples does. { status: 'error' } when the runner had a problem (graded again later).
+const testKey = (t) => JSON.stringify(Object.assign({}, t, { weight: undefined }));
+async function examples(q, lang, code, hiddenRuns) {
+  const sample = q.tests.sample || [];
+  if (!sample.length) return null;
+  const at = new Map(q.tests.hidden.map((t, i) => [testKey(t), i]));
+  const rest = sample.filter((t) => !at.has(testKey(t)));
+  let failed = sample.filter((t) => at.has(testKey(t)) && !(hiddenRuns[at.get(testKey(t))] || {}).pass).length;
+  if (rest.length) {
+    const r = await runTests(q, lang, code, rest);
+    if (r.status === 'error') return { status: 'error', message: r.message };
+    failed += r.status === 'ok' ? r.tests.filter((t) => !t.pass).length : rest.length;
+  }
+  return { failed, of: sample.length };
+}
+
 async function gradeCode(q, answer) {
   const max = q.points - q.rubric.reduce((s, r) => s + r.points, 0);
   const tests = q.tests.hidden;
@@ -262,6 +280,9 @@ async function gradeCode(q, answer) {
     };
   }
   if (r.status !== 'ok') return { status: 'error', score: 0, max, message: r.message };
+  // code that fails an example goes to the teacher (grade.js brokenCode); banned code scores 0 anyway
+  const sample = banned ? null : await examples(q, answer.language, answer.code, r.tests);
+  if (sample && sample.status === 'error') return { status: 'error', score: 0, max, message: sample.message };
   const total = tests.reduce((s, t) => s + t.weight, 0);
   const passed = r.tests.reduce((s, t, i) => s + (t.pass ? tests[i].weight : 0), 0);
   return {
@@ -271,6 +292,7 @@ async function gradeCode(q, answer) {
     max,
     rubric: autoRubric(q, answer.language, answer.code, !banned && r.tests.some((t) => t.pass)),
     ...banned,
+    ...(sample ? { sample } : {}),
     tests: r.tests.map((t, i) => ({
       pass: !!t.pass,
       call: H.callText(q, tests[i], answer.language),

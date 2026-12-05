@@ -99,12 +99,15 @@ function schemaFor(items) {
   };
 }
 
+// Why code came to the teacher (grade.js brokenCode)
+const BROKE = { compile: "didn't compile", crash: 'crashed on every test', sample: 'failed an example test', none: 'passed no test' };
 // The question, rubric, model answer and the student's answer, as one message.
 function promptFor(qq, job) {
   const L = [`Question (worth ${qq.points} point${qq.points === 1 ? '' : 's'}):`, '<question>', qq.prompt, '</question>'];
   if (job.code) {
     L.push('', `This is a code question, answered in ${T.LANG_NAMES[job.language] || job.language}.`);
     if (job.tests) L.push(`Its tests are graded separately (it passed ${job.tests.passed} of ${job.tests.total}). Grade only the rubric.`);
+    if (job.broken) L.push(`It ${BROKE[job.broken] || "didn't run"}, so the teacher grades it by hand.`);
   }
   if (job.reference) L.push('', `The teacher's reference solution:`, '<reference>', job.reference, '</reference>');
   if (qq.explanation) L.push('', "The teacher's notes on the answer:", '<notes>', qq.explanation, '</notes>');
@@ -283,6 +286,7 @@ function jobsFor(quiz, a, G) {
       job.answer = qq.type === 'fill' ? G.fillTemplate(qq.code, [].concat(ans || [])) : ans && ans.code;
       job.reference = (qq.reference || {})[job.language] || null;
       if (c && Array.isArray(c.tests)) job.tests = { passed: c.tests.filter((t) => t.pass).length, total: c.tests.length };
+      if (sc.broken) job.broken = sc.broken; // why it came to the teacher (grade.js brokenCode)
     } else {
       job.answer = typeof ans === 'string' ? ans : JSON.stringify(ans);
     }

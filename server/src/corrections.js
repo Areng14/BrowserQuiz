@@ -7,7 +7,7 @@
 
 const { q } = require('./db');
 const store = require('./store');
-const { questionScore, totals } = require('./grade');
+const { isRun, questionScore, totals } = require('./grade');
 
 // The exam attempt a student's corrections are for: theirs in the exam run, turned in.
 function examAttemptFor(run, studentId) {
@@ -55,6 +55,29 @@ function preview(run, quiz, studentId) {
 
 // What they wrote under "What went wrong?" for a question: anything but blanks
 const hasWhy = (answers, id) => !!answers && typeof answers[id + '~why'] === 'string' && !!answers[id + '~why'].trim();
+
+// An answer left as it was in the exam (filled in when corrections began) isn't a fix, nor is one without
+// what went wrong when that's asked: neither can earn anything back, so neither waits for the teacher.
+// Marked when corrections are turned in (student.js submit), on the questions a person could have to grade:
+// graded with the exam's points (kept: 'same' or 'why'). A grade the teacher gave stays; marks from an earlier
+// turn-in (let back in) are worked out again.
+const canWait = (qq) => qq.type === 'essay' || isRun(qq) || (qq.rubric || []).some((r) => r.points > 0);
+const norm = (v) => JSON.stringify(v === undefined ? null : v, (k, x) => (typeof x === 'string' ? x.trim() : x));
+function markKept(quiz, a) {
+  const L = a.layout;
+  if (!L || !L.fix || !L.startAnswers) return;
+  const manual = Object.assign({}, a.result && a.result.manual);
+  for (const [id, f] of Object.entries(L.fix)) {
+    const qq = quiz.questions.find((x) => x.id === id);
+    const m = manual[id];
+    if (!qq || !canWait(qq) || (m && !m.kept)) continue;
+    const was = L.startAnswers[id] == null ? null : JSON.parse(L.startAnswers[id]);
+    const kept = norm(a.answers && a.answers[id]) === norm(was) ? 'same' : L.why && !hasWhy(a.answers, id) ? 'why' : null;
+    if (kept) manual[id] = { kept, override: Math.min(qq.points, Math.round((f.max ? (f.old / f.max) * qq.points : f.old) * 100) / 100), reviewed: true };
+    else delete manual[id];
+  }
+  a.result = Object.assign({}, a.result, { manual });
+}
 
 // Points a corrections attempt earns back: the share of what each question gained over the exam.
 function earned(quiz, corr, earnBack) {
@@ -109,4 +132,4 @@ function standingBefore(quiz, run, studentId) {
   return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null };
 }
 
-module.exports = { examAttemptFor, plan, preview, earned, standing, standingBefore };
+module.exports = { examAttemptFor, plan, preview, markKept, earned, standing, standingBefore };
