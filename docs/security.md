@@ -43,7 +43,7 @@ Your quizzes and your students' data are encrypted with your key. Whoever hosts 
 
 ## How long data is kept
 
-The admin sets two times on **Settings** (**Keeping student data**). A check runs every night before the backup, and each time the server starts.
+The admin sets two times on the **Server** page (**Keeping student data**). A check runs every night before the backup, and each time the server starts.
 
 | What | Kept | What goes |
 | --- | --- | --- |

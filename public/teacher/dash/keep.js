@@ -1,4 +1,4 @@
-// How long student data is kept (server/src/retention.js): the admin's card on Settings, and the notice a
+// How long student data is kept (server/src/retention.js): the admin's card on the Server page, and the notice a
 // teacher gets on the dashboard a month before a quiz's results are deleted.
 
 import { ICONS, ask, date, day, h, icon, plural, post, timeZone, tip } from './core.js';
@@ -25,7 +25,7 @@ function lastFacts(last) {
   return h('dl', { class: 't-facts' }, ...fact('Last checked', date(last.at)), ...fact('Deleted', text[0].toUpperCase() + text.slice(1)));
 }
 
-// Settings, for admin: the two windows, and what the last nightly check deleted
+// The Server page (admin): the two windows, and what the last nightly check deleted
 function keepCard(r) {
   let now = { results: r.results, monitoring: r.monitoring };
   const results = windowSelect('set-keep-results', RESULTS, r.results);
@@ -49,7 +49,7 @@ function keepCard(r) {
     if (shorter && !(await ask.confirm({ title: 'Keep data for less time?', text: `What's older is deleted from ${day(Date.now() + MONTH)}, backups too. Teachers are told now.`, ok: 'Save' }))) return;
     save.disabled = true;
     try {
-      const out = (await post('/api/t/settings/retention', next)).retention;
+      const out = (await post('/api/t/server/retention', next)).retention;
       now = { results: out.results, monitoring: out.monitoring };
       facts.replaceChildren(lastFacts(out.last));
       say('Saved.');

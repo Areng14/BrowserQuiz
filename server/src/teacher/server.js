@@ -1,11 +1,13 @@
 'use strict';
 // The admin's Server page: this server's version and whether there's a newer one, its code runner, its data
-// and disk, and its backups (backups.js): make one, download one, restore one (from the list or a file).
+// and disk, its backups (backups.js): make one, download one, restore one (from the list or a file), and how
+// long student data is kept (retention.js).
 const fs = require('node:fs');
 const path = require('node:path');
 const { HttpError, json, readJson, SECURITY } = require('../http');
 const { DATA_DIR } = require('../db');
 const B = require('../backups');
+const R = require('../retention');
 const { runnerConfigured, runnerHealthy, runnerLanguages } = require('../coderun');
 const { audit, requireAdmin } = require('./common');
 const { revision, version } = require('../version');
@@ -53,6 +55,12 @@ function restart(res) {
   setTimeout(() => process.exit(3), 500);
 }
 
+// The admin's Keeping student data: the two windows, and what the last check deleted
+function retention() {
+  const p = R.policy();
+  return { results: p.results, monitoring: p.monitoring, last: R.lastSweep() };
+}
+
 module.exports = function serverRoutes(r) {
   r.get('/api/t/server', async (req, res) => {
     requireAdmin(req);
@@ -65,7 +73,21 @@ module.exports = function serverRoutes(r) {
       dataBytes: size(main) + size(main + '-wal'),
       freeBytes: freeDisk(),
       backups: B.list(),
+      retention: retention(),
     });
+  });
+
+  // How long student data is kept (admin): days, or null for never
+  r.post('/api/t/server/retention', async (req, res) => {
+    const me = requireAdmin(req);
+    const body = await readJson(req, 4096);
+    const days = (v) => (v === null || v === 'never' ? null : Number(v));
+    try { R.setPolicy({ results: days(body.results), monitoring: days(body.monitoring) }); } catch (e) {
+      throw new HttpError(400, 'bad_retention', 'Pick how long to keep each.');
+    }
+    const p = R.policy();
+    audit(me, 'retention-settings', null, `results ${p.results == null ? 'never' : p.results + ' days'}, monitoring ${p.monitoring == null ? 'never' : p.monitoring + ' days'}`);
+    json(res, 200, { ok: true, retention: retention() });
   });
 
   r.post('/api/t/server/backups', (req, res) => {

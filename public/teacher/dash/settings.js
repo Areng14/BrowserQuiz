@@ -1,5 +1,5 @@
 // Settings: the teacher's name, time zone and theme, password, recovery code, passkeys, other browsers,
-// what Give a quiz starts with, the AI grading key, and for admin how long student data is kept (keep.js).
+// what Give a quiz starts with, and the AI grading key.
 // Each section saves on its own button.
 
 import { dash } from './state.js';
@@ -7,7 +7,6 @@ import { PASSKEYS, accountMenu, api, ask, h, labeled, plural, post, setTheme, th
 import { passkeysSection, showRecoveryCode } from './account.js';
 import { lockdownFields } from './modes.js';
 import { aiKeyEditor } from './aikey.js';
-import { keepCard } from './keep.js';
 
 const card = (id, title, ...body) => h('section', { class: 't-set-card', 'aria-labelledby': id }, h('h2', { id, text: title }), ...body);
 const note = (text) => h('p', { class: 't-set-note', text });
@@ -194,8 +193,7 @@ function settingsTab() {
       devices.el,
       defaultsCard(s),
       gradingCard(s),
-      await aiCard(),
-      s.retention ? keepCard(s.retention) : null].filter(Boolean));
+      await aiCard()].filter(Boolean));
   })();
   return page;
 }

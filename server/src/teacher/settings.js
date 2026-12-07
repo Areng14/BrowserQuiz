@@ -1,14 +1,12 @@
 'use strict';
 // A teacher's own settings (the dashboard's Settings page): their name and time zone, what Give a quiz
-// starts with, a new recovery code, and signing out their other browsers; for admin, how long student data is
-// kept (retention.js). The password and passkeys are in auth.js, the AI key in runs.js.
+// starts with, a new recovery code, and signing out their other browsers. The password and passkeys are in auth.js, the AI key in runs.js.
 
 const { readJson, cookies, HttpError, json, sleep, sha256 } = require('../http');
 const A = require('../accounts');
 const V = require('../vault');
 const { q } = require('../db');
-const R = require('../retention');
-const { TCH, audit, requireAdmin, requireTeacher } = require('./common');
+const { TCH, audit, requireTeacher } = require('./common');
 const { loginBucket } = require('./library');
 
 const MODES = ['exam', 'seb', 'practice'];
@@ -43,12 +41,6 @@ async function passwordAgain(me, password) {
   return t;
 }
 
-// The admin's Keeping student data: the two windows, and what the last check deleted
-function retention() {
-  const p = R.policy();
-  return { results: p.results, monitoring: p.monitoring, last: R.lastSweep() };
-}
-
 function settingsRoutes(r) {
   r.get('/api/t/settings', (req, res) => {
     const me = requireTeacher(req);
@@ -57,21 +49,7 @@ function settingsRoutes(r) {
       name: t.name, tz: t.tz || null, defaults: quizDefaults(t), hideNames: t.hide_names !== 0, otherSessions: otherSessions(req, me),
       // admin with ADMIN_PASSWORD in .env has no quiz key of their own yet, so no recovery code either
       recovery: !!t.key_wrap && !(t.role === 'admin' && V.adminPasswordFromEnv()),
-      retention: t.role === 'admin' ? retention() : undefined,
     });
-  });
-
-  // How long student data is kept (admin): days, or null for never
-  r.post('/api/t/settings/retention', async (req, res) => {
-    const me = requireAdmin(req);
-    const body = await readJson(req, 4096);
-    const days = (v) => (v === null || v === 'never' ? null : Number(v));
-    try { R.setPolicy({ results: days(body.results), monitoring: days(body.monitoring) }); } catch (e) {
-      throw new HttpError(400, 'bad_retention', 'Pick how long to keep each.');
-    }
-    const p = R.policy();
-    audit(me, 'retention-settings', null, `results ${p.results == null ? 'never' : p.results + ' days'}, monitoring ${p.monitoring == null ? 'never' : p.monitoring + ' days'}`);
-    json(res, 200, { ok: true, retention: retention() });
   });
 
   r.post('/api/t/settings/you', async (req, res) => {

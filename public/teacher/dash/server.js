@@ -1,9 +1,10 @@
 // Server (admin, in the menu under their name): this server's version and whether a newer one is out, its
 // code runner, data and disk; and its backups (server/src/backups.js), every night or now, each one to
-// download or restore, and a downloaded one to restore from a file.
+// download or restore, and a downloaded one to restore from a file; and how long student data is kept (keep.js).
 
 import { actionsHead, api, ask, date, h, heads, post, sortableTable } from './core.js';
 import { moreMenu } from './cells.js';
+import { keepCard } from './keep.js';
 
 const LANGS = { java: 'Java', python: 'Python', javascript: 'JavaScript', typescript: 'TypeScript', c: 'C', cpp: 'C++', csharp: 'C#', go: 'Go', rust: 'Rust' };
 const KINDS = { nightly: 'Nightly', manual: 'By you', 'before-restore': 'Before a restore' };
@@ -112,7 +113,7 @@ function serverTab() {
   (async () => {
     let s;
     try { s = await api('/api/t/server'); } catch (e) { if (e.message !== 'login') body.replaceChildren(h('p', { class: 't-error', text: e.message })); return; }
-    body.replaceChildren(thisServer(s), backups(s));
+    body.replaceChildren(thisServer(s), backups(s), keepCard(s.retention));
   })();
   return page;
 }
