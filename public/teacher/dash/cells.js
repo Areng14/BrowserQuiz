@@ -92,49 +92,71 @@ function projector(joinCode, quizTitle, joinUrl) {
   if (dlg.requestFullscreen) dlg.requestFullscreen().then(() => document.addEventListener('fullscreenchange', onFs)).catch(() => {});
 }
 
-// Corrections (server: corrections.js): a practice run of its own where each student redoes what they
-// missed. The teacher picks how much a fixed answer earns back, and whether to ask what went wrong.
-function correctionsDialog(runId, run) {
+// Release scores, with or without corrections (server: teacher/runs.js, corrections.js). Corrections are a practice
+// run of their own where each student redoes what they missed, and starting them releases the scores too: students
+// see their score, and what they earn back, as they go. release: false is Start corrections, for scores already out.
+const CORR_TIP = 'Students redo the questions they lost points on, without lockdown. Each fixed answer earns back part of the points it lost.';
+const corrKey = 'bq-release-corr'; // the teacher's last choice, as the next default
+function scoresDialog(runId, run, { release = true, done } = {}) {
+  const f = run && run.flow;
+  const exam = f ? f.exam : runId;
   const dlg = h('dialog', { class: 't-dialog t-admit', 'aria-labelledby': 't-corr-title' });
+  let wanted = !release;
+  if (release) { try { wanted = localStorage.getItem(corrKey) === '1'; } catch (e) { /* off */ } }
+  const corr = h('input', { type: 'checkbox', id: 't-corr-on', checked: wanted });
   const earn = h('input', { class: 'input t-points', id: 't-corr-earn', type: 'number', min: '0', max: '100', step: '5', value: '50', inputmode: 'numeric' });
   const why = h('input', { type: 'checkbox', id: 't-corr-why', checked: true });
-  const scores = h('input', { type: 'checkbox', id: 't-corr-scores', checked: true });
   const msg = h('p', { class: 't-error t-small', role: 'alert' });
-  const ok = h('button', { class: 'btn primary', type: 'button', text: 'Start corrections' });
+  const okText = () => (release ? 'Release scores' : 'Start corrections');
+  const ok = h('button', { class: 'btn primary', type: 'button', text: okText() });
   earn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } }); // as in the app's other dialogs
+  // answers still to grade: the teacher's, and code still grading
+  const left = f ? f.toGrade + (f.grading || 0) : 0;
+  const fields = h('div', { class: 't-corr-fields' },
+    h('label', { class: 'field', for: 't-corr-earn' }, h('span', { class: 'field-label', text: 'A fixed answer earns back' }),
+      h('span', { class: 't-corr-pct' }, earn, h('span', { text: '% of what it lost' }))),
+    tip(h('label', { class: 't-check', for: 't-corr-why' }, why, h('span', { text: 'Ask what went wrong' })), why,
+      'Students also write what went wrong on each question they fix. A fix without one earns nothing back. You can read it in their report.'),
+    left ? h('p', { class: 't-small', text: `${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading, so ${left === 1 ? "it isn't" : "they aren't"} in corrections.` }) : null);
+  // with corrections, the fields say it (what's left to grade isn't in them)
+  const leftNote = release && left ? h('p', { class: 't-small', text: `${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading.` }) : null;
+  const paint = () => { fields.hidden = !corr.checked; if (leftNote) leftNote.hidden = corr.checked; };
+  corr.addEventListener('change', paint);
+  paint();
   ok.addEventListener('click', async () => {
+    const withCorr = corr.checked;
     const pct = Number(earn.value);
-    if (earn.value.trim() === '' || !(pct >= 0 && pct <= 100)) { msg.textContent = 'Earn back is a percentage from 0 to 100.'; earn.focus(); return; }
+    if (withCorr && (earn.value.trim() === '' || !(pct >= 0 && pct <= 100))) { msg.textContent = 'Earn back is a percentage from 0 to 100.'; earn.focus(); return; }
+    if (release) { try { localStorage.setItem(corrKey, withCorr ? '1' : '0'); } catch (e) { /* not remembered */ } }
     ok.disabled = true;
     try {
-      const r = await post(`/api/t/runs/${runId}/corrections`, { earnBack: pct / 100, why: why.checked, scores: scores.checked });
-      dlg.close();
-      showRun(r.id, true); // the exam's page is theirs now (flow.js pageFor)
+      if (withCorr) {
+        const r = await post(`/api/t/runs/${exam}/corrections`, { earnBack: pct / 100, why: why.checked });
+        dlg.close();
+        showRun(r.id, true); // the exam's page is theirs now (flow.js pageFor)
+      } else {
+        await post(`/api/t/runs/${exam}/release`);
+        dlg.close();
+        if (done) done();
+      }
     } catch (e) { msg.textContent = e.message; ok.disabled = false; }
   });
   const x = h('button', { class: 'btn small ghost t-dialog-x', type: 'button', 'aria-label': 'Close', onclick: () => dlg.close() }, icon(ICONS.x, 18));
   dlg.append(
-    h('header', { class: 't-dialog-head' }, h('h2', { id: 't-corr-title', text: 'Corrections' }), x),
+    h('header', { class: 't-dialog-head' }, h('h2', { id: 't-corr-title', text: release ? 'Release scores' : 'Corrections' }), x),
     h('div', { class: 't-admit-list' },
-      h('label', { class: 'field', for: 't-corr-earn' }, h('span', { class: 'field-label', text: 'A fixed answer earns back' }),
-        h('span', { class: 't-corr-pct' }, earn, h('span', { text: '% of what it lost' }))),
-      tip(h('label', { class: 't-check', for: 't-corr-why' }, why, h('span', { text: 'Ask what went wrong' })), why,
-        "Students also write what went wrong on each question they fix. A fix without one earns nothing back. You can read it in their report."),
-      tip(h('label', { class: 't-check', for: 't-corr-scores' }, scores, h('span', { text: 'Show their score before and after' })), scores,
-        "Students see their quiz score when they start, and their new score when they turn in. When it is off, they see neither."),
-      run && run.waiting ? h('p', { class: 't-small', text: `${plural(run.waiting, 'answer')} still ${run.waiting === 1 ? 'needs' : 'need'} grading, so ${run.waiting === 1 ? "it isn't" : "they aren't"} in corrections.` }) : null,
-      // released already: hidden while corrections are open (teacher/runs.js)
-      run && run.flow && run.flow.released ? h('p', { class: 't-small', text: 'Scores are hidden until you release them again.' }) : null,
+      release ? h('p', { text: 'Students see their score and which questions they got right when they join with this code.' }) : null,
+      leftNote,
+      release ? tip(h('label', { class: 't-check', for: 't-corr-on' }, corr, h('span', { text: 'Let them do corrections' })), corr, CORR_TIP) : null,
+      fields,
       msg),
     h('footer', { class: 't-dialog-foot' }, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: () => dlg.close() }), ok));
   dlg.addEventListener('close', () => dlg.remove());
   root.append(dlg);
   dlg.showModal();
-  earn.focus();
+  (release ? ok : earn).focus();
 }
 
-// How far along: a bar of what's answered, the count, and where they are right now.
-// "Chrome on macOS", from the browser's long description (which hovering shows).
 function browserName(ua) {
   const app = /SEB\//.test(ua) ? 'Safe Exam Browser' : /Edg\//.test(ua) ? 'Edge' : /OPR\//.test(ua) ? 'Opera' : /Firefox\//.test(ua) ? 'Firefox'
     : /Chrome\/|CriOS\//.test(ua) ? 'Chrome' : /Safari\//.test(ua) ? 'Safari' : 'Browser';
@@ -309,4 +331,4 @@ function drawTrail(canvas, pts) {
   ctx.globalAlpha = 1;
 }
 
-export { CHATS, KEY_PAGES, LIVE_SORT, beforeAdmit, browserName, correctionsDialog, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, statusCell, strikesCell, tick, ticks, watchLink };
+export { CHATS, KEY_PAGES, LIVE_SORT, CORR_TIP, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink };

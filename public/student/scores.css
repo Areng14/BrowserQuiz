@@ -3,7 +3,13 @@
 .sc-total { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 14px; row-gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; }
 .sc-total b { font-size: 56px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .sc-pct { font-size: 22px; font-weight: 600; color: var(--ink-2); }
-.sc-was { flex-basis: 100%; font-size: 14px; color: var(--ink-2); }
+.sc-was { flex-basis: 100%; font-size: 15px; color: var(--ink-2); }
+.sc-was .sc-up { font-size: inherit; letter-spacing: 0; color: var(--good); }
+/* corrections' start: the score in the quiz's frame (entry.js), what's left to fix and Start corrections in its bottom bar */
+.qmain > .panel.scores { margin: 0 auto; }
+.qmain > .panel.scores > .error:empty { display: none; }
+.sc-corr { display: flex; align-items: center; gap: 16px; }
+.sc-corr p { margin: 0; font-size: 16px; white-space: nowrap; }
 .sc-part { display: grid; gap: 8px; }
 .sc-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .sc-head h2 { margin: 0; font-size: 16px; }
@@ -12,6 +18,7 @@
 .sc-cell { height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; border: 1px solid var(--line); border-radius: 6px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .sc-cell b { display: flex; align-items: center; height: 18px; font-size: 15px; line-height: 1; }
 .sc-cell.wrong { border-color: color-mix(in srgb, var(--bad) 45%, var(--line)); }
+.sc-cell.fixed { border-color: color-mix(in srgb, var(--good) 55%, var(--line)); background: color-mix(in srgb, var(--good) 8%, transparent); } /* fixed in corrections */
 .sc-rows { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .sc-row { min-height: 44px; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 0 14px; border: 1px solid var(--line); border-radius: 6px; font-size: 15px; }
 .sc-row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

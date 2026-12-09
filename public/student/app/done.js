@@ -9,6 +9,7 @@ import { restoreAnswers } from './answers.js';
 import { screenQuiz } from './quiz.js';
 import { loadScratch } from './scratch.js';
 import { loadMarks } from './marks.js';
+import { scoreFrame, scorePanel } from './scores.js';
 
 function confetti() {
   const layer = h('div', { class: 'confetti-layer', 'aria-hidden': 'true' });
@@ -109,15 +110,18 @@ function screenDone(kind) {
     const see = h('a', { class: 'btn primary', href: '/teacher/report.html?practice=1', target: '_blank', rel: 'noopener', text: 'See answers' });
     screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, again), msg);
   }
-  // Corrections, when the teacher shows scores: their quiz score before and after what they fixed
-  if (S.run && S.run.corrections && S.run.after && !cfg.preview) {
-    const box = h('div', { class: 'corr-after', role: 'status', 'aria-live': 'polite' }, h('p', { class: 'muted', text: 'Working out your score…' }));
-    screen.querySelector('.heading').append(box);
-    api.correctionsScore().then((s) => {
-      if (!s || s.after == null) { box.remove(); return; }
-      const line = (label, n) => h('p', { class: 'corr-score' }, `${label}: `, h('b', { text: `${n} / ${s.max}` }));
-      box.replaceChildren(line('Before', s.before), line(s.pending ? 'After, so far' : 'After', s.after));
-    }).catch(() => box.remove());
+  // Corrections: their score with what they earned back, in the score screens' frame (scores.js), once the
+  // runner has graded their fixes. Turned in, then the score fills in under the confetti.
+  if (S.run && S.run.corrections && S.run.scores && !cfg.preview) {
+    const wait = h('p', { class: 'muted', role: 'status', text: 'Working out your score…' });
+    const frame = scoreFrame(S.run.title, h('div', { class: 'panel scores' }, h('div', { class: 'heading' }, h('h1', { text: title }), wait)));
+    api.correctionsScore().then((r) => {
+      if (!r || r.state !== 'scored') { wait.remove(); return; }
+      frame.querySelector('.panel').replaceWith(scorePanel(Object.assign(r, { corrected: true })));
+    }).catch(() => wait.remove());
+    if (kind !== 'already') frame.prepend(confetti());
+    mount(frame);
+    return;
   }
   if (quitSeb) {
     screen.querySelector('.panel').append(h('div', {}, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })));

@@ -2,8 +2,9 @@
 // Corrections: after an exam, each student redoes the questions they lost points on, in a practice run of
 // its own (no lockdown, no flags: students can ask around). Each is the very question they missed, a pool's
 // included, as they had it, with their answer from the exam filled in. Getting it right earns back a share of the
-// points they lost (the run's earn_back, 0 to 1: the teacher's percentage), on top of the exam score. Only the teacher sees the
-// exam score and the total: an invalidated exam stays at 0, and the student can't tell.
+// points they lost (the run's earn_back, 0 to 1: the teacher's percentage), on top of the exam score. Starting
+// corrections releases the exam's scores, so students see their score as it goes (scores.js scoreFor), raw: an
+// invalidated exam stays at 0 for the teacher alone, and the student can't tell.
 
 const { q } = require('./db');
 const store = require('./store');
@@ -41,18 +42,12 @@ function plan(quiz, exam, askWhy) {
   return { layout: Object.assign({ order, perms, subset: true, fix, why: !!askWhy, exam: exam.id }, Object.keys(vars).length ? { vars } : {}), answers };
 }
 
-// For the start screen: their score on the quiz, and how many questions and points they have to correct.
-// The score is the raw one, as their reports show it: an invalidated exam's 0 is the teacher's alone.
-// Shown only if the teacher said so (run.corr_scores; before the setting, the start screen showed it).
+// For the start screen: how many questions and points they have to correct (their score: student.js runInfo).
 function preview(run, quiz, studentId) {
-  const exam = examAttemptFor(run, studentId);
-  const t = exam && run.corr_scores !== 0 ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
-  const score = t ? { score: t.score, max: t.max, pending: t.pending + t.review > 0 } : null;
-  const p = plan(quiz, exam, false);
-  const after = run.corr_scores === 1 || undefined; // their new score when they turn them in (after below)
-  if (!p) return { questionCount: 0, points: 0, exam: score, after };
+  const p = plan(quiz, examAttemptFor(run, studentId), false);
+  if (!p) return { questionCount: 0, points: 0 };
   const pts = p.layout.order.reduce((t2, id) => t2 + quiz.questions.find((x) => x.id === id).points, 0);
-  return { questionCount: p.layout.order.length, points: Math.round(pts * 100) / 100, exam: score, after };
+  return { questionCount: p.layout.order.length, points: Math.round(pts * 100) / 100 };
 }
 
 // What they wrote under "What went wrong?" for a question: anything but blanks
@@ -79,6 +74,21 @@ function markKept(quiz, a) {
     else delete manual[id];
   }
   a.result = Object.assign({}, a.result, { manual });
+}
+
+// The questions a corrections attempt fixed (graded, better than on the exam, and said what went wrong if asked),
+// each with the points it gained over the exam, before the teacher's share (earned)
+function fixedIds(quiz, corr) {
+  const out = new Map();
+  if (!corr || !corr.result || !corr.layout || !corr.layout.fix) return out;
+  for (const [id, f] of Object.entries(corr.layout.fix)) {
+    const qq = quiz.questions.find((x) => x.id === id);
+    if (!qq || (corr.layout.why && !hasWhy(corr.answers, id))) continue;
+    const sc = questionScore(qq, corr.result, corr.answers);
+    const gain = sc.state === 'done' ? (sc.points / qq.points) * f.max - f.old : 0;
+    if (gain > 0) out.set(id, gain);
+  }
+  return out;
 }
 
 // Points a corrections attempt earns back: the share of what each question gained over the exam.
@@ -134,16 +144,4 @@ function standingBefore(quiz, run, studentId) {
   return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null };
 }
 
-// What a student sees once they turn in corrections, when the teacher shows scores: their quiz score and that
-// plus what they earned back. Raw, as the start screen and their reports show it: an invalidated exam's 0 is
-// the teacher's alone (standing). pending: some of it is still being graded, so it's the score so far.
-function after(quiz, run, corr) {
-  const exam = corr.layout && corr.layout.exam ? store.getAttempt(corr.layout.exam) : null;
-  const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
-  if (!t) return null;
-  const c = totals(corr.result, quiz, corr.answers, corr.layout);
-  const now = Math.min(t.max, Math.round((t.score + earned(quiz, corr, run.earn_back)) * 100) / 100);
-  return { before: t.score, after: now, max: t.max, pending: t.pending + t.review + (c ? c.pending + c.review : 1) > 0 };
-}
-
-module.exports = { examAttemptFor, plan, preview, markKept, earned, standing, standingBefore, after };
+module.exports = { examAttemptFor, plan, preview, markKept, earned, fixedIds, standing, standingBefore };

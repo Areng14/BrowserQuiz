@@ -1,4 +1,4 @@
-// An exam's steps on its page: Quiz, Grade, Corrections, Scores. The exam and its corrections share the join
+// An exam's steps on its page: Quiz, Grade, Scores (with corrections, when the teacher wants them). The exam and its corrections share the join
 // code and one page (run.js): the server says where things are (teacher/live.js flowOf), this draws it.
 
 import { h, icon, ICONS, plural, scoreText } from './core.js';
@@ -26,27 +26,25 @@ function track(f, where) {
   // to grade yet: the step says so, and which step is next stays as it was.
   const nq = f.toGrade;
   const nf = f.corr ? f.corr.toGrade : 0;
-  const had = !!f.corr;
-  const shut = p === 4 || p === 5; // corrections closed (maybe released since)
-  // what's next, as the quiz page's main button (run.js): the exam's answers to grade come first, then fixes
-  // (corrections open, they're the step), then corrections (optional, once graded), then the scores
-  const cur = p === 0 ? 0 : nq && p !== 3 ? 1 : p === 2 || p === 3 || (shut && nf) ? 2 : 3;
-  const done = [p >= 1, p >= 1 && !nq, shut && had && !nf, p === 5];
+  // Scores: released, and corrections with them when the teacher wanted (cells.js scoresDialog). Their fixes to
+  // grade are the step's, as is closing them.
+  const cur = p === 0 ? 0 : nq ? 1 : 2;
+  const done = [p >= 1, p >= 1 && !nq, p === 5 && !nf];
   const gradeSays = nq ? `${plural(nq, 'answer')} to grade` : f.grading ? 'Grading…' : 'Done';
-  const fixSays = nf ? `${nf} ${nf === 1 ? 'fix' : 'fixes'} to grade` : f.corr && f.corr.grading ? 'Grading…' : 'Closed';
+  const at = where ? ` at ${where}` : '';
+  const fixes = nf ? `${nf} ${nf === 1 ? 'fix' : 'fixes'} to grade` : '';
   const says = [
     p === 0 ? 'Open' : 'Closed',
     p === 0 ? '' : gradeSays,
-    p === 0 && had ? 'Closed' : p <= 2 ? 'Optional' : p === 3 ? 'Open' : had ? fixSays : 'Skipped',
     // where students see them, here rather than a line above the steps that comes and goes
-    p === 5 ? (where ? `Released at ${where}` : 'Released') : cur === 3 ? 'Not released' : '',
+    p === 0 ? '' : fixes || (p === 3 ? `Corrections open${at}` : p === 5 ? `Released${at}` : 'Not released'),
   ];
-  const todo = [false, p >= 1 && !!nq, shut && !!nf, false];
-  // Reopened after corrections (a make-up): Grade and Corrections were done, and stay so, in amber
-  const again = p === 0 && had;
+  const todo = [false, p >= 1 && !!nq, !!fixes];
+  // Reopened after corrections (a make-up): Grade was done, and stays so, in amber
+  const again = p === 0 && !!f.had;
   if (again) says[1] = gradeSays;
-  return h('ol', { class: 't-steps', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Corrections', 'Scores'].map((label, i) => {
-    const held = again && (i === 1 || i === 2);
+  return h('ol', { class: 't-steps', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Scores'].map((label, i) => {
+    const held = again && i === 1;
     const d = held || done[i];
     const c = i === cur && !d;
     const cls = held ? 'held' : d ? 'done' : c ? 'cur' : '';

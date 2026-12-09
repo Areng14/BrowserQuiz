@@ -3,7 +3,7 @@
 import { dash } from './state.js';
 import { actionsHead, api, ask, clock, EVENT_TIP, glyph, h, icon, iconButton, ICONS, LABEL, labeled, mmss, mount, plural, post, root, scoreText, sortHeads, sortRows, timeZone, tip } from './core.js';
 import { copyText, noteRuns, sebButtons, setHash, shell } from './home.js';
-import { LIVE_SORT, beforeAdmit, browserName, correctionsDialog, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
+import { CORR_TIP, LIVE_SORT, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
 import { aiDialog, checkWhy } from './ai.js';
 import { askEnd, endClock } from './endtime.js';
 import { POINTS_TIP, livePoints, showGrade } from './grade.js';
@@ -34,7 +34,7 @@ async function showRun(runId, replace) {
     "Every student's clock stops and the questions are hidden until you resume. Leaving the quiz while it's paused doesn't count.");
   const lockBtn = h('button', { class: 'btn', type: 'button' });
   const howTo = h('p', { class: 't-muted t-small' });
-  const steps = h('div', { class: 't-steps-host' }); // Quiz, Grade, Corrections, Scores (flow.js)
+  const steps = h('div', { class: 't-steps-host' }); // Quiz, Grade, Scores (flow.js)
   // The join link: opening it joins with the code already in (the student app reads ?code=), to post in a
   // class's page or a chat. Not on localhost: students can't open that.
   let joinLink = '', copyReset = 0;
@@ -88,15 +88,16 @@ async function showRun(runId, replace) {
     a.style.textDecoration = 'none';
   }
 
-  // Release (or hide) an exam's scores: from its page, or its corrections'. Asks first, saying who isn't graded yet.
+  // Release (or hide) an exam's scores: from its page, or its corrections'. Never had corrections: the dialog that
+  // can start them with the release (cells.js scoresDialog). Otherwise asks first, saying who isn't graded yet.
   async function releaseScores(run) {
     const f = run.flow;
-    if (!f.released) {
-      const left = f.toGrade + (f.grading || 0) + (f.corr ? f.corr.toGrade + (f.corr.grading || 0) : 0); // the teacher's, and code still grading
-      const text = `Students see their ${f.corr ? 'total' : 'score'} and which questions they got right when they join with this code.${left ? ` ${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading.` : ''}`;
-      if (!(await ask.confirm({ title: 'Release scores?', text, ok: 'Release' }))) return;
-    }
-    act(`/api/t/runs/${f.exam}/${f.released ? 'hide' : 'release'}`);
+    if (f.released) { act(`/api/t/runs/${f.exam}/hide`); return; }
+    if (!f.corr) { scoresDialog(runId, run, { done: refresh }); return; }
+    const left = f.toGrade + (f.grading || 0) + f.corr.toGrade + (f.corr.grading || 0); // the teacher's, and code still grading
+    const text = `Students see their total and which questions they got right when they join with this code.${left ? ` ${plural(left, 'answer')} still ${left === 1 ? 'needs' : 'need'} grading.` : ''}`;
+    if (!(await ask.confirm({ title: 'Release scores?', text, ok: 'Release scores' }))) return;
+    act(`/api/t/runs/${f.exam}/release`);
   }
   // Reopen the exam, e.g. for someone who missed it. After corrections or released scores, asks first.
   async function reopenQuiz(f) {
@@ -104,11 +105,8 @@ async function showRun(runId, replace) {
     if (said && !(await ask.confirm({ title: 'Reopen the quiz?', text: said, ok: 'Reopen quiz' }))) return;
     act(`/api/t/runs/${f.exam}/open`);
   }
-  // Corrections again, e.g. for a make-up. Released scores are hidden while they're open (teacher/runs.js).
-  async function reopenCorrections(f) {
-    if (f.released && !(await ask.confirm({ title: 'Reopen corrections?', text: 'Scores are hidden until you release them again.', ok: 'Reopen corrections' }))) return;
-    act(`/api/t/runs/${f.corr.id}/open`);
-  }
+  // Corrections again, e.g. for a make-up: with the scores, as when they began (teacher/runs.js)
+  const reopenCorrections = (f) => act(`/api/t/runs/${f.corr.id}/open`);
   // Regrade everyone: the exam's answers and its corrections', against the version of the quiz they took (a
   // fixed answer key in a newer version counts through Update past scores, when it's saved)
   const REGRADE = 'Every answer is graded again with the version of the quiz they took. Points you gave code are dropped if its tests now come out different.';
@@ -237,8 +235,7 @@ async function showRun(runId, replace) {
     if (paused) { pausedFor.dataset.tick = 'since'; pausedFor.dataset.at = String(Date.now() - run.pausedMs); pausedFor.textContent = mmss(run.pausedMs); } else delete pausedFor.dataset.tick;
     for (const x of data.students) if (x.attempt && x.attempt.status === 'active') x.attempt.paused = paused;
     notice(data.students);
-    // on the row: Announce while it's open; Start corrections once the exam is graded (or from ⋯ before that)
-    corrHost.hidden = corrBtn.hidden = ph !== 2;
+    // on the row: Announce while it's open
     msgBtn.hidden = run.status !== 'open';
     code.textContent = run.code;
     document.title = `${run.code} - ${run.title} - BrowserQuiz`;
@@ -316,15 +313,17 @@ async function showRun(runId, replace) {
       if (run.status === 'open' && !(await ask.confirm({ title: `Close the ${what}?`, text: run.corrections ? 'Anyone still fixing answers gets turned in.' : 'Anyone still working gets turned in.', ok: `Close ${what}`, danger: true }))) return;
       act(`/api/t/runs/${runId}/${run.status === 'open' ? 'close' : 'open'}`);
     };
-    // Release scores: the exam's, also from its corrections' page (a student's score then counts what they earned back)
-    releaseBtn.hidden = ![2, 4, 5].includes(ph);
+    // Release scores: the exam's, also from its corrections' page (a student's score then counts what they earned
+    // back). The next step once graded; Hide scores after, beside Reopen. Corrections open: Close corrections is
+    // the row's, and Hide scores waits under ⋯.
+    releaseBtn.hidden = ![2, 4, 5].includes(ph) && !(ph === 3 && !released);
     if (!releaseBtn.hidden) {
       labeled(releaseBtn, released ? 'eye-off' : 'eye', released ? 'Hide scores' : 'Release scores');
-      releaseBtn.classList.toggle('primary', ph === 4 && gradeBtn.hidden);
+      releaseBtn.classList.toggle('primary', !released && gradeBtn.hidden);
       releaseBtn.onclick = () => releaseScores(run);
     }
     // Close quiz just went (closed, with steps): keyboard focus goes on to the next step's button, not lost
-    if (hadFocus && toggle.hidden) ([gradeBtn, fixBtn, corrBtn, releaseBtn].find((b) => !b.hidden) || runMenu[0]).focus({ preventScroll: true });
+    if (hadFocus && toggle.hidden) ([gradeBtn, fixBtn, releaseBtn].find((b) => !b.hidden) || runMenu[0]).focus({ preventScroll: true });
     if (run.released && !run.flow && run.status !== 'open') meta.append(releasedNote);
     lockBtn.textContent = run.ipLock ? 'Network lock: on' : 'Network lock: off';
     lockBtn.dataset.tip = run.ipLock ? "Only students on your network, or on a network a student has already used in this quiz, can join."
@@ -552,8 +551,6 @@ async function showRun(runId, replace) {
       pointsRow);
   }
 
-  const corrBtn = labeled(h('button', { class: 'btn primary', type: 'button', hidden: true, onclick: () => correctionsDialog(runId, lastRun) }), 'pencil', 'Start corrections');
-  const corrHost = tip(h('span', { class: 't-tip-host' }, corrBtn), corrBtn, "Students redo the questions they lost points on, without lockdown. Each fixed answer earns back part of the points it lost.");
 
   // Notifications: a strike, an invalidation, or a sign-in to look at, as it happens. On this page always
   // (a toast; clicking it opens the student). As the computer's own notification too, and a buzz on a
@@ -667,10 +664,11 @@ async function showRun(runId, replace) {
       if (!f) return [];
       const ph = phase(f);
       return [
-        ph === 1 ? { text: 'Start corrections now', onclick: () => correctionsDialog(runId, lastRun) } : null,
         ph === 1 ? { text: 'Release scores now', onclick: () => releaseScores(lastRun) } : null,
-        // scores released without corrections: they can still come (and hide the scores while they're open)
-        ph === 5 && !f.corr ? { text: 'Start corrections', onclick: () => correctionsDialog(runId, lastRun) } : null,
+        // scores released without corrections: they can still come
+        ph === 5 && !f.corr ? { text: 'Start corrections', tip: CORR_TIP, onclick: () => scoresDialog(runId, lastRun, { release: false }) } : null,
+        // corrections open: their scores show as they go; hiding them is rare, so it waits here
+        ph === 3 && f.released ? { text: 'Hide scores', onclick: () => releaseScores(lastRun) } : null,
         // a make-up for whoever missed it: only while the corrections are closed (they share the code)
         f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
         lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => reopenCorrections(f) } : null,
@@ -691,7 +689,7 @@ async function showRun(runId, replace) {
   const top = h('section', { class: 't-section', style: 'visibility: hidden' },
     h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
     h('div', { class: 't-joinline' }, howTo, copyLink), quitPw, steps,
-    h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, fixBtn, corrHost, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
+    h('div', { class: 't-row t-run-acts' }, admitAll, gradeBtn, fixBtn, msgBtn, pauseBtn, releaseBtn, toggle, runMenu), aiMsg,
     failedBox, summary, toasts);
   const grid = h('div', { class: 't-livegrid', style: 'visibility: hidden' }, h('div', { class: 't-table-wrap' }, h('table', { class: 't-table t-run' },
     h('thead', {}, liveHead),

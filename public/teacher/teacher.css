@@ -360,6 +360,8 @@ input[type="file"].input { padding: 6px 10px; }
 .t-admit { width: min(480px, calc(100vw / var(--zoom, 1) - 32px)); }
 .t-corr-pct { display: flex; align-items: center; gap: 8px; }
 .t-corr-pct .input { width: 90px; }
+.t-corr-fields { display: grid; gap: 12px; padding-left: 24px; } /* under Let them do corrections */
+.t-corr-fields[hidden] { display: none; }
 .t-admit-list { display: grid; gap: 12px; padding: 18px 20px 20px; }
 /* why a sign-in needs a look: under its item, lined up with the item's text */
 .t-admit-why { display: grid; gap: 4px; margin: -6px 0 0; padding: 0 0 0 26px; list-style: none; font-size: 13px; color: var(--ink-2); }
@@ -474,7 +476,7 @@ input[type="file"].input { padding: 6px 10px; }
 .t-joinline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .t-joinline > p { margin: 0; }
 /* An exam's steps (dash/flow.js): a bar on top of each, green done, accent for the one that's next */
-.t-steps { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.t-steps { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .t-steps li { position: relative; display: grid; align-content: start; gap: 4px; padding-top: 14px; min-width: 0; }
 .t-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
 .t-steps li.done::before { background: var(--good); }
@@ -490,7 +492,6 @@ input[type="file"].input { padding: 6px 10px; }
 .t-steps li.done .t-step-dot { background: var(--good); border-color: var(--good); color: var(--bg); }
 .t-steps li.held .t-step-dot { background: var(--warn); border-color: var(--warn); color: var(--bg); }
 .t-steps li.cur .t-step-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-@media (max-width: 600px) { .t-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 16px; } }
 @media (forced-colors: active) { .t-steps li::before { background: GrayText; } .t-steps li:is(.done, .cur, .held)::before { background: Highlight; } }
 .t-code > div { min-width: 0; } .t-code h1 { overflow-wrap: anywhere; } /* a title with no spaces wraps */
 .t-joincode { font: 600 44px var(--mono); letter-spacing: 0.15em; }

@@ -136,7 +136,7 @@ For making and giving quizzes, see [onboarding.md](onboarding.md).
 - **Checking a quiz before uploading.** Run `node scripts/check-quiz.mjs examples/sample-exam --run`. It checks the quiz and runs its reference solutions.
 - **AI coding assistants.** Assistants working in this repo follow `AGENTS.md`. They write the quiz, run the reference solutions and pack the `.quiz` for you.
 - **Extra time.** 1.25×, 1.5× or 2× applies from the next quiz the student starts.
-- **Corrections.** By default a fixed answer earns back 50% of the points it lost, on top of the exam score. The CSV adds `exam_score`, `earned_back` and `with_corrections`. An invalidated exam stays at 0 in your gradebook. Students see their quiz score when they start and their score with corrections when they turn in, both as if nothing was invalidated; turn off **Show their score before and after** to hide both. Answers still waiting to be graded are not in corrections, so grade those first. Corrections use the exam's join code and share its page, and a quiz has one round of corrections.
+- **Corrections.** By default a fixed answer earns back 50% of the points it lost, on top of the exam score. The CSV adds `exam_score`, `earned_back` and `with_corrections`. An invalidated exam stays at 0 in your gradebook. Starting corrections releases the exam's scores: students see their score when they start and their score with corrections when they turn in, both as if nothing was invalidated. Answers still waiting to be graded are not in corrections, so grade those first. Corrections use the exam's join code and share its page, and a quiz has one round of corrections.
 
 ## Updates, backups and logs
 

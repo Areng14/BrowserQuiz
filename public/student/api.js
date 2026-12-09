@@ -74,7 +74,7 @@
     findNames: (body) => post('/api/names', body),
     attempt: (body) => post('/api/attempt', body),
     scores: (body) => post('/api/scores', body), // released scores: the student's own
-    correctionsScore: () => post('/api/corrections-score'), // corrections turned in: before and after
+    correctionsScore: () => post('/api/corrections-score'), // corrections turned in: their score with what they earned back
     admitStatus: () => post('/api/admit-status'),
     ready: () => post('/api/ready'),
     start: (claim) => post('/api/start', claim ? { claim: true } : {}), // claim: this tab takes the quiz over

@@ -12,7 +12,7 @@ import { phoneSized } from './code.js';
 import { hideFsOverlay, screenClosed, showFsOverlay, showLeftWarning, signedOut } from './overlays.js';
 import { confetti } from './done.js';
 import { claimed, otherTab } from './tabs.js';
-import { screenScores } from './scores.js';
+import { cheers, scoreFrame, scorePanel, screenScores } from './scores.js';
 
 // ---------- entry screens ----------
 function entry(...kids) {
@@ -258,7 +258,7 @@ function screenWho(err) {
     btn.disabled = true; btn.textContent = 'Checking…'; msg.textContent = '';
     try {
       // released scores (scores.js): the PIN shows them their own
-      if (run.scores) { screenScores(await api.scores({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() })); return; }
+      if (run.scores) { S.me = { name: picked.name }; screenScores(await api.scores({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() })); return; }
       const got = await api.attempt({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim(), sebTab: IN_SEB ? sebTabTag || undefined : undefined }); // the tab SEB was opened from (screenSebLaunch)
       if (got && got.run) Object.assign(S.run, got.run); // corrections: what this student has to correct
       if (got && got.timeLimitMin != null) S.run.timeLimitMin = got.timeLimitMin; // with any extra time they get
@@ -404,31 +404,39 @@ function screenPractice(err) {
   btn.focus();
 }
 
-// Corrections: the questions they missed on the quiz, their answers filled in. Practice: no lockdown.
+// Corrections: the questions they missed on the quiz, their answers filled in. Practice: no lockdown. With the
+// quiz's scores released (starting corrections does that), their score and which they got right, as released
+// scores show it (scores.js). With something to fix, it's framed like the quiz: its top bar, and a bottom bar
+// with what's left to fix and Start corrections on the right.
 function screenCorrections(err) {
   const n = S.run.questionCount || 0;
-  const e = S.run.exam; // their score on the quiz (raw, like their reports)
-  const scoreLine = e ? h('p', { class: 'corr-score' }, 'Your score on the quiz: ', h('b', { text: `${e.score} / ${e.max}` }), e.pending ? ' so far' : '') : null;
-  if (!n) {
-    const screen = entry(h('div', { class: 'panel', role: 'status' },
-      h('p', { class: 'eyebrow', text: S.run.title }),
-      h('div', { class: 'heading' }, h('h1', { text: 'Nothing to correct' }), scoreLine)));
-    if (e) screen.prepend(confetti()); // nothing missed: same as turning one in
+  const sc = S.run.scores;
+  const btn = h('button', { class: 'btn primary', type: 'button', text: 'Start corrections' });
+  const msg = h('p', { class: 'error', role: 'alert', text: err || '' });
+  btn.addEventListener('click', () => beginQuiz(btn, msg, btn.textContent));
+  if (sc && !n) {
+    const screen = scoreFrame(S.run.title, scorePanel(sc));
+    if (cheers(sc)) screen.prepend(confetti());
     mount(screen);
     return;
   }
-  if (S.run.hasCode) loadMonaco().catch(() => {});
-  const btn = h('button', { class: 'btn primary', type: 'button', text: 'Start' });
-  const msg = h('p', { class: 'error', role: 'alert', text: err || '' });
-  btn.addEventListener('click', () => beginQuiz(btn, msg, 'Start'));
-  mount(entry(h('div', { class: 'panel' },
-    h('p', { class: 'eyebrow', text: S.run.title }),
-    h('div', { class: 'heading' },
-      h('h1', { text: 'Corrections' }),
-      scoreLine,
-      h('p', { text: `${plural(n, 'question')} to fix. Your answers from the quiz are filled in.` })),
-    btn, msg)));
-  btn.focus();
+  if (n) {
+    if (S.run.hasCode) loadMonaco().catch(() => {});
+    const body = sc ? scorePanel(sc)
+      : h('div', { class: 'panel scores' }, h('div', { class: 'heading' }, h('h1', { text: 'Corrections' }),
+        h('p', { text: 'Your answers from the quiz are filled in.' })));
+    body.append(msg);
+    mount(scoreFrame(S.run.title, body,
+      h('div', { class: 'sc-corr' }, h('p', {}, h('b', { text: plural(n, 'question') }), ' to fix'), btn)));
+    btn.focus();
+    return;
+  }
+  if (!n) {
+    mount(entry(h('div', { class: 'panel', role: 'status' },
+      h('p', { class: 'eyebrow', text: S.run.title }),
+      h('div', { class: 'heading' }, h('h1', { text: 'Nothing to correct' })))));
+    return;
+  }
 }
 
 function screenRules(err) {

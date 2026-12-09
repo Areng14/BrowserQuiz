@@ -264,7 +264,15 @@ const { sectionStarts, locks, partsOf, keepLocked } = Parts;
 
 function runInfo(run, quiz, studentId) {
   const corr = run.corrects ? Object.assign({ corrections: true, timeLimitMin: 0 }, studentId ? C.preview(run, quiz, studentId) : { questionCount: null, points: null }) : null;
+  if (corr && studentId) corr.scores = examScores(run, studentId) || undefined;
   return Object.assign(runInfoBase(run, quiz), corr || {});
+}
+// Corrections: their score on the quiz, as released scores show it (scores.js), and with what they've earned
+// back. Only while the quiz's scores are released, which starting corrections does (teacher/runs.js).
+function examScores(run, studentId) {
+  const exam = q(`SELECT * FROM runs WHERE id = ? AND released > 1`).get(run.corrects);
+  const s = exam ? scoreFor(exam, studentId) : null;
+  return s && s.state === 'scored' ? s : null;
 }
 function runInfoBase(run, quiz) {
   return {
@@ -773,15 +781,17 @@ module.exports = function studentRoutes(r) {
     json(res, 200, { quiz: reportQuiz(quiz, run.quiz_id, a.layout), students: [studentReport(quiz, a, student ? student.name : '', { forStudent: true })] });
   });
 
-  // Corrections turned in, when the teacher shows scores: their quiz score before and after (corrections.js after)
+  // Corrections turned in: their score with what they earned back (examScores). Fixes the runner is still
+  // grading are waited for a little; ones the teacher grades by hand come later (pending: it's the score so far).
   r.post('/api/corrections-score', async (req, res) => {
     const { a, run, quiz } = current(req, { mustBeOpen: false });
-    if (!run.corrects || run.corr_scores !== 1) throw new HttpError(404, 'not_found');
+    if (!run.corrects) throw new HttpError(404, 'not_found');
     if (a.status !== 'submitted') throw new HttpError(409, 'not_submitted');
-    const until = Date.now() + 20000; // code still running: wait a little for it
-    let s = C.after(quiz, run, a);
-    while (s && s.pending && Date.now() < until && (!a.result || totals(a.result, quiz, a.answers, a.layout).pending)) { await sleep(500); s = C.after(quiz, run, a); }
-    json(res, 200, s || {});
+    const until = Date.now() + 20000;
+    while (Date.now() < until && (!a.result || totals(a.result, quiz, a.answers, a.layout).pending)) await sleep(500);
+    const s = examScores(run, a.studentId);
+    const t = a.result ? totals(a.result, quiz, a.answers, a.layout) : null;
+    json(res, 200, s ? Object.assign(s, { pending: !t || t.pending + t.review > 0 }) : { state: 'hidden' });
   });
 
   // Practice only: start over with a fresh attempt.

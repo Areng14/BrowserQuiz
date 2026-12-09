@@ -247,10 +247,11 @@ module.exports = function runRoutes(r) {
     // the exam's code: students join corrections, and later see their scores, with the code they already have
     // (codes are only unique among open runs, and the exam is closed; another open run could have drawn it)
     const code = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open'").get(exam.code) ? newJoinCode() : exam.code;
-    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why, corr_scores) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?, ?)")
-      .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0, body.scores === false ? 0 : 1);
-    // had: for good, even if they're deleted. Released scores are hidden while corrections are open (runs.js release)
-    q('UPDATE runs SET had_corrections = 1, released = 0 WHERE id = ?').run(exam.id);
+    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?)")
+      .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0);
+    // had: for good, even if they're deleted. Corrections come with the scores: students see theirs, and what they
+    // earn back, as they go (student.js runInfo). Already released: when stays as it was.
+    q('UPDATE runs SET had_corrections = 1, released = CASE WHEN released > 1 THEN released ELSE ? END WHERE id = ?').run(Date.now(), exam.id);
     audit(me, 'open-corrections', exam.id, code);
     json(res, 200, { id, code });
   });
@@ -292,13 +293,11 @@ module.exports = function runRoutes(r) {
       // its code is free again once it closes (codes are unique among open runs): one that's taken gets a new one
       const taken = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open' AND id != ?").get(run.code, run.id);
       q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0, code = ? WHERE id = ?").run(taken ? newJoinCode() : run.code, run.id);
-      // corrections again: the exam's scores are hidden while they're open, as when they began (released again by hand)
-      if (run.corrects) q('UPDATE runs SET released = 0 WHERE id = ? AND owner_id = ?').run(run.corrects, me.id);
+      // corrections again: with the scores, as when they began
+      if (run.corrects) q('UPDATE runs SET released = CASE WHEN released > 1 THEN released ELSE ? END WHERE id = ? AND owner_id = ?').run(Date.now(), run.corrects, me.id);
     } else if (p.action === 'release' || p.action === 'hide') {
       // Release scores: students sign in with the join code and their PIN and see their own score (student.js /api/scores)
       if (p.action === 'release' && (run.status !== 'closed' || run.mode === 'practice' || run.corrects)) throw new HttpError(409, 'not_closed', 'Close the quiz first.');
-      // not while corrections are open: their totals aren't in yet
-      if (p.action === 'release' && q("SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ? AND status = 'open'").get(run.id, me.id)) throw new HttpError(409, 'corrections_open', 'Close the corrections first.');
       q('UPDATE runs SET released = ? WHERE id = ?').run(p.action === 'release' ? Date.now() : 0, run.id);
     } else if (p.action === 'admit-all') {
       // The dashboard sends the students it showed when the teacher checked them in; anyone who joined
