@@ -43,14 +43,16 @@ function plan(quiz, exam, askWhy) {
 
 // For the start screen: their score on the quiz, and how many questions and points they have to correct.
 // The score is the raw one, as their reports show it: an invalidated exam's 0 is the teacher's alone.
+// Shown only if the teacher said so (run.corr_scores; before the setting, the start screen showed it).
 function preview(run, quiz, studentId) {
   const exam = examAttemptFor(run, studentId);
-  const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
+  const t = exam && run.corr_scores !== 0 ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
   const score = t ? { score: t.score, max: t.max, pending: t.pending + t.review > 0 } : null;
   const p = plan(quiz, exam, false);
-  if (!p) return { questionCount: 0, points: 0, exam: score };
+  const after = run.corr_scores === 1 || undefined; // their new score when they turn them in (after below)
+  if (!p) return { questionCount: 0, points: 0, exam: score, after };
   const pts = p.layout.order.reduce((t2, id) => t2 + quiz.questions.find((x) => x.id === id).points, 0);
-  return { questionCount: p.layout.order.length, points: Math.round(pts * 100) / 100, exam: score };
+  return { questionCount: p.layout.order.length, points: Math.round(pts * 100) / 100, exam: score, after };
 }
 
 // What they wrote under "What went wrong?" for a question: anything but blanks
@@ -132,4 +134,16 @@ function standingBefore(quiz, run, studentId) {
   return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null };
 }
 
-module.exports = { examAttemptFor, plan, preview, markKept, earned, standing, standingBefore };
+// What a student sees once they turn in corrections, when the teacher shows scores: their quiz score and that
+// plus what they earned back. Raw, as the start screen and their reports show it: an invalidated exam's 0 is
+// the teacher's alone (standing). pending: some of it is still being graded, so it's the score so far.
+function after(quiz, run, corr) {
+  const exam = corr.layout && corr.layout.exam ? store.getAttempt(corr.layout.exam) : null;
+  const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
+  if (!t) return null;
+  const c = totals(corr.result, quiz, corr.answers, corr.layout);
+  const now = Math.min(t.max, Math.round((t.score + earned(quiz, corr, run.earn_back)) * 100) / 100);
+  return { before: t.score, after: now, max: t.max, pending: t.pending + t.review + (c ? c.pending + c.review : 1) > 0 };
+}
+
+module.exports = { examAttemptFor, plan, preview, markKept, earned, standing, standingBefore, after };

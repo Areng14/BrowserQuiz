@@ -109,6 +109,16 @@ function screenDone(kind) {
     const see = h('a', { class: 'btn primary', href: '/teacher/report.html?practice=1', target: '_blank', rel: 'noopener', text: 'See answers' });
     screen.querySelector('.panel').append(h('div', { class: 'row-actions' }, see, again), msg);
   }
+  // Corrections, when the teacher shows scores: their quiz score before and after what they fixed
+  if (S.run && S.run.corrections && S.run.after && !cfg.preview) {
+    const box = h('div', { class: 'corr-after', role: 'status', 'aria-live': 'polite' }, h('p', { class: 'muted', text: 'Working out your score…' }));
+    screen.querySelector('.heading').append(box);
+    api.correctionsScore().then((s) => {
+      if (!s || s.after == null) { box.remove(); return; }
+      const line = (label, n) => h('p', { class: 'corr-score' }, `${label}: `, h('b', { text: `${n} / ${s.max}` }));
+      box.replaceChildren(line('Before', s.before), line(s.pending ? 'After, so far' : 'After', s.after));
+    }).catch(() => box.remove());
+  }
   if (quitSeb) {
     screen.querySelector('.panel').append(h('div', {}, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })));
   }

@@ -98,6 +98,7 @@ function correctionsDialog(runId, run) {
   const dlg = h('dialog', { class: 't-dialog t-admit', 'aria-labelledby': 't-corr-title' });
   const earn = h('input', { class: 'input t-points', id: 't-corr-earn', type: 'number', min: '0', max: '100', step: '5', value: '50', inputmode: 'numeric' });
   const why = h('input', { type: 'checkbox', id: 't-corr-why', checked: true });
+  const scores = h('input', { type: 'checkbox', id: 't-corr-scores', checked: true });
   const msg = h('p', { class: 't-error t-small', role: 'alert' });
   const ok = h('button', { class: 'btn primary', type: 'button', text: 'Start corrections' });
   earn.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); ok.click(); } }); // as in the app's other dialogs
@@ -106,7 +107,7 @@ function correctionsDialog(runId, run) {
     if (earn.value.trim() === '' || !(pct >= 0 && pct <= 100)) { msg.textContent = 'Earn back is a percentage from 0 to 100.'; earn.focus(); return; }
     ok.disabled = true;
     try {
-      const r = await post(`/api/t/runs/${runId}/corrections`, { earnBack: pct / 100, why: why.checked });
+      const r = await post(`/api/t/runs/${runId}/corrections`, { earnBack: pct / 100, why: why.checked, scores: scores.checked });
       dlg.close();
       showRun(r.id, true); // the exam's page is theirs now (flow.js pageFor)
     } catch (e) { msg.textContent = e.message; ok.disabled = false; }
@@ -119,6 +120,8 @@ function correctionsDialog(runId, run) {
         h('span', { class: 't-corr-pct' }, earn, h('span', { text: '% of what it lost' }))),
       tip(h('label', { class: 't-check', for: 't-corr-why' }, why, h('span', { text: 'Ask what went wrong' })), why,
         "Students also write what went wrong on each question they fix. A fix without one earns nothing back. You can read it in their report."),
+      tip(h('label', { class: 't-check', for: 't-corr-scores' }, scores, h('span', { text: 'Show their score before and after' })), scores,
+        "Students see their quiz score when they start, and their new score when they turn in. When it is off, they see neither."),
       run && run.waiting ? h('p', { class: 't-small', text: `${plural(run.waiting, 'answer')} still ${run.waiting === 1 ? 'needs' : 'need'} grading, so ${run.waiting === 1 ? "it isn't" : "they aren't"} in corrections.` }) : null,
       // released already: hidden while corrections are open (teacher/runs.js)
       run && run.flow && run.flow.released ? h('p', { class: 't-small', text: 'Scores are hidden until you release them again.' }) : null,

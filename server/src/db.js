@@ -113,6 +113,9 @@ addColumn('quizzes', 'enc', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('runs', 'corrects', 'TEXT');
 addColumn('runs', 'earn_back', 'REAL NOT NULL DEFAULT 0');
 addColumn('runs', 'ask_why', 'INTEGER NOT NULL DEFAULT 0');
+// corr_scores: what students see of their score in corrections. 1: before, and after when they turn them in;
+// 0: neither; NULL (runs from before the setting): before only.
+addColumn('runs', 'corr_scores', 'INTEGER');
 addColumn('assets', 'enc', 'INTEGER NOT NULL DEFAULT 0');
 addColumn('runs', 'seb_key', 'TEXT'); // Safe Exam Browser Config Key: only SEB with that config can take the quiz
 addColumn('runs', 'seb_config', 'TEXT'); // the .seb file BrowserQuiz made for the run (null: the teacher's own)

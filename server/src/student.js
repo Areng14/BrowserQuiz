@@ -773,6 +773,17 @@ module.exports = function studentRoutes(r) {
     json(res, 200, { quiz: reportQuiz(quiz, run.quiz_id, a.layout), students: [studentReport(quiz, a, student ? student.name : '', { forStudent: true })] });
   });
 
+  // Corrections turned in, when the teacher shows scores: their quiz score before and after (corrections.js after)
+  r.post('/api/corrections-score', async (req, res) => {
+    const { a, run, quiz } = current(req, { mustBeOpen: false });
+    if (!run.corrects || run.corr_scores !== 1) throw new HttpError(404, 'not_found');
+    if (a.status !== 'submitted') throw new HttpError(409, 'not_submitted');
+    const until = Date.now() + 20000; // code still running: wait a little for it
+    let s = C.after(quiz, run, a);
+    while (s && s.pending && Date.now() < until && (!a.result || totals(a.result, quiz, a.answers, a.layout).pending)) { await sleep(500); s = C.after(quiz, run, a); }
+    json(res, 200, s || {});
+  });
+
   // Practice only: start over with a fresh attempt.
   r.post('/api/practice-retry', async (req, res) => {
     const { a, run } = current(req);

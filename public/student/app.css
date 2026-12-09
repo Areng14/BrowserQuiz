@@ -360,6 +360,8 @@ select.input:not([multiple]), select.select {
 /* Corrections: how the question went on the quiz, and the "What went wrong?" box */
 .fix-note { margin: 0; font-size: 14px; font-weight: 600; color: var(--ink-2); }
 .corr-score b { font-variant-numeric: tabular-nums; }
+.corr-after { display: grid; gap: 4px; }
+.corr-after p { margin: 0; }
 .why-box { display: grid; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line); }
 
 /* shared material: beside the question on wide screens, above it otherwise */

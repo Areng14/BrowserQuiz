@@ -247,8 +247,8 @@ module.exports = function runRoutes(r) {
     // the exam's code: students join corrections, and later see their scores, with the code they already have
     // (codes are only unique among open runs, and the exam is closed; another open run could have drawn it)
     const code = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open'").get(exam.code) ? newJoinCode() : exam.code;
-    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?)")
-      .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0);
+    q("INSERT INTO runs (id, quiz_id, roster_id, code, status, ip_lock, mode, created_at, owner_id, corrects, earn_back, ask_why, corr_scores) VALUES (?, ?, ?, ?, 'open', NULL, 'practice', ?, ?, ?, ?, ?, ?)")
+      .run(id, exam.quiz_id, exam.roster_id, code, Date.now(), me.id, exam.id, earnBack, body.why ? 1 : 0, body.scores === false ? 0 : 1);
     // had: for good, even if they're deleted. Released scores are hidden while corrections are open (runs.js release)
     q('UPDATE runs SET had_corrections = 1, released = 0 WHERE id = ?').run(exam.id);
     audit(me, 'open-corrections', exam.id, code);
