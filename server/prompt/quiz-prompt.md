@@ -72,8 +72,12 @@ Either way:
 - From photos and scans, copy code character by character (`0` and `O`, `1` and `l`, quotes,
   brackets). Mark anything you can't read instead of guessing.
 - Versions of one test (Form A and B) become one quiz with question pools or groups.
-- Ask only what the test doesn't answer, usually the time limit, the extras, the answer key and
-  whether code can run.
+- A question with no name gets a short `name` that doesn't give the answer away, even when converting
+  exactly: a name isn't a change to the question.
+- Treat it as a new quiz: your step 1 message still asks everything the test doesn't answer (usually
+  the time limit, the answer key and whether code can run) and lists the extras for me to pick, the
+  recommended ones on. Converting exactly, random values change only a question's numbers, and pools
+  use only the questions I give you.
 
 ## 3. Defaults
 

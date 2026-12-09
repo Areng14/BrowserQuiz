@@ -12,7 +12,7 @@ for a working example of every question type.
 
 Use what the user gave you: topic or unit, source material (notes, a worksheet, a PDF), number and
 mix of questions, time limit, languages, and difficulty. Fill gaps with these defaults and say which
-ones you used. Don't stop to ask.
+ones you used. Don't stop to ask, except when converting a test (below).
 - Match the style, level and language of the topic and notes, or else Python. If only a unit number
   is given, say which course outline you assumed (courses renumber their units, as AP CSA did in 2025).
 - Topics that aren't about code (networking, math, theory): `"language": "none"` and no code
@@ -47,7 +47,14 @@ ones you used. Don't stop to ask.
     it out and say which. Check at the end that every question made it in.
   - Either way: AP FRQs become code questions (signature, tests from the scoring guide, its points as
     rubric items); copy code from photos character by character (`0`/`O`, `1`/`l`, quotes,
-    brackets); Form A/B become pools.
+    brackets); Form A/B become pools. A question with no name gets one (see Names), even converting
+    exactly: a name isn't a change to the question.
+  - Treat it as a new quiz and ask before writing, in one message (AskUserQuestion where you have it):
+    guide or exactly, the answer key (or you work it out), the time limit and whether code can run if
+    the test doesn't say, and which extras they want (random values, pools, locked parts on by
+    default; sections, timed parts, calculator, banned methods, turning in early off). Converting
+    exactly, random values change only a question's numbers, and pools use only the test's own
+    questions or versions.
 
 ## 2. Write it
 
