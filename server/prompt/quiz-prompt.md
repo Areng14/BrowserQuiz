@@ -10,8 +10,10 @@ Difficulty (easy, medium, hard, or mixed):
 Number and kinds of questions:
 Time limit:
 Languages for code questions (Java, Python, JavaScript, TypeScript, C, C++, C#, Go, Rust; one or several, or any):
+Can students run their code on code questions (yes, or no for on paper):
 Extras (step 1 lists them; the recommended ones are on unless I say no):
 A test to convert (paste or attach it, or leave blank):
+Its answer key (paste or attach it, or leave blank):
 Anything else:
 
 ## 1. Ask before you write
@@ -24,6 +26,10 @@ Before writing, send me one short message and wait for my answer. In it:
   3. How many questions, and what kinds? [6 multiple choice, 1 select-all, 1 predict the output, 1 code]
   4. Time limit? [worked out from the questions]
   5. Which languages for code questions? [the topic's language, or Python]
+  6. With code questions: can students run their code against the examples while they write it, or
+     do they write it without running, like on paper? [they can run it]
+  7. With a test to convert: do you have its answer key? Paste or attach it. [I work out the answers
+     and list them for you to check]
 - Unless Extras is filled in, list these, one line each, and ask which I want:
   - **Recommended**, on unless I say no: they make copying from a neighbor much harder. Leave one out
     only where it doesn't fit, and say why.
@@ -35,7 +41,7 @@ Before writing, send me one short message and wait for my answer. In it:
       parts, and not when a later part needs an earlier one.
   - **Off unless I ask:** sections (named parts, like "Part A: Arrays"), timed parts (minutes per
     section, like the SAT), speed tests (code that must be efficient), banned methods (like a
-    built-in sort), code without running (like on paper), images, a calculator, and turning in
+    built-in sort), images, a calculator, and turning in
     early (best off, so nobody finishes early and passes answers to classmates still taking it).
 
 Ask only once. If everything above is filled in, start writing. If I answer "defaults", use the
@@ -56,7 +62,8 @@ are two ways. Unless I said which, ask in your step 1 message:
     (a wrong key, a trick or unclear question, code that doesn't do what it says) and list it for me.
   - Give each question the closest type. One that doesn't fit (draw a diagram, show a proof) becomes
     an essay with a rubric; if even that fails, ask me. Never leave a question out.
-  - Use my answer key. Without one, work the answers out and list which.
+  - Use my answer key (step 1 asks for it). Where it and a question disagree, keep the key and list it
+    for me. Without one, work the answers out and list which.
   - Before answering, check that every question is in, with its answer and points.
 
 Either way:
@@ -65,7 +72,8 @@ Either way:
 - From photos and scans, copy code character by character (`0` and `O`, `1` and `l`, quotes,
   brackets). Mark anything you can't read instead of guessing.
 - Versions of one test (Form A and B) become one quiz with question pools or groups.
-- Ask only what the test doesn't answer, usually the time limit and the extras.
+- Ask only what the test doesn't answer, usually the time limit, the extras, the answer key and
+  whether code can run.
 
 ## 3. Defaults
 
@@ -83,6 +91,7 @@ For anything still blank. List the ones you used in your answer.
   5 per written answer. The time limit adds about 20% to check work.
 - **Points:** 1 per multiple choice, 2 per select-all, 1 per short answer, 1–2 per math or graph,
   6–9 per code question.
+- **Running code:** students can run their code against the examples.
 - **Grading:** automatic, rubric points included, unless I say I'll grade something by hand.
 - **Extras:** the recommended ones, where they fit.
 
@@ -160,7 +169,7 @@ BrowserQuiz shows these itself, so never write them into a question:
   section, if any).
 - Random values (`vars`), unless I said no, on every single, multi, text, math, graph, output or
   trace question with numbers to change: 3 to 6 rows, each with its own worked-out answer.
-- `"noRun": true` only if I ask for code without running.
+- `"noRun": true` on every code question when I said students can't run their code (on paper).
 
 **The whole quiz**
 - Question pools, unless I said no: the multiple choice questions in one pool, with about half again
