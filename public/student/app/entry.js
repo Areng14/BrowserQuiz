@@ -2,7 +2,7 @@
 
 import { BQ, CODE_ALPHABET, ERRORS, IN_SEB, PARTS, S, api, cfg, resetState } from './state.js';
 import { demoHint, enterFullscreen, errorText, exitFullscreen, h, keysHeld, mount, plural, toast } from './dom.js';
-import { icon, isDark, svgEl, themeButton } from './theme.js';
+import { icon, isDark, sebTabTag, svgEl, themeButton } from './theme.js';
 import { loadMonaco } from './monaco.js';
 import { changesOut, missingPart, onBeat, onBeatError, partsFor, restoreAnswers, serializeAnswers, takeUnsent } from './answers.js';
 import { screenQuiz } from './quiz.js';
@@ -92,24 +92,69 @@ function screenSebLaunch(code) {
         h('button', { class: 'btn', type: 'button', text: 'Use a different code', onclick: () => screenJoin() })))));
     return;
   }
+  // The tab SEB is opened from gets a random tag, sent along in the link; SEB's page signs in with it, and this
+  // tab asks the server whether that attempt is turned in (server/src/sebtab.js). Kept for the tab, with
+  // whether it opened SEB, so a reload stays where it was.
+  const store = (k, v) => { try { if (v === undefined) return sessionStorage.getItem(k); sessionStorage.setItem(k, v); } catch (e) { /* this screen only */ } return null; };
+  let tag = store(`bq-seb-tag:${code}`);
+  if (!tag) {
+    tag = btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replace(/\+/g, '-').replace(/\//g, '_');
+    store(`bq-seb-tag:${code}`, tag);
+  }
+  const state = store(`bq-seb-opened:${code}`); // null, '1' (opened) or 'done' (turned in)
   // The dark or light mode they picked goes along: SEB is a browser of its own, without this one's storage.
   // SEB adds what follows "??" to the quiz's start page (seb.js).
   // Made on the click, in case they switch it on this screen.
   const link = () => {
     const theme = document.documentElement.dataset.theme;
-    return `${location.protocol === 'https:' ? 'sebs' : 'seb'}://${location.host}/api/seb/${code}.seb${theme === 'dark' || theme === 'light' ? `??theme=${theme}` : ''}`;
+    return `${location.protocol === 'https:' ? 'sebs' : 'seb'}://${location.host}/api/seb/${code}.seb??${theme === 'dark' || theme === 'light' ? `theme=${theme}&` : ''}tab=${tag}`;
   };
+  const other = h('button', { class: 'btn', type: 'button', text: 'Use a different code', onclick: () => screenJoin() });
+  if (state === 'done') {
+    mount(entry(h('div', { class: 'panel' },
+      h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
+      h('div', { class: 'heading' }, h('h1', { text: 'Turned in' }), h('p', { text: 'You can close this tab.' })),
+      h('div', { class: 'seb-launch' }, other))));
+    return;
+  }
   // iPads say they're Macs; a touch screen gives them away. SEB for them comes from the App Store.
   const apple = /iPad|iPhone|iPod/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-  const open = h('a', { class: 'btn primary', href: link(), text: 'Open Safe Exam Browser', onclick: (e) => { e.currentTarget.href = link(); } });
-  mount(entry(h('div', { class: 'panel' },
+  // Once opened, this tab says so, and opening it again is no longer the big button: back from SEB after
+  // turning in, a student could otherwise walk straight back in.
+  const opened = state === '1';
+  const open = h('a', { class: opened ? 'btn' : 'btn primary', href: link(), text: opened ? 'Open again' : 'Open Safe Exam Browser', onclick: (e) => {
+    e.currentTarget.href = link();
+    if (opened) return;
+    store(`bq-seb-opened:${code}`, '1');
+    setTimeout(() => screenSebLaunch(code), 500); // after the link has gone to SEB
+  } });
+  const screen = entry(h('div', { class: 'panel' },
     h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
-    h('div', { class: 'heading' }, h('h1', { text: 'This quiz opens in lockdown' }),
-      h('p', { text: 'Safe Exam Browser locks your device until you turn in.' })),
-    h('div', { class: 'seb-launch' }, open,
-      h('button', { class: 'btn', type: 'button', text: 'Use a different code', onclick: () => screenJoin() })),
-    h('p', { class: 'hint seb-get' }, 'Nothing happens? ', h('a', { href: apple ? 'https://apps.apple.com/app/id1155002964' : 'https://safeexambrowser.org/download_en.html', target: '_blank', rel: 'noopener', text: 'Get Safe Exam Browser' })))));
-  open.focus();
+    h('div', { class: 'heading' }, h('h1', { text: opened ? 'Opened in Safe Exam Browser' : 'This quiz opens in lockdown' }),
+      h('p', { text: opened ? "Once you've turned in, close this tab." : 'Safe Exam Browser locks your device until you turn in.' })),
+    h('div', { class: 'seb-launch' }, open, other),
+    h('p', { class: 'hint seb-get' }, 'Nothing happens? ', h('a', { href: apple ? 'https://apps.apple.com/app/id1155002964' : 'https://safeexambrowser.org/download_en.html', target: '_blank', rel: 'noopener', text: 'Get Safe Exam Browser' }))));
+  mount(screen);
+  if (!opened) { open.focus(); return; } // opened: nothing in focus, so Enter can't open it again
+  // Turned in? Asked every few seconds while this tab shows, and at once when they come back to it.
+  let timer = 0;
+  const ask = async () => {
+    clearTimeout(timer);
+    if (!screen.isConnected) { document.removeEventListener('visibilitychange', back); return; }
+    if (!document.hidden) {
+      try {
+        if ((await api.sebTab(tag)).done) {
+          document.removeEventListener('visibilitychange', back);
+          if (screen.isConnected) { store(`bq-seb-opened:${code}`, 'done'); screenSebLaunch(code); }
+          return;
+        }
+      } catch (e) { /* asked again in a moment */ }
+    }
+    timer = setTimeout(ask, 5000);
+  };
+  const back = () => { if (!document.hidden) ask(); };
+  document.addEventListener('visibilitychange', back);
+  ask();
 }
 
 // Type your name, then pick it. The server only ever sends back names that match what you typed.
@@ -214,7 +259,7 @@ function screenWho(err) {
     try {
       // released scores (scores.js): the PIN shows them their own
       if (run.scores) { screenScores(await api.scores({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() })); return; }
-      const got = await api.attempt({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim() });
+      const got = await api.attempt({ runId: run.runId, rosterId: picked.id, studentId: sid.value.trim(), sebTab: IN_SEB ? sebTabTag || undefined : undefined }); // the tab SEB was opened from (screenSebLaunch)
       if (got && got.run) Object.assign(S.run, got.run); // corrections: what this student has to correct
       if (got && got.timeLimitMin != null) S.run.timeLimitMin = got.timeLimitMin; // with any extra time they get
       S.me = { name: picked.name };

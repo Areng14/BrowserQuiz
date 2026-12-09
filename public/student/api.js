@@ -89,6 +89,7 @@
     // the page is going (pagehide): sent at once, without waiting on anything, so it leaves before the page does
     tabGone: () => { try { fetch('/api/tab-gone', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-BQ-Tab': tab }, credentials: 'same-origin', body: '{}', keepalive: true }).catch(() => {}); } catch (e) { /* gone anyway */ } },
     practiceRetry: () => post('/api/practice-retry'),
+    sebTab: (tag) => post('/api/seb-tab', { tag }),
     assetUrl: (p) => '/asset/' + String(p).split('/').map(encodeURIComponent).join('/') + (seb ? `?seb=${encodeURIComponent(seb.page)}&sebfirst=${encodeURIComponent(seb.first)}&sebkey=${seb.key}` : ''),
   };
 })();

@@ -249,6 +249,7 @@ function current(req, { mustBeOpen = true } = {}) {
 }
 
 const { publicQuiz } = require('./studentquiz');
+const SebTab = require('./sebtab');
 // With locked parts, the questions this student's page may have: their part is open (studentquiz.js). A few
 // seconds early, as part-done is: a page's clock can run a little ahead.
 const openFor = (quiz, a) => Parts.openIds(quiz, a, Pause.clock(a, a.pausedAt) + 5000);
@@ -481,6 +482,7 @@ module.exports = function studentRoutes(r) {
           existing.resumeOk = true;
           if (existing.status === 'active' && run.mode !== 'practice') { existing.pinIp = trustedIp(req); existing.flagged.delete('pin'); store.save(existing); }
         } else checkPin(existing, run, trustedIp(req));
+        if (run.seb_key) SebTab.link(body.sebTab, existing.id);
         return json(res, 200, { ok: true, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
       }
       // A student who lost their cookie before starting can sign in again. After that, only if the teacher
@@ -503,6 +505,7 @@ module.exports = function studentRoutes(r) {
       if (dev) { existing.device = deviceHash(dev); q('UPDATE attempts SET device = ? WHERE id = ?').run(existing.device, existing.id); }
       noteSameBrowser(existing, run, store.getQuiz(run.quiz_id), student.name);
       noteNewNetwork(existing, run, store.getQuiz(run.quiz_id), trustedIp(req));
+      if (run.seb_key) SebTab.link(body.sebTab, existing.id);
     } else {
       if (EndAt.over(run, now)) throw new HttpError(403, 'run_closed'); // past the end time: no one new joins
       const id = crypto.randomUUID();
@@ -515,9 +518,16 @@ module.exports = function studentRoutes(r) {
       store.logEvent(fresh, 'join', 'info', student.name);
       noteSameBrowser(fresh, run, store.getQuiz(run.quiz_id), student.name);
       noteNewNetwork(fresh, run, store.getQuiz(run.quiz_id), trustedIp(req));
+      if (run.seb_key) SebTab.link(body.sebTab, id);
     }
     setCookie(req, res, ATT, token, 12 * 3600);
     json(res, 200, { ok: true, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
+  });
+
+  // The browser tab a lockdown quiz was opened from: is the attempt it started turned in yet? (sebtab.js)
+  r.post('/api/seb-tab', async (req, res) => {
+    const body = await readJson(req, 1024);
+    json(res, 200, { done: SebTab.done(body.tag) });
   });
 
   // Released scores: the student's own, once they've typed their PIN (scores.js)

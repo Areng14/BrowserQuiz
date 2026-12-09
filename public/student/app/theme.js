@@ -18,6 +18,10 @@ function pageParams() {
   try { return new URLSearchParams(location.search.slice(1).replace(/\?/g, '&')); } catch (e) { return new URLSearchParams(); }
 }
 const askedTheme = pageParams().get('theme');
+// In SEB, the tag of the browser tab it was opened from (screenSebLaunch), taken before main.js tidies the
+// address, and kept for a reload. Sent when the student signs in, so that tab can tell they've turned in.
+let sebTabTag = pageParams().get('tab');
+try { if (sebTabTag) sessionStorage.setItem('bq-seb-tab', sebTabTag); else sebTabTag = sessionStorage.getItem('bq-seb-tab'); } catch (e) { /* this page only */ }
 if (askedTheme === 'dark' || askedTheme === 'light') {
   document.documentElement.dataset.theme = askedTheme;
   try { localStorage.setItem(THEME_KEY, askedTheme); } catch (e) { /* this page only */ }
@@ -65,4 +69,4 @@ function onThemeChange() {
 darkQuery.addEventListener('change', onThemeChange);
 new MutationObserver(onThemeChange).observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
 
-export { icon, isDark, markIcon, onThemeChange, pageParams, svgEl, themeButton };
+export { icon, isDark, markIcon, onThemeChange, pageParams, sebTabTag, svgEl, themeButton };

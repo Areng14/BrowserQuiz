@@ -46,9 +46,10 @@ BQ.app = {
     try {
       const ps = pageParams();
       code = ps.get('code');
-      if (code || ps.has('theme')) {
+      if (code || ps.has('theme') || ps.has('tab')) {
         ps.delete('code');
         ps.delete('theme');
+        ps.delete('tab');
         const rest = ps.toString();
         history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
       }
