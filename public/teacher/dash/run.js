@@ -357,7 +357,7 @@ async function showRun(runId, replace) {
       const sec = !(lastRun && lastRun.practice);
       // Their screen, live, in a new tab (watch.html).
       if (sec && a && a.status === 'active') (bad ? more.push(watchLink(a.id, s.name)) : actions.append(watchLink(a.id, s.name)));
-      if (a && a.status === 'active' && a.deadline) more.push({ text: 'Add time', onclick: async () => { const mins = await askMinutes(`Add time for ${s.name}`); if (mins) act(`/api/t/attempts/${a.id}/extend`, { minutes: mins }); } });
+      if (a && a.status === 'active' && a.deadline) more.push({ text: 'Add time', onclick: () => addTimeFor(s.name, a.id) });
       if (a && a.status !== 'submitted') more.push({ text: 'Message', onclick: () => messageStudent(a.id, s.name) });
       if (sec && a && a.cutOff) actions.append(btn('Let back in', 'let-in', () => act(`/api/t/attempts/${a.id}/let-in`)));
       if (sec && a && (a.status === 'active' || a.status === 'admitted') && !a.letIn) more.push({ text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${a.id}/let-in`) });
@@ -480,7 +480,7 @@ async function showRun(runId, replace) {
         d.status === 'submitted' && d.totals && d.totals.review ? h('button', Object.assign({ class: 'btn small', type: 'button', text: 'Grade with AI', title: 'Send the answers waiting for you to an AI. Names and IDs stay here.',
           onclick: () => aiDialog(runId, id, aiDone) }, dk('ai'))) : null,
         moreMenu(`More for ${d.name}`, 'detail:more', [
-          d.status === 'active' && d.deadline ? { text: 'Add time', onclick: async () => { const mins = await askMinutes(`Add time for ${d.name}`); if (mins) { lastDetail = ''; act(`/api/t/attempts/${id}/extend`, { minutes: mins }); } } } : null,
+          d.status === 'active' && d.deadline ? { text: 'Add time', onclick: async () => { if (await addTimeFor(d.name, id)) lastDetail = ''; } } : null,
           d.status !== 'submitted' ? { text: 'Message', onclick: () => messageStudent(id, d.name) } : null,
           d.integrity !== 'invalidated' && !(lastRun && lastRun.practice) ? { text: 'Invalidate', tip: INVALIDATE, onclick: () => invalidate(id, d.name) } : null,
           d.status === 'submitted' && !d.sealed ? { text: 'Regrade', tip: "Grades their answers again. Points you gave by hand stay, except on code whose tests now come out different.", onclick: () => act(`/api/t/attempts/${id}/regrade`) } : null,
@@ -633,6 +633,15 @@ async function showRun(runId, replace) {
     if (text == null || !text.trim()) return;
     try { await post(`/api/t/runs/${runId}/message`, { text }); } catch (e) { alertBox(e.message); }
   });
+  // Add time for one student, with the same choice as for everyone: turn in once the original time is up, or not
+  // until the new end. A quiz they can turn in any time has nothing to keep them in for.
+  async function addTimeFor(name, attemptId) {
+    const keep = lastRun && !lastRun.turnInEarly && lastRun.timeLimitMin ? { label: 'Can turn in when the original time is up', checked: true } : null;
+    const got = await askMinutes(`Add time for ${name}`, keep);
+    if (!got) return false;
+    act(`/api/t/attempts/${attemptId}/extend`, keep ? { minutes: got.mins, lockIn: !got.checked } : { minutes: got });
+    return true;
+  }
   const runMenu = moreMenu('More for this quiz', 'run:more', () => [
     // a fire drill, the wifi down, a late start: everyone still working gets the same
     lastRun && lastRun.status === 'open' && (lastRun.timeLimitMin || lastRun.endAt) ? { text: 'Add time for everyone', onclick: async () => {

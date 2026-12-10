@@ -185,7 +185,7 @@ module.exports = function attemptRoutes(r) {
     } else if (p.action === 'extend') {
       const mins = Math.round(Number(body.minutes));
       if (!(mins >= 1 && mins <= 120)) throw new HttpError(400, 'bad_request');
-      addTime(a, mins, run);
+      addTime(a, mins, run, body.lockIn === true); // lockIn: can't turn in until the new end (else: once the class's time is up)
     } else if (p.action === 'reset') {
       a.archived = true;
       store.save(a);
