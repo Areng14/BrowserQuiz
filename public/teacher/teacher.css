@@ -234,6 +234,11 @@ input[type="file"].input { padding: 6px 10px; }
 /* an empty message takes no room (it stays in place for screen readers to announce) */
 .t-section > .t-error:empty { margin-top: -12px; }
 .t-section > .t-paste { margin-top: 16px; }
+.t-line { display: block; } /* one message to a line */
+/* quiz files dragged over the Quizzes tab (dropquiz.js) */
+.t-drop { position: fixed; inset: 12px; z-index: 50; display: grid; place-items: center; border: 2px dashed var(--accent); border-radius: 12px; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(2px); }
+.t-drop[hidden] { display: none; }
+.t-drop-words { margin: 0; font: 600 20px var(--font); color: var(--accent); pointer-events: none; }
 /* the ⋯ menu: in the top layer (popover), placed under its button by rowMenu */
 .t-menu { inset: auto; margin: 0; min-width: 160px; padding: 6px; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
 .t-menu:popover-open { display: grid; gap: 2px; }

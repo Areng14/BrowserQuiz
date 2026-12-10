@@ -53,7 +53,7 @@ Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple 
 
 1. Click **Copy AI prompt**.
 2. Paste it into ChatGPT or Claude, and fill in the blanks at the top.
-3. Click **Upload quiz** and pick the `.quiz` or `quiz.json` it gives back (or paste it under **Paste a quiz.json**).
+3. Click **Upload quiz** and pick the `.quiz` or `quiz.json` it gives back, or drop the files on the Quizzes page (or paste it under **Paste a quiz.json**).
 
 If the chat won't take a prompt that long, download it with the button next to **Copy AI prompt** and attach the file. To add one question to a quiz you're making, open the arrow beside the **Add** button at the end of its questions, then pick **From an AI**. It has its own prompt, and what the AI writes back goes straight into the quiz.
 

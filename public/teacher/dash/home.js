@@ -7,6 +7,7 @@ import { showRecoveryCode, teachersSection } from './account.js';
 import { settingsTab } from './settings.js';
 import { showRoster } from './roster.js';
 import { moreMenu } from './cells.js';
+import { quizDrop } from './dropquiz.js';
 import { showRun } from './run.js';
 import { showGrade } from './grade.js';
 import { lockdownFields } from './modes.js';
@@ -251,15 +252,33 @@ function quizzesTab(data) {
   const quizWords = quizBtn.lastChild; // changed on its own, so the tip after it stays
   tip(quizBtn, quizBtn, "A .quiz downloaded from a quiz's ⋯ menu, or a quiz.json an AI wrote from Copy AI prompt.");
   quizBtn.addEventListener('click', () => quizFile.click());
-  quizFile.addEventListener('change', async () => {
-    const f = quizFile.files[0];
-    quizFile.value = ''; // the same file can be picked again after fixing it
-    if (!f) return;
-    quizMsg.textContent = '';
-    if (f.size > 25 * 1024 * 1024) { quizMsg.textContent = `${f.name} is bigger than 25 MB.`; return; } // the server's limit, before reading it all in
+  // Quizzes go up one at a time, picked or dropped on the page (dropquiz.js). The list is redrawn when they're
+  // done, and what didn't go up is said under the buttons, kept over that redraw.
+  const upload = async (files) => {
+    if (!files.length || quizBtn.disabled) return;
+    const errs = [];
+    let ok = 0;
+    quizMsg.replaceChildren();
     quizBtn.disabled = true; quizWords.nodeValue = 'Checking…';
-    try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); if (quizBtn.isConnected) showHome(); } catch (e) { if (e.message !== 'login') quizMsg.textContent = `Couldn't upload this quiz: ${e.message}`; quizBtn.disabled = false; quizWords.nodeValue = 'Upload quiz'; }
+    for (const f of files) {
+      if (!/\.(quiz|zip|json)$/i.test(f.name)) { errs.push(`${f.name} isn't a .quiz or quiz.json.`); continue; }
+      if (f.size > 25 * 1024 * 1024) { errs.push(`${f.name} is bigger than 25 MB.`); continue; } // the server's limit, before reading it all in
+      try { await api('/api/t/quizzes', { method: 'POST', headers: { 'Content-Type': 'application/octet-stream' }, body: await f.arrayBuffer() }); ok++; } catch (e) {
+        if (e.message === 'login') return;
+        errs.push(files.length > 1 ? `Couldn't upload ${f.name}: ${e.message}` : `Couldn't upload this quiz: ${e.message}`);
+      }
+    }
+    if (ok && quizBtn.isConnected) { dash.quizErrs = errs; showHome(); return; }
+    quizMsg.replaceChildren(...errs.map((x) => h('span', { class: 't-line', text: x })));
+    quizBtn.disabled = false; quizWords.nodeValue = 'Upload quiz';
+  };
+  quizFile.multiple = true;
+  quizFile.addEventListener('change', () => {
+    const files = [...quizFile.files];
+    quizFile.value = ''; // the same file can be picked again after fixing it
+    upload(files);
   });
+  if (dash.quizErrs) { quizMsg.replaceChildren(...dash.quizErrs.map((x) => h('span', { class: 't-line', text: x }))); dash.quizErrs = null; }
   // Search by title, once the list is long enough to need it; kept while the tab redraws.
   const none = h('p', { class: 't-muted', text: 'None found.', hidden: true });
   const filter = () => {
@@ -304,6 +323,7 @@ function quizzesTab(data) {
       h('label', { class: 'field', for: 'paste-quiz' }, h('span', { class: 'field-label', text: 'quiz.json' }), pasteJson), h('div', {}, pasteBtn)),
     pasteMsg);
   if (search) filter();
+  quizDrop(section, upload);
   return section;
 }
 

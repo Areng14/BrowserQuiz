@@ -218,6 +218,7 @@ details.qe-card:not([open]) { padding-bottom: 16px; }
 .qe-choice-text { flex: 1; min-width: 0; min-height: 40px; }
 .qe-grip { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; min-height: 24px; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 4px; cursor: grab; user-select: none; }
 .qe-grip:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.qe-grip { touch-action: none; } /* a finger on it drags the row (editing.js sortable), not the page */
 /* Square icon buttons: remove buttons match the 40px fields beside them, move buttons the small buttons beside them */
 .btn.qe-x, .btn.qe-icon { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; color: var(--ink-2); }
 .btn.qe-x { width: 40px; min-height: 40px; }
@@ -265,7 +266,7 @@ th .qe-gridcell { font: 600 13px var(--font); }
   .qe-title, .qe-total { flex-basis: 100%; }
   .qe-head > .qe-grip { display: none; }
   .qe-row-btn { gap: 8px; padding: 10px 12px; }
-  .qe-row .qe-grip, .qe-row-pool { display: none; } /* phones don't drag; Alt+Shift+arrows or the menu move */
+  .qe-row-pool { display: none; }
   .qe-open { padding: 12px 12px 16px; }
   .btn.qe-act { width: 34px; padding: 0; justify-content: center; font-size: 0; } /* icons only; aria still has their names */
   .btn.qe-act svg { width: 16px; height: 16px; }

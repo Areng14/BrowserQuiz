@@ -2,7 +2,7 @@
 // what a student might write the way grading does (server: grade.js textMatches) so the teacher can trust
 // the key before anyone takes the quiz.
 
-import { ICONS, h, icon } from '../dash/core.js';
+import { ICONS, h, icon, tip } from '../dash/core.js';
 import { check, touch } from './core.js';
 import { firstRow } from './prompt.js';
 
@@ -53,6 +53,13 @@ function acceptedEditor(q, redraw) {
   };
   const draw = () => { list.replaceChildren(...q.answer.map((_, k) => rowFor(k))); tryIt(); };
   const add = h('button', { class: 'btn small t-ib', type: 'button', onclick: () => { q.answer.push(''); touch(q); draw(); focusRow(q.answer.length - 1); } }, icon(ICONS.plus, 16), 'Add answer');
+  // a pattern: a regex between slashes, typed with the cursor already inside them
+  const pattern = h('button', { class: 'btn small t-ib', type: 'button', onclick: () => {
+    q.answer.push('//'); touch(q); draw();
+    const el = list.querySelectorAll('input')[q.answer.length - 1];
+    if (el) { el.classList.add('qe-mono'); el.focus(); el.setSelectionRange(1, 1); }
+  } }, icon(ICONS.plus, 16), 'Add pattern');
+  tip(pattern, pattern, 'A regex between slashes accepts every answer it matches, like /^(binary )?search$/. Students never see it.');
   const caps = check(q, q.caseSensitive, 'Capital letters count', (v) => { if (v) q.caseSensitive = true; else delete q.caseSensitive; tryIt(); });
 
   // Try an answer: checked as it's typed; Enter keeps it in the list under it, checked again as the key changes
@@ -90,7 +97,7 @@ function acceptedEditor(q, redraw) {
   });
   draw();
   return h('div', { class: 'qe-acc' },
-    h('div', { class: 'qe-acc-side' }, h('h2', { class: 'qe-card-title', text: 'Accepted answers' }), list, h('div', { class: 'qe-line' }, add, caps)),
+    h('div', { class: 'qe-acc-side' }, h('h2', { class: 'qe-card-title', text: 'Accepted answers' }), list, h('div', { class: 'qe-line' }, add, pattern, caps)),
     h('div', { class: 'qe-acc-side' }, h('h2', { class: 'qe-card-title' }, h('label', { for: box.id, text: 'Try an answer' })), box, result, past));
 }
 

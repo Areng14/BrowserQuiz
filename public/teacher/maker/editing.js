@@ -80,6 +80,9 @@ function edgeScroll(on, top) {
 // another row (onZone(from, zone)); boxOf(row) is the box a row is in, and endOf(zone) the row or box a drop
 // on that zone lands after, both shown while dragging. onMove(from, to, { at, after }) also says which row it
 // was dropped by. top() turns on scrolling at the page's edges.
+// A mouse drags the browser's way (draggable). A finger or pen on the handle drags by hand (pointer events):
+// a touch screen only starts the browser's drag after a long press, if at all, and never on a handle that
+// turns draggable on mousedown, which a touch sends only once the finger is up.
 function sortable(rows, onMove, handleOf, opts = {}) {
   let from = -1;
   const zones = opts.zones || [];
@@ -87,39 +90,83 @@ function sortable(rows, onMove, handleOf, opts = {}) {
   const unmark = () => { for (const el of marked.splice(0)) el.classList.remove('qe-drop-before', 'qe-drop-after', 'qe-drop-in'); };
   const mark = (el, cls) => { if (el) { el.classList.add(cls); marked.push(el); } };
   const clear = () => { unmark(); rows.forEach((r) => r.classList.remove('qe-dragging')); if (opts.top) edgeScroll(false); };
-  const after = (row, e) => { const r = row.getBoundingClientRect(); return e.clientY > r.top + r.height / 2; };
+  const after = (row, y) => { const r = row.getBoundingClientRect(); return y > r.top + r.height / 2; };
+  const begin = (i) => {
+    from = i;
+    rows[i].classList.add('qe-dragging');
+    if (opts.top) { edgeScroll(true, opts.top); edge.unmark = unmark; }
+  };
+  // over a row (k) or a box: what a drop there would do, marked
+  const overRow = (k, y) => {
+    unmark();
+    if (k === from) return;
+    mark(rows[k], after(rows[k], y) ? 'qe-drop-after' : 'qe-drop-before');
+    if (opts.boxOf) mark(opts.boxOf(rows[k]), 'qe-drop-in');
+  };
+  const overZone = (zone) => { unmark(); mark(zone, 'qe-drop-in'); if (opts.endOf) mark(opts.endOf(zone), 'qe-drop-after'); };
+  const dropRow = (k, y) => {
+    const a = after(rows[k], y);
+    let to = k + (a ? 1 : 0);
+    if (from < to) to--;
+    const f = from;
+    from = -1;
+    clear();
+    if (k !== f) onMove(f, to, { at: k, after: a });
+  };
+  const dropZone = (zone) => { const f = from; from = -1; clear(); opts.onZone(f, zone); };
+  // what's under a finger: the row it's on, or else the innermost box
+  const under = (x, y) => {
+    const el = document.elementFromPoint(x, y);
+    if (!el) return null;
+    const k = rows.findIndex((r) => r.contains(el));
+    if (k >= 0) return { k };
+    const zone = zones.filter((z) => z.contains(el)).sort((a, b) => (a.contains(b) ? 1 : -1))[0];
+    return zone ? { zone } : null;
+  };
   rows.forEach((row, i) => {
     const handle = handleOf && handleOf(row);
-    if (handle) handle.addEventListener('mousedown', () => { row.draggable = true; }); else row.draggable = true;
+    if (handle) {
+      handle.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse') { row.draggable = true; return; }
+        if (!e.isPrimary) return;
+        e.preventDefault();
+        handle.setPointerCapture(e.pointerId);
+        begin(i);
+        let at = null;
+        const move = (ev) => {
+          edge.y = ev.clientY;
+          at = under(ev.clientX, ev.clientY);
+          if (!at) unmark(); else if (at.zone) overZone(at.zone); else overRow(at.k, ev.clientY);
+        };
+        const up = (ev) => {
+          handle.removeEventListener('pointermove', move); handle.removeEventListener('pointerup', up); handle.removeEventListener('pointercancel', up);
+          if (ev.type === 'pointerup' && at && from >= 0) { if (at.zone) dropZone(at.zone); else dropRow(at.k, ev.clientY); return; }
+          from = -1;
+          clear();
+        };
+        handle.addEventListener('pointermove', move);
+        handle.addEventListener('pointerup', up);
+        handle.addEventListener('pointercancel', up);
+      });
+    } else row.draggable = true;
     row.addEventListener('dragstart', (e) => {
       if (e.target !== row) return; // a list inside this row being dragged
-      from = i;
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(i + 1));
-      row.classList.add('qe-dragging');
-      if (opts.top) { edgeScroll(true, opts.top); edge.unmark = unmark; }
+      begin(i);
     });
     row.addEventListener('dragend', (e) => { if (e.target !== row) return; from = -1; clear(); if (handle) row.draggable = false; });
     row.addEventListener('dragover', (e) => {
       if (from < 0 || e.qeDone) return;
       e.qeDone = true; // the boxes around it leave it to the row
       e.preventDefault();
-      unmark();
-      if (i === from) return;
-      mark(row, after(row, e) ? 'qe-drop-after' : 'qe-drop-before');
-      if (opts.boxOf) mark(opts.boxOf(row), 'qe-drop-in');
+      overRow(i, e.clientY);
     });
     row.addEventListener('drop', (e) => {
       if (from < 0 || e.qeDone) return;
       e.qeDone = true;
       e.preventDefault();
-      const a = after(row, e);
-      let to = i + (a ? 1 : 0);
-      if (from < to) to--;
-      const f = from;
-      from = -1;
-      clear();
-      if (i !== f) onMove(f, to, { at: i, after: a });
+      dropRow(i, e.clientY);
     });
   });
   for (const zone of zones) {
@@ -127,18 +174,13 @@ function sortable(rows, onMove, handleOf, opts = {}) {
       if (from < 0 || e.qeDone) return;
       e.qeDone = true; // the innermost box takes it
       e.preventDefault();
-      unmark();
-      mark(zone, 'qe-drop-in');
-      if (opts.endOf) mark(opts.endOf(zone), 'qe-drop-after');
+      overZone(zone);
     });
     zone.addEventListener('drop', (e) => {
       if (from < 0 || e.qeDone) return;
       e.qeDone = true;
       e.preventDefault();
-      const f = from;
-      from = -1;
-      clear();
-      opts.onZone(f, zone);
+      dropZone(zone);
     });
   }
 }
