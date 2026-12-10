@@ -194,4 +194,4 @@ const ALT = MOD === '⌘' ? '⌥' : 'Alt+';
 
 // preset: { quiz, missing } from a pasted quiz.json, loaded into this editor unsaved.
 
-export { ALT, IMAGE_MIME, MOD, codeKeys, extOf, grow, insert, snippet, sortable, wrap };
+export { ALT, IMAGE_MIME, MOD, codeKeys, edge, edgeScroll, extOf, grow, insert, snippet, sortable, wrap };

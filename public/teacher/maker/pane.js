@@ -12,6 +12,7 @@ import { acceptedEditor } from './answers.js';
 import { emptyMaterials, emptyPools, firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
 import { emptyMaterialBox, emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
+import { autoSections, sectionDrag, sectionKeys, sectionName } from './sections.js';
 
 // Done: what's open goes back to being a row
 const doneBtn = () => h('button', { class: 'btn small qe-done', type: 'button', text: 'Done', onclick: () => closeOpen() });
@@ -195,8 +196,8 @@ function settingsPane() {
   ed.paneTick = null;
   // timed sections set the quiz's time (their total) and lock each part
   const timedSum = (ed.quiz.sections || []).reduce((t, d) => t + (d.timeLimitMin || 0), 0);
-  const lockParts = tipped(check(q, ed.quiz.lockParts === true || timedSum > 0, timedSum ? 'Lock each part once it\'s done (timed sections do)' : 'Lock each part once it\'s done', (v) => { if (v) ed.quiz.lockParts = true; else delete ed.quiz.lockParts; }),
-    "After a student moves on from a part, they can't go back to change its answers. A part is a section, or a run of questions of one type.");
+  const lockParts = tipped(check(q, ed.quiz.lockParts === true || timedSum > 0, timedSum ? 'Lock each section once it\'s done (timed sections do)' : 'Lock each section once it\'s done', (v) => { if (v) ed.quiz.lockParts = true; else delete ed.quiz.lockParts; }),
+    "After a student moves on from a section, they can't go back to change its answers.");
   if (timedSum) lockParts.querySelector('input').disabled = true;
   return [h('header', { class: 't-dialog-head' }, h('h2', { id: 'qe-settings-t', text: 'Quiz settings' }), doneBtn()),
     h('div', { class: 'qe-settings-cards qe-settings-body' },
@@ -264,7 +265,7 @@ function calcOverrideSelect(obj, inherit) {
 const CALC_NAMES = { none: 'none', scientific: 'scientific', graphing: 'graphing' };
 function dividerPane(k) {
   const d = ed.quiz.sections[k];
-  const title = input(null, d.title, (v) => { d.title = v; renderOutline(); }, { id: 'qe-div-title', maxlength: '120', placeholder: `Section ${k + 1}` });
+  const title = input(null, d.title, (v) => { d.title = v; renderOutline(); }, { id: 'qe-div-title', maxlength: '120', placeholder: sectionName(k) });
   const dirs = area(null, d.directions, (v) => { d.directions = v; }, { rows: 4, spellcheck: 'true', placeholder: 'Optional' });
   // timed parts (docs/quiz-format.md): every section gets its own minutes, or none does
   const timeMsg = h('p', { class: 't-error t-small', role: 'alert' });
@@ -291,18 +292,29 @@ function startPane() {
     h('p', { class: 't-muted' }, 'Or ', h('button', { class: 't-link', type: 'button', text: 'paste a quiz.json', onclick: () => {
       ed.wantSettings = true;
       select(-1);
-      const d = ed.pane.querySelector('.qe-paste-json');
+      const d = ed.settingsDlg && ed.settingsDlg.querySelector('.qe-paste-json'); // in the Settings dialog
       if (d) { d.open = true; d.querySelector('textarea').focus(); }
     } }), ' an AI wrote.')];
 }
 
-// A section in the list: its title, and its time when it has one
+// A section in the list: its grip, its name, its points (outline.js renderOutline) and its time when it has one
 function dividerRow(k) {
   const d = ed.quiz.sections[k];
-  return h('li', { class: 'qe-divider', 'data-k': String(k) },
-    h('button', { class: 'qe-div-btn', type: 'button', onclick: () => selectDivider(k) },
-      h('span', { class: 'qe-div-title', text: d.title.trim() || `Section ${k + 1}` }),
-      d.timeLimitMin ? h('span', { class: 'qe-div-meta', text: plural(d.timeLimitMin, 'minute') }) : null));
+  const pts = h('span', { class: 'qe-div-meta' });
+  ed.parts.push({ from: d.at, to: ed.quiz.sections[k + 1] ? ed.quiz.sections[k + 1].at : ed.quiz.questions.length, pts });
+  const btn = h('button', { class: 'qe-div-btn', type: 'button', onclick: () => selectDivider(k) },
+    h('span', { class: 'qe-div-title', text: sectionName(k) }), pts,
+    d.timeLimitMin ? h('span', { class: 'qe-div-meta', text: plural(d.timeLimitMin, 'minute') }) : null);
+  btn.addEventListener('keydown', (e) => {
+    if (!sectionKeys(e, k)) return;
+    touch();
+    renderPane();
+    const at = ed.pane.querySelector(`li.qe-divider[data-k="${ed.quiz.sections.indexOf(d)}"] .qe-div-btn`);
+    if (at) at.focus();
+  });
+  const grip = h('span', { class: 'qe-grip', 'aria-hidden': 'true' }, icon(ICONS.grip, 16));
+  tip(grip, grip, 'Drag to move the section with its questions. Hold Shift to move only its header.');
+  return h('li', { class: 'qe-divider', 'data-k': String(k) }, grip, btn);
 }
 
 // The whole list: Settings when open, the sections, each part's heading, a row per question with the
@@ -320,6 +332,7 @@ function openAi() {
 
 ed.rerender = () => renderPane(); // for groups.js, which can't import this module
 function renderPane() {
+  autoSections(); // no grouping by type: where a quiz would split by type, it gets sections
   const qs = ed.quiz.questions;
   ed.problems = qs.map(problemsOf);
   ed.paneTick = null;
@@ -328,7 +341,6 @@ function renderPane() {
   const kids = [];
   const rows = [];
   ed.parts = [];
-  let part = null;
   // Questions using the same shared material go in its box, and a pool's in its own box, inside the
   // material's when its questions use one (groups.js, boxes.js). Each box lasts while the questions keep its key.
   // A pool with groups is the other way round: its box holds a box for each group, with the group's material,
@@ -353,12 +365,6 @@ function renderPane() {
     if (!pool || (grp && grp.key !== q.group)) grp = null;
     if (!pool || q.group || (imat && imat.id !== inner)) imat = null;
     if (k >= 0) kids.push(openDiv === k ? h('li', { class: 'qe-open qe-open-div', 'data-k': String(k) }, dividerPane(k)) : dividerRow(k));
-    // a part's heading at each change of type; a pool with groups has none inside it (its picks mix types)
-    if (!mixed && (i === 0 || k >= 0 || qs[i - 1].type !== q.type || mixedOf(qs[i - 1]))) {
-      part = { from: i, to: i + 1, pts: h('span', { class: 'qe-part-pts' }) };
-      ed.parts.push(part);
-      into().push(h('li', { class: 'qe-part' }, h('h2', { class: 'qe-part-name', text: TYPES[q.type] }), part.pts));
-    } else if (!mixed && part) part.to = i + 1;
     if (s && !mat) { const [ol, list] = listEl(); kids.push(materialBox(s, ol)); mat = { id: s, list }; }
     if (q.pool && !pool) { const [ol, list] = listEl(); const box = poolBox(q.pool, ol); into().push(box); pool = { name: q.pool, list, mixed }; lastBox.set(q.pool, box); }
     if (q.group && !grp) { const [ol, list] = listEl(); pool.list.push(groupBox(q.pool, q.group, ol)); grp = { key: q.group, list }; }
@@ -371,12 +377,13 @@ function renderPane() {
   for (const name of emptyPools()) { const box = emptyPoolBox(name); kids.push(box); lastBox.set(name, box); } // new pools, at the end
   for (const [name, box] of lastBox) poolEnd(name, box);
   // Dragging a row: onto a row, it goes beside it in its box; onto a box, at the box's end
-  const endOf = (zone) => { const list = zone.querySelector(':scope > .qe-group-list'); const items = list ? [...list.children].filter((x) => !x.matches('.qe-part, .qe-group-empty')) : []; return items[items.length - 1] || null; };
+  const endOf = (zone) => { const list = zone.querySelector(':scope > .qe-group-list'); const items = list ? [...list.children].filter((x) => !x.matches('.qe-group-empty')) : []; return items[items.length - 1] || null; };
   sortable(rows, moveQuestion, (row) => row.querySelector('.qe-grip'), {
     zones: kids.flatMap((k) => [...(k.matches('[data-drop]') ? [k] : []), ...k.querySelectorAll('[data-drop]')]),
     onZone: dropOnBox, endOf, boxOf: (row) => row.parentElement.closest('[data-drop]'), top: () => Math.max(0, ed.bar.getBoundingClientRect().bottom),
   });
   ed.outline.replaceChildren(...kids);
+  sectionDrag(() => { touch(); renderPane(); });
   const ai = ed.aiOpen ? h('section', { class: 'qe-open qe-open-ai', 'aria-label': 'Question from an AI' }, aiCard(closeOpen)) : null;
   // Settings in a dialog over the list; a quiz with no questions yet shows the kinds to start with
   const start = !qs.length && !ai ? h('section', { class: 'qe-start' }, startPane()) : null;

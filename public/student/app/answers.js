@@ -146,11 +146,13 @@ function partsFor(types, sections) {
     else if (last && (last.section || last.type === type)) { last.end = i; if (!last.types.includes(type)) last.types.push(type); }
     else parts.push({ type, types: [type], start: i, end: i });
   });
+  // an untitled section is named after its questions' type while they're all one type, as the quiz maker names it
   let made = 0;
   parts.forEach((p, n) => {
     p.n = n + 1;
     if (p.section) made++;
-    p.title = p.section ? p.section.title || `Section ${made}` : (PARTS[p.type] || { title: 'Questions' }).title;
+    const kind = (PARTS[p.type] || { title: 'Questions' }).title;
+    p.title = p.section ? p.section.title || (p.types.length === 1 && PARTS[p.type] ? kind : `Section ${made}`) : kind;
   });
   return parts;
 }

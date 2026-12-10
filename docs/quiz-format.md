@@ -71,7 +71,7 @@ object (or the other way round) is an error.
 | `directions` | built in | `"quiz"`: your own directions for the whole quiz (Markdown), shown before it starts and with each part's. The type keys replace that part's directions: `{ "quiz": "No calculators.", "single": "...", "code": "..." }` |
 | `shared` | none | A list of shared materials that several questions use: `[{ "id": "caseA", "text": "..." }]` (below) |
 | `pools` | none | How many picks each student gets from each question pool: `{ "loops": 2 }` (below). A pick is a question, or a whole group. A pool not listed gives 1 |
-| `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types, with its own title and directions (Markdown). Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
+| `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types, with its own title and directions (Markdown); one with no `title` is named after its questions' type while they're all one type ("Short answer"), or else "Section 2". Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
 | `questions` | required | A list of questions: `[{ "type": "single", ... }]` |
 
 **Timed parts.** Like the SAT: each section gets its own minutes, and the parts run one after another.
@@ -111,9 +111,10 @@ in `shared` once, instead of being copied into each prompt:
   Reports show it once, at the first question of the set.
 - Put a set's questions next to each other: shuffling keeps them together, in order.
 
-**Parts.** Consecutive questions of the same `type` form a part. Each part gets a
+**Parts.** Without sections, consecutive questions of the same `type` form a part. Each part gets a
 directions page, and shuffling never moves a question out of its part. Keep same-type
-questions together.
+questions together. The quiz maker turns these parts into sections, named after their type, so
+each one can be renamed, moved or split like any section.
 
 **Question pools.** Give questions the same `"pool"` and each student gets only some of them,
 picked at random, so a neighbor's screen doesn't help. A pool picks questions on their own, groups

@@ -181,8 +181,10 @@ BrowserQuiz shows these itself, so never write them into a question:
 - Cases (a scenario, table, code listing or diagram with 2 to 4 questions): keep each whole, its
   material in `shared` and its questions together. With pools on and 3 or more cases, make each
   case a `group` in one pool, and write one more case than each student gets.
-- `sections` only if I ask for named parts, then `"lockParts": true` unless I said no or a later
-  part needs an earlier one.
+- Keep questions of one type together: without `sections`, each run of one type is a part, and the
+  quiz maker shows each part as a section named after its type. `sections` only if I ask for named
+  parts (a section with no `title` is named after its type), then `"lockParts": true` unless I said
+  no or a later part needs an earlier one.
 - Timed parts only if I ask, each section's `timeLimitMin` worked out from its questions (Defaults).
 - `"turnInEarly": true` and `"calculator"` only if I ask.
 

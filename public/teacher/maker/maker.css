@@ -9,18 +9,19 @@
 .qe-total:empty, .qe-undo:empty { display: none; }
 .qe-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; min-width: 0; padding-top: 24px; }
 
-/* The list: each part's heading (its kind and points), sections, and a row per question */
+/* The list: sections (a heading with its points), and a row per question */
 .qe-outline { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
 .qe-outline:empty { display: none; } /* a new quiz: no list yet, and no second gap above the card that's open */
-.qe-part { display: flex; align-items: baseline; gap: 12px; margin-top: 16px; padding: 0 4px; }
 .qe-outline > :first-child { margin-top: 0; }
-.t-app h2.qe-part-name { margin: 0; font-size: 17px; font-weight: 600; }
-.qe-part-pts { font-size: 14px; color: var(--ink-2); }
-.qe-divider { margin-top: 24px; }
-.qe-div-btn { display: flex; align-items: baseline; gap: 12px; width: 100%; min-height: 48px; padding: 12px 16px; font: 600 17px/1.35 var(--font); color: var(--ink); text-align: left; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
+/* a section: a heading with its grip lined up over the questions' grips; click it to edit the section */
+.qe-divider { display: flex; align-items: center; gap: 0; margin-top: 16px; }
+.qe-divider > .qe-grip { margin-left: 17px; cursor: grab; }
+.qe-div-btn { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 12px; min-height: 40px; padding: 6px 8px; font: 600 17px/1.35 var(--font); color: var(--ink); text-align: left; background: none; border: 1px solid transparent; border-radius: 8px; cursor: pointer; }
+.qe-div-btn:hover { background: var(--soft); }
+.qe-div-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .qe-div-meta { font-size: 14px; font-weight: 400; color: var(--ink-2); }
 .qe-row-btn { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 16px; font: 15px/1.45 var(--font); color: var(--ink); text-align: left; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; cursor: pointer; }
-.qe-row-btn:hover, .qe-div-btn:hover { border-color: color-mix(in srgb, var(--ink-2) 45%, var(--line)); }
+.qe-row-btn:hover { border-color: color-mix(in srgb, var(--ink-2) 45%, var(--line)); }
 .qe-row.sel .qe-row-btn { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
 .qe-row-btn:focus-visible, .qe-div-btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .qe-row-n { flex: none; width: 1.6em; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
@@ -266,6 +267,7 @@ th .qe-gridcell { font: 600 13px var(--font); }
   .qe-title, .qe-total { flex-basis: 100%; }
   .qe-head > .qe-grip { display: none; }
   .qe-row-btn { gap: 8px; padding: 10px 12px; }
+  .qe-divider > .qe-grip { margin-left: 13px; } /* over the rows' grips */
   .qe-row-pool { display: none; }
   .qe-open { padding: 12px 12px 16px; }
   .btn.qe-act { width: 34px; padding: 0; justify-content: center; font-size: 0; } /* icons only; aria still has their names */
@@ -369,7 +371,6 @@ th .qe-gridcell { font: 600 13px var(--font); }
 /* ---------- pools and shared material (groups.js): a box in the list with its questions ---------- */
 .qe-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 8px; list-style: none; background: var(--soft); border: 1px solid color-mix(in srgb, var(--ink-2) 35%, var(--line)); border-radius: 10px; }
 .qe-group-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin: 0; padding: 0; list-style: none; }
-.qe-group-list > .qe-part { margin-top: 8px; }
 .qe-group-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 42px; padding-left: 8px; color: var(--ink-2); }
 .qe-group-kind { flex: none; display: inline-flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
 .qe-group-head .input.qe-group-name { width: 220px; height: 34px; min-height: 34px; padding: 0 8px; font-weight: 700; }

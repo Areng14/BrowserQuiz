@@ -85,7 +85,7 @@ async function showQuizEditor(id, preset) {
 
   ed.title = h('input', { class: 'input qe-title', value: ed.quiz.title || '', placeholder: 'Quiz title', 'aria-label': 'Title', maxlength: '120' });
   ed.title.addEventListener('input', () => { ed.quiz.title = ed.title.value; touch(); });
-  ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question'], ['Enter', 'Next choice'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
+  ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question or section'], ['Enter', 'Next choice'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
   // Adding: a split button, the kind added last and a menu of the rest (addmenu.js)
   ed.addWrap = addControl();
   ed.keysEl = h('details', { class: 'qe-keys t-small' }, h('summary', { text: 'Shortcuts' }),

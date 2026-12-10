@@ -47,7 +47,7 @@ To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. T
 
 ## Making a quiz
 
-Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple choice, select-all, short answer, math, graphing, predict the output, trace tables, fill in the blanks, written answers and code. The quiz is one list, each question with its answer. Click a question to edit it in place, and click **Done** when you're finished.
+Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple choice, select-all, short answer, math, graphing, predict the output, trace tables, fill in the blanks, written answers and code. The quiz is one list, each question with its answer. Click a question to edit it in place, and click **Done** when you're finished. Drag a question's grip to move it. Each part of the quiz is a section: drag its grip to move the whole section, or hold Shift to move just its header.
 
 **Writing it with AI.**
 

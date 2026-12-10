@@ -3,7 +3,6 @@
 
 import { ICONS, h, icon, plural } from '../dash/core.js';
 import { ed } from './state.js';
-import { TYPES } from './formats.js';
 import { blank, readCode, readTrace } from './model.js';
 import { FORM_WORDS, M, answersOf, graphShapes, nextId, problemsOf, touch } from './core.js';
 import { assetSrc } from './choices.js';
@@ -190,16 +189,23 @@ function closeOpen() {
 }
 
 // ---------- adding, copying, removing, moving ----------
-// New questions go next to their own kind, so each type stays one part of the quiz: after the selected
-// question if it's the same kind, else after the last of its kind, or where its part belongs (multiple
-// choice first, written answers last).
-function placeFor(type) {
-  const cur = ed.quiz.questions[ed.sel];
-  if (cur && cur.type === type) return ed.sel + 1;
-  const order = Object.keys(TYPES);
-  let at = 0;
-  ed.quiz.questions.forEach((q, i) => { if (order.indexOf(q.type) <= order.indexOf(type)) at = i + 1; });
-  return at;
+// A new question goes after the picked one, in its section, or else at the end of the quiz. Questions aren't
+// grouped by type: there's no "where its kind goes".
+function placeFor() {
+  return ed.quiz.questions[ed.sel] ? ed.sel + 1 : ed.quiz.questions.length;
+}
+// A new question at i that ends an untitled section of one other type starts a section of its own, as the
+// type's part would have (sections.js)
+function headerFor(i) {
+  const list = ed.quiz.questions;
+  const secs = ed.quiz.sections;
+  const k = secs.filter((d) => d.at <= i).length - 1;
+  if (k < 0) return;
+  const d = secs[k];
+  const end = secs[k + 1] ? secs[k + 1].at : list.length;
+  if (d.at === i || end !== i + 1 || d.title.trim()) return;
+  const before = list.slice(d.at, i);
+  if (new Set(before.map((x) => x.type)).size === 1 && before[0].type !== list[i].type && !list[i].pool && !list[i].group) secs.splice(k + 1, 0, { at: i, title: '', directions: '' });
 }
 function insertAt(q, at) {
   for (const d of ed.quiz.sections) if (d.at >= at) d.at++; // a new question joins the section of the one before it
@@ -210,21 +216,23 @@ function addQuestion(type) {
   const like = cur && cur.type === type ? cur : null;
   // with a group's question open, the new one goes at the end of that group, whatever its type
   const group = cur && cur.group ? groupOf(cur) : null;
-  const at = group ? ed.quiz.questions.indexOf(group[group.length - 1]) + 1 : placeFor(type);
+  const at = group ? ed.quiz.questions.indexOf(group[group.length - 1]) + 1 : placeFor();
   const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId() });
   if (like && like.shuffleChoices === false) q.shuffleChoices = false;
   if (group) Object.assign(q, { pool: cur.pool, group: cur.group }, cur.shared ? { shared: JSON.parse(JSON.stringify(cur.shared)) } : {});
   insertAt(q, at);
+  if (!group) headerFor(at);
   ed.removed = null;
   touch();
   select(at, true);
 }
-// Questions written somewhere else (an AI chat), each put where its kind goes; the first one opens
+// Questions written somewhere else (an AI chat), one after another where a new question goes; the first one opens
 function insertQuestions(list) {
   for (const q of list) {
     q.id = nextId();
-    const at = placeFor(q.type);
+    const at = placeFor();
     insertAt(q, at);
+    headerFor(at);
     ed.sel = at;
   }
   ed.removed = null;
@@ -258,7 +266,14 @@ function moveQuestion(from, to, near) {
   if (to < 0 || to >= ed.quiz.questions.length || from === to) return;
   const moved = ed.quiz.questions[from];
   afterMove(moved, () => {
-    if (near) { dropNear(moved, ed.quiz.questions[near.at], near.after); return; }
+    if (near) {
+      // dropped just above a section's first question, under its header: it joins that section
+      const x = ed.quiz.questions[near.at];
+      const head = !near.after && ed.quiz.sections.find((d) => ed.quiz.questions[d.at] === x);
+      dropNear(moved, x, near.after);
+      if (head && ed.quiz.questions[ed.quiz.questions.indexOf(x) - 1] === moved) head.at = ed.quiz.questions.indexOf(moved);
+      return;
+    }
     // One step at the edge of a section crosses the divider: the question changes section and stays put,
     // instead of jumping over its neighbor. (Not when it's a section's only question.)
     const at = (i) => ed.quiz.sections.find((d) => d.at === i);
