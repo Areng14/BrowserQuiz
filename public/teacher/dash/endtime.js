@@ -33,7 +33,7 @@ function endField(mins) {
     if (on.checked) { if (!time.value) time.value = hhmm(suggest(mins() || 45)); time.focus(); }
   });
   const label = tip(h('label', { class: 't-check t-switch-row', for: 'end-on' }, on, h('span', { text: 'End at a set time' })), on,
-    "Timers stop at this time if the time limit isn't up first. Extra time still gets its share.");
+    "Timers run until this time, in place of the quiz's time limit. Extra time still gets its share.");
   return {
     node: h('div', { class: 't-end-row' }, label, time),
     // null: no end time. Throws with what to fix.

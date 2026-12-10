@@ -77,7 +77,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 1. If everyone, you included, is on the school wifi, turn on **Only students on my current network**.
    In an exam, each student's quiz screen carries faint marks. If a photo of a quiz screen gets around, **Tools > Trace a photo** shows whose screen it was. Students are told their screen is marked.
-   If the class ends before the time limit would, turn on **End at a set time** and pick the bell. Timers stop then, or when the time limit is up if that's sooner. Extra time still counts: a student with 1.5× time gets 1.5× whatever the others get. No one can start after the end time.
+   To give them until the bell, turn on **End at a set time** and pick it. Timers run until then, in place of the quiz's time limit (timed parts keep their own clocks, cut short by the bell). Extra time still counts: a student with 1.5× time gets 1.5× whatever the others get. No one can start after the end time.
 2. Students go to the address on your screen, type the code, pick their name and type their PIN. Or post the
    join link (**Copy join link**, beside the address) in your class's page: opening it skips typing the code.
 3. They read the rules and click **I agree**. That puts them in lockdown to wait.

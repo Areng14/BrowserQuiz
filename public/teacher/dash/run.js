@@ -289,7 +289,7 @@ async function showRun(runId, replace) {
     meta.textContent = run.corrections
       // each student has their own questions and no clock, so just what it's worth
       ? `Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.${run.flow ? '' : ` Corrections, ${run.status === 'open' ? 'open' : 'closed'}.`}`
-      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}.${how}`;
+      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin && !(run.status === 'open' && run.endAt && !run.timedParts) ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}.${how}`;
     const released = run.flow ? run.flow.released : run.released;
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";

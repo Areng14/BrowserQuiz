@@ -1,9 +1,10 @@
 'use strict';
 // End at a set time (runs.end_at): the quiz stops at a clock time, like the bell at the end of class.
 //
-// The end time caps each student's base time: someone who starts at 10:00 with a 45-minute limit and an end
-// at 10:40 gets 40 minutes. Extra time multiplies what's left of it, so a student with 1.5× time gets 60
-// and works on past the bell. Without a time limit, the base time is simply the time until the end.
+// The end time takes the place of the quiz's time limit: someone who starts at 10:00 with an end at 10:40
+// gets 40 minutes, whether the quiz's own limit is 30 or 45. Extra time multiplies it, so a student with
+// 1.5× time gets 60 and works on past the bell, and the bell is the class's normal time (turnInAt). Timed
+// parts keep their own clocks: the end only cuts them short.
 //
 // a.deadline, a.layout.partEnds and a.layout.turnInAt hold the capped clock, as everything else reads them.
 // a.layout.full keeps what they would be without the end time, so it can be changed or taken away mid-quiz,
@@ -38,13 +39,14 @@ function apply(a, end, x) {
   }
   const from = a.startedAt || Date.now();
   const cap = from + Math.round(Math.max(0, end - from) * x) + (L.added || 0);
-  a.deadline = f.deadline ? Math.min(f.deadline, cap) : cap;
+  a.deadline = cap;
   if (f.partEnds) {
     L.partEnds = f.partEnds.map((e) => Math.min(e, cap));
     a.deadline = L.partEnds[L.partEnds.length - 1];
   }
-  // the class's normal time, after which extra time can be turned in. Without a time limit, any time.
-  L.turnInAt = f.turnInAt ? Math.min(f.turnInAt, Math.max(end, from)) : from;
+  // the class's normal time, after which extra time can be turned in: the bell (with timed parts, the parts'
+  // own end if that's sooner). Without a time limit, any time.
+  L.turnInAt = !f.turnInAt ? from : f.partEnds ? Math.min(f.turnInAt, Math.max(end, from)) : Math.max(end, from);
 }
 
 // Moves the clock without the end time along with the real one (a pause, Add time).
