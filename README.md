@@ -9,23 +9,24 @@ A self-hosted quiz and exam app for CS and math classes.
   trace tables, fill in the blanks, written answers and code.
 - **Quiz maker.** Write the quiz in the built-in editor, or copy a prompt and have an AI write it.
   **Format** tidies pasted code without changing what it does.
-- **Random values.** The numbers in a question can change for each student, and each one gets their own
+- **Random values.** The numbers in a question can change for each student. Each one gets their own
   answer.
 - **Question pools.** Each student gets a random few questions from a pool.
-- **Timed parts.** Each part has its own clock, and the next one opens when time's up.
-- **Live dashboard.** Start everyone at once, pause, give extra time, see who left and for how long, and
-  watch any student's screen live.
-- **Exam lockdown.** Full screen, and leaving the window gets flagged quietly. Safe Exam Browser works too.
-- **Auto grading.** Every answer next to the right one, with a diff for code, and a CSV export. If a key
-  was wrong, fix it and everyone gets regraded.
+- **Timed parts.** Each part has its own clock. The next one opens when time's up.
+- **Live dashboard.** Start everyone at once, pause and give extra time. See who left and for how long,
+  and watch any student's screen live.
+- **Exam lockdown.** Full screen. Leaving the window gets flagged, and the student isn't told. Safe Exam
+  Browser works too.
+- **Auto grading.** Every answer next to the right one, with a diff for code. Export it all as a CSV. If a
+  key was wrong, fix it and everyone gets regraded.
 - **AI grading.** Paste a prompt into ChatGPT, Claude or Gemini, or add your own API key. Every grade
-  comes with its reasons, and counts only once you save it.
+  comes with its reasons. It counts only once you save it.
 - **Copied code detection.** Flags students whose code is near-identical, even with renamed variables or
   different formatting.
 - **Corrections.** After an exam, students redo what they missed and earn back points.
 - **Calculator.** Turn on a scientific or graphing calculator for a quiz.
 - **Student tools.** Scratchpad, highlighting, mark for review, cross out choices and dark mode. Works
-  with a keyboard and screen readers. Designed to feel similar to Bluebook.
+  with a keyboard and screen readers. Made to feel like Bluebook.
 - **Multiple teachers.** Each teacher only sees their own quizzes, classes and results.
 
 ## Question types
@@ -34,8 +35,8 @@ A self-hosted quiz and exam app for CS and math classes.
 - **Select-all.** Several correct choices: all or nothing, or partial credit.
 - **Short answer.** A list of accepted answers, or a pattern like `/^(binary|bin) search$/`. Numbers match
   by value (3.5, 3.50, 7/2).
-- **Math.** Typed in a math box and matched as math (3 + 2x for 2x + 3), optionally in a set form, like
-  expanded or factored.
+- **Math.** Typed in a math box and matched as math (3 + 2x for 2x + 3). You can also require a set form,
+  like expanded or factored.
 - **Graphing.** Drawn on a grid: points, lines, parabolas, absolute values, exponentials, circles and
   inequalities.
 - **Predict the output.** What a piece of code prints.
@@ -43,11 +44,11 @@ A self-hosted quiz and exam app for CS and math classes.
 - **Fill in the blanks.** Blanks inside code.
 - **Written answers.** Free response with a rubric, graded by hand or with AI.
 - **Code.** A method or a class in Java, Python, JavaScript, TypeScript, C, C++, C#, Go or Rust
-  ([which runner](#which-runner)), graded by hidden tests. Sample tests, speed tests, custom classes, banned
-  methods and a no-run mode.
+  ([which runner](#which-runner)). Graded by hidden tests. Also has sample tests, speed tests, custom
+  classes, banned methods and a no-run mode.
 
-Any question can share material, a code block or an image with others, and every question gets its own
-points. Prompts can show diagrams and graphs, in the student's light or dark colors.
+Any question can share material, a code block or an image with other questions. Every question gets its
+own points. Prompts can show diagrams and graphs in the student's light or dark colors.
 
 ## Security and privacy
 
@@ -74,8 +75,8 @@ The details are in [docs/security.md](docs/security.md).
    ```
 3. Open the address it prints. Sign in at `/teacher` as `admin`, with the password it gave you.
 
-On a school server, also follow [docs/school-hosting.md](docs/school-hosting.md): a fixed address, a DNS
-name, the firewall and HTTPS.
+On a school server, also follow [docs/school-hosting.md](docs/school-hosting.md). It covers a fixed
+address, a DNS name, the firewall and HTTPS.
 
 ### Which runner
 
@@ -98,4 +99,4 @@ The setup script asks which one the first time. To change it later, run `./setup
 
 ## License
 
-[MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC); other libraries it uses are in [NOTICE](NOTICE.md).
+[MIT](LICENSE). Icons are from [Lucide](https://lucide.dev) (ISC). Other libraries it uses are in [NOTICE](NOTICE.md).

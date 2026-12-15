@@ -16,46 +16,48 @@ The admin adds you as a teacher and gives you a temporary password.
 
 1. Sign in with the temporary password, then pick your own.
 2. Copy your recovery code somewhere safe. It is shown once.
-3. Optional: add a passkey in **Settings**, to sign in with a fingerprint or Windows Hello instead of a password.
+3. Optional: add a passkey in **Settings**. Then you can sign in with a fingerprint or Windows Hello instead of a password.
 
-**Recovery code.** Your quizzes and your students' data are encrypted with your own key. If you forget your password, this code is the only way back in. If you lose the code, make a new one in **Settings** while you still know your password. The old one stops working.
+**Recovery code.** Your quizzes and your students' data are encrypted with your own key. If you forget your password, this code is the only way back in. Lost the code? Make a new one in **Settings** while you still know your password. The old one stops working.
 
 ## Settings
 
 Open **Settings** from the menu under your name. Each section has its own save button.
 
-- **You.** Your name, the time zone for times on your quizzes, results and downloaded grades, and light or dark on this computer.
+- **You.** Your name, your time zone, and light or dark. The time zone sets the times on your quizzes, results and downloaded grades. Light or dark is for this computer only.
 - **Password, recovery code and passkeys.** Changing your password signs you out everywhere else.
-- **Other devices.** How many other browsers are signed in as you, and a button to sign them all out.
+- **Other devices.** How many other browsers are signed in as you. A button signs them all out.
 - **Quiz defaults.** What **Give a quiz** starts with: the mode, your own `.seb` file's Config Key, muting the sound, and the network lock. You can still change them each time.
-- **Grading.** Hide names when grading, on unless you turn it off: **Grade by question** shows Student 1, Student 2 and so on.
+- **Grading.** Hide names when grading. It's on unless you turn it off. **Grade by question** then shows Student 1, Student 2 and so on.
 - **AI grading key.** Your own key for **Grade with AI**.
 
 ## Setting up a class
 
-Students sign in by picking their name and typing their PIN, hidden as they type it. The class holds both.
+Students sign in by picking their name and typing their PIN. The PIN is hidden as they type it. The class holds both.
 
 1. Go to **Classes** and click **New class**.
-2. Paste one student per line, as `name, PIN`, or just the name and BrowserQuiz makes a random 6-digit PIN. You can paste straight from a spreadsheet.
+2. Paste one student per line, as `name, PIN`. Or paste only the name, and BrowserQuiz makes a random 6-digit PIN. You can paste straight from a spreadsheet.
 3. Click **Save**.
 
-To use a spreadsheet saved as CSV instead, click **Upload class** and pick it. The class is named after the file, so rename it if you need to and click **Save**.
+Have a spreadsheet saved as CSV? Click **Upload class** and pick it. The class is named after the file. Rename it if you need to and click **Save**.
 
-**Which PIN to use.** A PIN is what stops someone signing in as someone else, so use something classmates don't know. Classmates often know each other's school IDs, and a class number or computer number is easy to guess, so the made-up PINs are the safest. **Print PINs** on a class prints a slip for each student to hand out, and if a student forgets theirs, the eye next to their name shows just that one (or **Show PIN** in their **⋯** menu on a quiz's live page). If PINs got around, **New PINs for everyone** in the class's **⋯** menu replaces them all; a quiz already started goes on.
+**Which PIN to use.** The PIN stops someone signing in as someone else. Use something classmates don't know. Classmates often know each other's school IDs. A class number or computer number is easy to guess. The made-up PINs are the safest. **Print PINs** on a class prints a slip for each student to hand out. If a student forgets theirs, the eye next to their name shows only that one. You can also use **Show PIN** in their **⋯** menu on a quiz's live page. If PINs got around, use **New PINs for everyone** in the class's **⋯** menu. It replaces them all. A quiz already started goes on.
 
-**Extra time.** For a student with an accommodation, pick 1.25×, 1.5× or 2× next to their name, or add it as a third column (`Ava Martinez, 204511, 1.5x`). It applies to every timed quiz from then on.
+**Extra time.** For a student with an accommodation, pick 1.25×, 1.5× or 2× next to their name. Or add it as a third column (`Ava Martinez, 204511, 1.5x`). It applies to every timed quiz from then on.
 
 ## Making a quiz
 
-Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple choice, select-all, short answer, math, graphing, predict the output, trace tables, fill in the blanks, written answers and code. The quiz is one list, each question with its answer. Click a question to edit it in place, and click **Done** when you're finished. Drag a question's grip to move it. Each part of the quiz is a section: drag its grip to move the whole section, or hold Shift to move just its header.
+Go to **Quizzes** and click **New quiz**. There are 10 question types: multiple choice, select-all, short answer, math, graphing, predict the output, trace tables, fill in the blanks, written answers and code. The quiz is one list, each question with its answer. Click a question to edit it in place. Click **Done** when you're finished. Drag a question's grip to move it. Each part of the quiz is a section. Drag its grip to move the whole section, or hold Shift to move only its header.
 
 **Writing it with AI.**
 
 1. Click **Copy AI prompt**.
 2. Paste it into ChatGPT or Claude, and fill in the blanks at the top.
-3. Click **Upload quiz** and pick the `.quiz` or `quiz.json` it gives back, or drop the files on the Quizzes page (or paste it under **Paste a quiz.json**).
+3. Click **Upload quiz** and pick the `.quiz` or `quiz.json` it gives back. You can also drop the files on the Quizzes page, or paste it under **Paste a quiz.json**.
 
-If the chat won't take a prompt that long, download it with the button next to **Copy AI prompt** and attach the file. To add one question to a quiz you're making, open the arrow beside the **Add** button at the end of its questions, then pick **From an AI**. It has its own prompt, and what the AI writes back goes straight into the quiz.
+If the chat won't take a prompt that long, download it with the button next to **Copy AI prompt**. Then attach the file.
+
+To add one question to a quiz you're making, open the arrow beside the **Add** button at the end of its questions. Then pick **From an AI**. It has its own prompt. What the AI writes back goes straight into the quiz.
 
 **Preview.** Check the quiz in **Preview** before you give it. It shows exactly what students see, runs code, and gives you a score.
 
@@ -69,7 +71,7 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 | Mode | Security | What students get | Good for |
 | --- | --- | --- | --- |
-| Full screen | Medium | Leaving the quiz window gets flagged quietly | Most tests |
+| Full screen | Medium | Leaving the quiz window gets flagged. They aren't told | Most tests |
 | Lockdown | High | Safe Exam Browser locks the whole computer. They open a `.seb` file | Big exams |
 | Practice | None | No lockdown. Answers and explanations once they turn it in | Homework and review |
 
@@ -77,18 +79,18 @@ If the chat won't take a prompt that long, download it with the button next to *
 
 1. If everyone, you included, is on the school wifi, turn on **Only students on my current network**.
    In an exam, each student's quiz screen carries faint marks. If a photo of a quiz screen gets around, **Tools > Trace a photo** shows whose screen it was. Students are told their screen is marked.
-   To give them until the bell, turn on **End at a set time** and pick it. Timers run until then, in place of the quiz's time limit (timed parts keep their own clocks, cut short by the bell). Extra time still counts: a student with 1.5× time gets 1.5× whatever the others get. No one can start after the end time.
+   To give them until the bell, turn on **End at a set time** and pick it. Timers run until then, in place of the quiz's time limit. Timed parts keep their own clocks, cut short by the bell. Extra time still counts. A student with 1.5× time gets 1.5× whatever the others get. No one can start after the end time.
 2. Students go to the address on your screen, type the code, pick their name and type their PIN. Or post the
-   join link (**Copy join link**, beside the address) in your class's page: opening it skips typing the code.
+   join link in your class's page (**Copy join link**, beside the address). Opening it skips typing the code.
 3. They read the rules and click **I agree**. That puts them in lockdown to wait.
 4. Walk around the room. Check that each student is at the right computer and signed in as themselves.
 5. Click **Start quiz**. Everyone starts together on one clock.
 
-**Late students** start as soon as they agree to the rules. If their sign-in needs a look (a new network, or a browser another student used), their row gets a **Start** button instead.
+**Late students** start as soon as they agree to the rules. If their sign-in needs a look, their row gets a **Start** button instead. That happens on a new network, or in a browser another student used.
 
 ## Proctoring the quiz
 
-The live page has one row per student, updated every couple of seconds. To get back to it, click **Open quiz** in the sidebar (**Open quizzes** when more than one is open).
+The live page has one row per student, updated every couple of seconds. To get back to it, click **Open quiz** in the sidebar. It says **Open quizzes** when more than one is open.
 
 - **The table.** Status, integrity, strikes, progress and time left. Scores show once you close an exam, or once someone turns in a practice quiz. The progress bar's color shows whether a student is working, reading or idle. Click a column title to sort by it (name, progress and so on).
 - **Watch.** Shows any student's quiz page, not their whole screen. **Message** there sends them a message.
@@ -97,9 +99,9 @@ The live page has one row per student, updated every couple of seconds. To get b
 - **Pause quiz** (the ‖ button beside **Announce**). Hides the questions and freezes the timer. Use it for breaks or emergencies.
 - **Close quiz.** Ends the quiz and turns in every student's work.
 
-**Integrity.** If a student leaves the quiz window during an exam, the attempt is flagged quietly. Students never find out. You see when they left and for how long. If they had a good reason, click **Un-invalidate** to undo it.
+**Integrity.** If a student leaves the quiz window during an exam, the attempt gets flagged. Students never find out. You see when they left and for how long. If they had a good reason, click **Un-invalidate** to undo it.
 
-A student who sat still for 2 minutes or more before leaving (the screen locked, the computer went to sleep, or they fell asleep) isn't flagged. You get a notification instead (**Left after sitting idle**), another if they're still gone after 10 seconds, and you decide. If they change an answer within 5 seconds of coming back, the leave counts after all (**Answered right after coming back from idle**).
+A student who sat still for 2 minutes or more before leaving isn't flagged. Maybe the screen locked, the computer went to sleep, or they fell asleep. You get a notification instead (**Left after sitting idle**). You get another if they're still gone after 10 seconds. Then you decide. If they change an answer within 5 seconds of coming back, the leave counts after all (**Answered right after coming back from idle**).
 
 ## Grading the quiz
 
@@ -108,24 +110,24 @@ Most questions grade themselves as soon as a student turns in. Only written answ
 Once you close it, the quiz's page shows three steps along the top: **Quiz**, **Grade** and **Scores**. The main button is always the next step.
 
 - **Auto grading.** Multiple choice, select-all, short answer, predict the output, trace tables, fill in the blanks, and code against the hidden tests.
-- **Grade with AI.** On the **Grade** page: grades one question's written answers, or all of them, with a reason for every grade. Each one counts once you save it, as is or changed.
-- **Grade by question.** Grade it yourself: one question across the whole class, with feedback for each student. On code questions, **Run tests** runs their code against every test, and **Edit a copy** shows what a fix would do. Code that doesn't compile, crashes on every test or fails an example (a sample test) comes here so you can give partial credit. Once there are corrections, ⋯ has **Grade the quiz by question** and **Grade corrections by question**.
-- **Release scores.** Once everything is graded, click **Release scores** (or **Release scores now** under ⋯ before that). Students type the same join code and their PIN, and see their points and which questions they got right, never the answers. Tick **Let them do corrections** in the same dialog to start corrections too: they see their score with **Start corrections** under it. The dialog remembers your choice. **Hide scores** takes them back. Released without corrections? **Start corrections** is under ⋯.
-- **Corrections.** Students redo what they missed and earn back points. The page then shows each student's quiz score, what they fixed, the points earned back and their total. It doesn't lock their computer, so they can search online or ask friends. If you ask what went wrong, a fix earns points back only when they say. An answer left as it was in the quiz isn't a fix: it keeps the quiz's points and doesn't come to you to grade, nor does one with no reason given when you asked for one. Quiz answers still to grade come before fixes. Someone missed the quiz? Close the corrections, then **Reopen quiz** under ⋯: only students who didn't take it can join, and their score lands in the same table. When they turn in, students see their new score, what corrections added, and the questions they fixed in green.
+- **Grade with AI.** On the **Grade** page, it grades one question's written answers, or all of them. Every grade comes with a reason. Each one counts once you save it, as is or changed.
+- **Grade by question.** Grade it yourself: one question across the whole class, with feedback for each student. On code questions, **Run tests** runs their code against every test. **Edit a copy** shows what a fix would do. Code that doesn't compile, crashes on every test or fails an example (a sample test) comes here. That way you can give partial credit. Once there are corrections, ⋯ has **Grade the quiz by question** and **Grade corrections by question**.
+- **Release scores.** Once everything is graded, click **Release scores**. Before that, use **Release scores now** under ⋯. Students type the same join code and their PIN. They see their points and which questions they got right, never the answers. To start corrections too, tick **Let them do corrections** in the same dialog. Students then see their score with **Start corrections** under it. The dialog remembers your choice. **Hide scores** takes them back. Released without corrections? **Start corrections** is under ⋯.
+- **Corrections.** Students redo what they missed and earn back points. The page then shows each student's quiz score, what they fixed, the points earned back and their total. It doesn't lock their computer, so they can search online or ask friends. If you ask what went wrong, a fix earns points back only when they say. An answer left as it was in the quiz isn't a fix. It keeps the quiz's points and doesn't come to you to grade. An answer with no reason, when you asked for one, doesn't come to you either. Quiz answers still to grade come before fixes. Someone missed the quiz? Close the corrections, then **Reopen quiz** under ⋯. Only students who didn't take it can join. Their score lands in the same table. When they turn in, students see their new score, what corrections added, and the questions they fixed in green.
 - **Reports.** A class report (averages, the hardest questions, copied code, same wrong answers), a printable report per student, and **Download grades**, a spreadsheet for your gradebook.
-- **Regrade everyone** (under ⋯) grades every answer again with the version of the quiz they took. Points you gave by hand stay, unless you untick **Keep points you gave by hand**, except on code whose tests now come out different: that goes back to the tests (or to you, if it still fails an example). A fixed answer key counts when you save it in **Edit quiz** and choose **Update scores**.
-- **Grades.** Every quiz a class took, side by side: each student's percent, their average, and the class's. Practice and open quizzes aren't in it, and corrections are counted in the exam's score. **Download grades** there gives the whole table as a spreadsheet. Every quiz you've given, practice and open ones too, is on **Recent**.
-- **Old results are deleted.** Your server keeps a quiz's results for a set time after it closes, 1 year unless your admin changed it. **Recent** shows the date for each quiz. A month before, your dashboard says which ones are going: download their grades first. Network addresses, activity logs and typing replays go sooner, after 90 days. Scores stay.
+- **Regrade everyone** (under ⋯) grades every answer again with the version of the quiz they took. Points you gave by hand stay, unless you untick **Keep points you gave by hand**. The exception is code whose tests now come out different. That goes back to the tests, or to you if it still fails an example. A fixed answer key counts when you save it in **Edit quiz** and choose **Update scores**.
+- **Grades.** Every quiz a class took, side by side: each student's percent, their average, and the class's. Practice and open quizzes aren't in it. Corrections are counted in the exam's score. **Download grades** there gives the whole table as a spreadsheet. Every quiz you've given, practice and open ones too, is on **Recent**.
+- **Old results are deleted.** Your server keeps a quiz's results for a set time after it closes. That's 1 year unless your admin changed it. **Recent** shows the date for each quiz. A month before, your dashboard says which ones are going. Download their grades first. Network addresses, activity logs and typing replays go sooner, after 90 days. Scores stay.
 
 ## Troubleshooting
 
 | What happened | What to do |
 | --- | --- |
-| The wifi drops | Nothing. Students keep working, and answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if it's back within 15 minutes. |
+| The wifi drops | Nothing. Students keep working. Answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if the wifi is back within 15 minutes. |
 | A laptop dies | Row's ⋯, then **Let back in**. They sign in on another computer and keep going. |
 | Fire drill | Click **Pause quiz** (‖ beside **Announce**). Everyone gets their exact time back when you click **Resume quiz**. |
 | The quiz started late | ⋯, then **Add time for everyone**. With an end time, it moves too. |
-| The bell moved | ⋯, then **Change end time** or **Remove end time**. Everyone still working gets their clock again from it, and a note on their screen. |
+| The bell moved | ⋯, then **Change end time** or **Remove end time**. Everyone still working gets their clock again from it. They also get a note on their screen. |
 | One student needs more time | Row's ⋯, then **Add time**. Or set extra time on the class for every quiz. |
 | A student got flagged for a good reason | Open them and click **Un-invalidate**. |
 | The answer key was wrong | Fix it in the quiz maker, save, then click **Update scores**. |

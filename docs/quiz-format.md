@@ -1,13 +1,14 @@
 # The .quiz format
 
-A quiz is a `quiz.json` file. Upload it as is, or as a `.quiz` file: a zip with `quiz.json`
-at the root (or inside one top-level folder) and an optional `assets/` folder of images
+A quiz is a `quiz.json` file. Upload it as is, or as a `.quiz` file. A `.quiz` file is a zip with
+`quiz.json` at the root (or inside one top-level folder) and an optional `assets/` folder of images
 (png, jpg, gif, webp or svg). Limits: 25 MB, 500 files, 300 questions, and 1,000,000 characters of
 math and graph answers, counting each row of random values.
 
 <!-- not-in-prompt -->
-Check a quiz before you upload it. `--run` also runs the reference solutions, which needs
-`python3`, plus a JDK for Java, gcc/g++ for C and C++, `go` and `rustc` for those (JavaScript and TypeScript run on Node; C# is only checked on upload):
+Check a quiz before you upload it. `--run` also runs the reference solutions. That needs `python3`,
+plus a JDK for Java, gcc/g++ for C and C++, and `go` and `rustc` for Go and Rust. JavaScript and
+TypeScript run on Node. C# is only checked on upload.
 
 ```bash
 node scripts/check-quiz.mjs path/to/folder --run
@@ -19,15 +20,15 @@ Upload the folder zipped, or pack it first:
 node scripts/pack-quiz.mjs path/to/folder out.quiz
 ```
 
-`examples/sample-exam/quiz.json` uses most features, and `examples/case-study-exam/quiz.json` a
+`examples/sample-exam/quiz.json` uses most features. `examples/case-study-exam/quiz.json` has a
 pool of cases. You can also build a quiz in the dashboard (New quiz) and check how it looks with Preview. Both save this same format.
 <!-- /not-in-prompt -->
 
 ## The shape of a quiz.json
 
-Every key the file can have at the top, with its type. Only `questions` is required. Lists are
-`[ ... ]` and objects are `{ ... }`: write each one exactly as shown, since a list written as an
-object (or the other way round) is an error.
+This is every key the file can have at the top, with its type. Only `questions` is required. Lists
+are `[ ... ]` and objects are `{ ... }`. Write each one exactly as shown. A list written as an object
+(or the other way round) is an error.
 
 ```json
 {
@@ -60,21 +61,21 @@ object (or the other way round) is an error.
 | `format` | `1` | Format version. Optional |
 | `title` | `"Untitled quiz"` | Shown to students and on reports |
 | `timeLimitMin` | `0` (no limit) | Minutes, up to 600. The quiz turns itself in at 0:00 |
-| `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"`, `"pseudocode"` ([AP CSP](#ap-csp-pseudocode)) or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math); blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
+| `language` | `"java"` | `"java"`, `"python"`, `"javascript"`, `"typescript"`, `"c"`, `"cpp"`, `"csharp"`, `"go"`, `"rust"`, `"pseudocode"` ([AP CSP](#ap-csp-pseudocode)) or `"none"`: how `inline code` and unlabeled code blocks are highlighted. `"none"` leaves them plain, for quizzes that aren't about code (networking, math). Blocks labeled ```` ```java ```` still get colors. Output, trace and fill questions then default to Java |
 | `pseudocodeView` | `"both"` | How AP CSP pseudocode shows: `"both"` (text, with a switch to blocks), `"text"` (text only) or `"blocks"` (blocks only), with no switch for the last two. A block labeled ```` ```pseudocode text-only ```` or ```` ```pseudocode blocks-only ```` picks for itself |
 | `shuffleQuestions` | `true` | Shuffle order per student, within each part (see below) |
 | `shuffleChoices` | `true` | Shuffle multiple choice options per student |
-| `lockParts` | `false` | Each part ends with its own review, and going on from it makes the part final: students can't go back to it. The page asks first. Not in corrections |
+| `lockParts` | `false` | Each part ends with its own review. Going on from it makes the part final, and students can't go back to it. The page asks first. Not in corrections |
 | `turnInEarly` | `false` | A timed exam turns in when time is up. `true` lets students turn it in before that. Students with extra time can always turn in once the normal time is up |
 | `calculator` | `"none"` | `"scientific"` or `"graphing"`: a calculator students can open from the top bar during the quiz. `"graphing"` adds a Graph screen. Off unless set. A section or a question can have its own (below) |
 | `integrity.graceStrikes` | | No longer used: the first time a student leaves the window invalidates the attempt. Older quizzes may still have it. |
 | `directions` | built in | `"quiz"`: your own directions for the whole quiz (Markdown), shown before it starts and with each part's. The type keys replace that part's directions: `{ "quiz": "No calculators.", "single": "...", "code": "..." }` |
 | `shared` | none | A list of shared materials that several questions use: `[{ "id": "caseA", "text": "..." }]` (below) |
 | `pools` | none | How many picks each student gets from each question pool: `{ "loops": 2 }` (below). A pick is a question, or a whole group. A pool not listed gives 1 |
-| `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types, with its own title and directions (Markdown); one with no `title` is named after its questions' type while they're all one type ("Short answer"), or else "Section 2". Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
+| `sections` | none | Your own section dividers: `[{ "before": "q5", "title": "Part B: Strings", "directions": "..." }]`. Each starts at the question named in `before` and runs to the next one, whatever the questions' types. Each has its own title and directions (Markdown). One with no `title` is named after its questions' type if they're all one type ("Short answer"), or else "Section 2". Questions before the first are grouped by type. Shuffling stays inside a section. Give every section a `timeLimitMin` for timed parts (below). `"calculator"` (`"none"`, `"scientific"` or `"graphing"`) gives a section its own calculator, over the quiz's |
 | `questions` | required | A list of questions: `[{ "type": "single", ... }]` |
 
-**Timed parts.** Like the SAT: each section gets its own minutes, and the parts run one after another.
+**Timed parts.** Each section gets its own minutes, and the parts run one after another, like the SAT.
 
 ```json
 "sections": [
@@ -85,15 +86,15 @@ object (or the other way round) is an error.
 ```
 
 - Every section needs a `timeLimitMin`, and the first one starts at the first question.
-- The quiz's time is the sections' added up (45 here); `timeLimitMin` on the quiz is ignored.
+- The quiz's time is the sections' added up (45 here). The quiz's own `timeLimitMin` is ignored.
 - Students stay in a part until its time is up, even if they finish early. Then it locks and the next
   part starts, for everyone at once if you start them together. `lockParts` comes with it.
 - Turning in early (`turnInEarly`) works in the last part only.
-- Extra time applies to each part (1.5x turns 10 minutes into 15), and adding time to a student adds it
+- Extra time applies to each part (1.5x turns 10 minutes into 15). Adding time to a student adds it
   to the part they're on.
 
-**Shared material.** A case, passage, table or code listing that several questions use goes
-in `shared` once, instead of being copied into each prompt:
+**Shared material.** This is a case, passage, table or code listing that several questions use. It
+goes in `shared` once, instead of being copied into each prompt:
 
 ```json
 "shared": [
@@ -112,12 +113,12 @@ in `shared` once, instead of being copied into each prompt:
 - Put a set's questions next to each other: shuffling keeps them together, in order.
 
 **Parts.** Without sections, consecutive questions of the same `type` form a part. Each part gets a
-directions page, and shuffling never moves a question out of its part. Keep same-type
+directions page. Shuffling never moves a question out of its part. Keep same-type
 questions together. The quiz maker turns these parts into sections, named after their type, so
 each one can be renamed, moved or split like any section.
 
-**Question pools.** Give questions the same `"pool"` and each student gets only some of them,
-picked at random, so a neighbor's screen doesn't help. A pool picks questions on their own, groups
+**Question pools.** A pool is a set of questions with the same `"pool"`. Each student gets only some
+of them, picked at random, so a neighbor's screen doesn't help. A pool picks questions on their own, groups
 (below), or both. Each question on its own, and each group, is one pick:
 
 ```json
@@ -135,9 +136,9 @@ picked at random, so a neighbor's screen doesn't help. A pool picks questions on
 - Write a pool's questions next to each other, of one type and about as hard as each other.
 - Reports and the CSV show each student only the questions they got.
 
-**Groups in a pool (cases).** Give questions the same `"group"` and the pool picks them together: a
-student gets every question of each group picked, together and in order, and none of the others. A
-group needs no shared material, but a case usually has some:
+**Groups in a pool (cases).** A group is a set of questions with the same `"group"`, and the pool
+picks them together. A student gets every question of each group picked, together and in order, and
+none of the others. A group needs no shared material, but a case usually has some:
 
 ```json
 "pools": { "cases": 2 },
@@ -159,12 +160,12 @@ group needs no shared material, but a case usually has some:
 - Each student gets 2 of the 3 cases, each with its shared material. `pools` counts picks: here, groups.
 - Every group in a pool has the same number of questions and the same total points. Its questions
   can be worth different amounts.
-- A pool can mix groups and questions on their own, and each is one pick. Since every pick has as many
-  questions, that only works with groups of one question (a question with its own `group`).
+- A pool can mix groups and questions on their own, and each is one pick. Every pick has the same
+  number of questions, so that only works with groups of one question (a question with its own `group`).
 - A group is in a pool, and its questions are written next to each other.
 - A group's questions can be of different types. Put the pool in a section of its own, so each
-  student's cases are one part, and start sections only at a group's first question.
-- Shuffling moves whole groups; a group's questions keep their order.
+  student's cases are one part. Start sections only at a group's first question.
+- Shuffling moves whole groups. A group's questions keep their order.
 
 ## Settings for every question
 
@@ -178,7 +179,7 @@ group needs no shared material, but a case usually has some:
 | `image` | none | `"assets/diagram.png"`, must exist in the zip |
 | `imageAlt` | `""` | Alt text for the image |
 | `shared` | none | The `id` of a shared material this question uses, or a list of up to 3 (`["s1", "s2"]`), shown in that order |
-| `explanation` | none | Why the answer is right (Markdown, up to 4000 characters). Students see it with the answer in a practice quiz's review, after turning it in; never during a quiz. It's in reports, and AI grading reads it as your notes |
+| `explanation` | none | Why the answer is right (Markdown, up to 4000 characters). Students see it with the answer in a practice quiz's review, after turning it in. They never see it during a quiz. It's in reports, and AI grading reads it as your notes |
 | `pool` | none | A question pool's name (letters, digits, `-`, `_`): each student gets some of the pool's picks (see Question pools) |
 | `group` | none | A group's name in its pool (letters, digits, `-`, `_`): the pool picks the group's questions together (see Groups in a pool) |
 | `calculator` | the section's, or the quiz's | `"none"`, `"scientific"` or `"graphing"`: this question's own calculator, over its section's and the quiz's |
@@ -186,8 +187,8 @@ group needs no shared material, but a case usually has some:
 
 **Random values** (`vars`) give different students different numbers in the same question, so
 copying a neighbor's answer or a classmate's from an earlier period doesn't work. Each row is one
-version of the question; `{{name}}` anywhere in the question's text (prompt, code, choices,
-answers, explanation, trace cells) is replaced with the student's row. Work each row's answer out
+version of the question. `{{name}}` anywhere in the question's text (prompt, code, choices,
+answers, explanation, trace cells) is replaced with the student's row. Work out each row's answer
 and put it in the row too:
 
 ```json
@@ -197,11 +198,11 @@ and put it in the row too:
   "vars": [{ "x": 7, "y": 2, "out": 1 }, { "x": 11, "y": 3, "out": 2 }, { "x": 17, "y": 5, "out": 2 }] }
 ```
 
-Every row needs the same names (letters, digits and `_`, up to 10), and every `{{name}}` must be
-one of them. Each row is checked like a question of its own when the quiz is uploaded, so a
-graph's answer can use them too (`"y = {{m}}x + {{b}}"`), and each student draws their own. Reports
-show each student their own version; the preview shows the first row. Code, fill and essay
-questions can't have them.
+Every row needs the same names (letters, digits and `_`, up to 10). Every `{{name}}` must be one
+of them. Each row is checked like a question of its own when the quiz is uploaded. So a graph's
+answer can use them too (`"y = {{m}}x + {{b}}"`), and each student draws their own. Reports show
+each student their own version. The preview shows the first row. Code, fill and essay questions
+can't have them.
 
 **Prompts** (and shared material) use Markdown:
 - paragraphs (blank line between)
@@ -222,8 +223,9 @@ questions can't have them.
 
 Links show as their text only, so nothing on the page leads out of the quiz. No HTML.
 
-**Diagrams (SVG).** Trees, linked lists, memory boxes, circuits, state machines: write the SVG in a
-```` ```svg ```` block, or put an `.svg` file in `assets/` and show it like any image.
+**Diagrams (SVG).** A diagram is an SVG picture, like a tree, a linked list, memory boxes, a
+circuit or a state machine. Write the SVG in a ```` ```svg ```` block, or put an `.svg` file in `assets/` and
+show it like any image.
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 60" width="160" height="60">
@@ -238,9 +240,9 @@ Links show as their text only, so nothing on the page leads out of the quiz. No 
 </svg>
 ```
 
-- Diagrams follow the student's light or dark theme. These colors are swapped for their dark-mode
-  partner exactly, and black and white swap too (black for ink, white for paper). Any other color is
-  adjusted automatically for dark mode, keeping its hue, so use these when the exact shade matters.
+- Diagrams follow the student's light or dark theme. These colors are swapped exactly for their
+  dark-mode partner. Black and white swap too (black for ink, white for paper). Any other color is
+  adjusted for dark mode, keeping its hue. So use these when the exact shade matters.
 
   | Color | Use it for | Light | Dark |
   | --- | --- | --- | --- |
@@ -260,7 +262,7 @@ Links show as their text only, so nothing on the page leads out of the quiz. No 
   | pink | highlighted fill | `#ffd6e8` | `#47162f` |
   | light purple | highlighted fill | `#ebe5ff` | `#32245a` |
 
-- Give it a `<title>`: screen readers read it, so say what the diagram shows.
+- Give it a `<title>`. Screen readers read it, so say what the diagram shows.
 - Set a `viewBox` and a `width`, so it keeps its size on big screens and shrinks on phones.
 - A diagram is shown as a picture: no `<script>`, event handlers (`onclick`), `<foreignObject>`,
   DOCTYPE, or links to anything outside it (`href="#id"` inside it is fine). Up to 300 KB.
@@ -278,8 +280,8 @@ block, a table or a list.
 
 - `choices`: 2 to 8 strings.
 - `answer` counts from 0: one index for `single`, a list of indexes for `multi` (`[0, 2]`).
-- `multi` is all or nothing (every correct choice and no wrong ones), unless it has `"partialCredit": true`:
-  then each right pick earns `points / number of correct choices` and each wrong pick takes that back,
+- `multi` is all or nothing (every correct choice and no wrong ones), unless it has `"partialCredit": true`.
+  Then each right pick earns `points / number of correct choices`, and each wrong pick takes that back,
   never below 0. Students see "partial credit" next to the points.
 - `"shuffleChoices": false` keeps this question's choices in order, for "I only", "I and II", … answers.
 
@@ -325,7 +327,7 @@ Students type math in a math box (fractions, powers, roots), with buttons for th
   "window": [-10, 10, -10, 10] }
 ```
 
-Students draw on a grid: they add a point, line, parabola, absolute value, exponential or circle and
+Students draw on a grid. They add a point, line, parabola, absolute value, exponential or circle and
 drag its handles, which snap to the grid. Inequalities are drawn with a shaded side.
 
 - `answer`: what to draw, or a list of things. Each is one of:
@@ -337,18 +339,18 @@ drag its handles, which snap to the grid. Inequalities are drawn with a shaded s
   - a circle: `x^2 + y^2 = 16`, `(x - 1)^2 + (y + 2)^2 = 9`
   - any of those as an inequality (`y >= |x - 1| - 2`, `y < 2x + 1`): students shade the side, and a
     dashed edge means `<` or `>`
-  Other curves (`y = x^3`, `y = sin(x)`) can't be drawn: put them in the prompt as a graph to read.
+  Other curves (`y = x^3`, `y = sin(x)`) can't be drawn. Put them in the prompt as a graph to read.
 - `window`: `[xmin, xmax, ymin, ymax]`, `[-10, 10, -10, 10]` if left out. `step`: the grid, `1` if
   left out. Pick them so the answer's points (vertex, intercepts) sit on the grid inside the window,
   with 4 to 100 steps across and high.
 - With several things to draw (a system of equations and where they meet), `"partialCredit": true`
   gives credit for each one drawn right. Otherwise it's all or nothing.
-- `tools` lists the shapes students can add: what the answer needs, unless you add more
+- `tools` lists the shapes students can add. Left out, it's what the answer needs. List more
   (`["point", "line", "parabola"]`) so the kind of graph isn't given away. It has to include what the
   answer needs. Kinds: `point`, `line`, `parabola`, `abs`, `exp`, `circle`.
 
-**A graph in a prompt.** Any prompt can show a graph to read, in a block labeled ```` ```graph ````:
-equations and points, one a line, with an optional `window:` and `step:`. Unlike an answer, it can
+**A graph in a prompt.** Any prompt can show a graph to read, in a block labeled ```` ```graph ````.
+It holds equations and points, one per line, with an optional `window:` and `step:`. Unlike an answer, it can
 draw any curve. A graph question whose prompt ends in a graph shows it beside the grid.
 
 ````
@@ -415,16 +417,16 @@ window: -6, 6, -6, 6
 - Each blank is worth the same.
 - **Graded by running instead:** add the fields of a code question (`signature` or `class`, and
   `tests`, as described under code). The code with the student's blanks filled in is then run
-  against the tests, so any blanks that make it work earn credit, not just the ones in `answer`.
+  against the tests. Any blanks that make it work earn credit, not only the ones in `answer`.
   - Students get Run examples for the sample tests.
   - The `answer` blanks are the reference solution.
   - The code must be the whole `Solution` class (or the class from `class`).
 
 ## AP CSP pseudocode
 
-The AP Computer Science Principles exam's pseudocode: `"language": "pseudocode"` on the quiz or an
-output, trace or fill question, or a block labeled ```` ```pseudocode ````. Students read it; they
-never write it (no code questions).
+This is the AP Computer Science Principles exam's pseudocode. Use it with `"language": "pseudocode"`
+on the quiz or on an output, trace or fill question, or in a block labeled ```` ```pseudocode ````.
+Students read it. They never write it (no code questions).
 
 ```pseudocode
 PROCEDURE countAbove(scores, cutoff)
@@ -446,7 +448,7 @@ PROCEDURE countAbove(scores, cutoff)
   `REPEAT UNTIL (c) { }`, `FOR EACH x IN list { }`, lists from index 1 (`[1, 2]`, `list[i]`,
   `INSERT(list, i, x)`, `APPEND(list, x)`, `REMOVE(list, i)`, `LENGTH(list)`),
   `PROCEDURE name(a, b) { RETURN(x) }`, and the robot's `MOVE_FORWARD()`, `ROTATE_LEFT()`,
-  `ROTATE_RIGHT()`, `CAN_MOVE(direction)`. Type `<-`, `!=`, `<=`, `>=` if easier: students see
+  `ROTATE_RIGHT()`, `CAN_MOVE(direction)`. Type `<-`, `!=`, `<=`, `>=` if easier. Students see
   `←`, `≠`, `≤`, `≥`.
 - Students can switch any block between text and the sheet's block form. ```` ```pseudocode blocks ````
   starts as blocks. To show it only one way, with no switch, label it ```` ```pseudocode text-only ```` or
@@ -454,7 +456,7 @@ PROCEDURE countAbove(scores, cutoff)
   block that doesn't say (output and trace questions' code included).
 - `Line 1:` before lines and blanks like `<MISSING CODE>` show as written (they can't run).
 - **Output and trace questions run on the server** (no code runner needed). Leave out the `answer`
-  (output) or the `rows` (trace) and saving fills them in; ones you write have to match. Errors say
+  (output) or the `rows` (trace) and saving fills them in. Ones you write have to match. Errors say
   which line.
   - A trace table gets a row at the end of each pass through the first loop. Columns are variables,
     or reads like `nums[2]` and `LENGTH(nums)`. `"traceLine": 8`: a row each time line 8 has run
@@ -462,9 +464,9 @@ PROCEDURE countAbove(scores, cutoff)
   - `"input": [4, "Ann"]`: what `INPUT()` returns, in order. Say it in the prompt too.
   - No `RANDOM` or robot in them: there's no one answer. Show the robot's grid as an image and ask
     a choice question.
-- It runs as the sheet says: `a ← b` copies a list; `17 / 5` is `3.4`; `MOD` takes whole numbers
-  `a ≥ 0` and `b > 0`; `+` adds numbers only (no joining text); an index below 1 or past the end
-  stops the program, in `INSERT` too; `DISPLAY` puts a space after each value, so output is one line
+- It runs as the sheet says. `a ← b` copies a list. `17 / 5` is `3.4`. `MOD` takes whole numbers
+  `a ≥ 0` and `b > 0`. `+` adds numbers only (no joining text). An index below 1 or past the end
+  stops the program, in `INSERT` too. `DISPLAY` puts a space after each value, so output is one line
   (`1 2 3`). A list passed to a procedure is the caller's list, and a procedure can use and change
   the program's variables.
 
@@ -494,7 +496,7 @@ Grading uses the hidden tests, which students never see.
 | `reference` | none | `{ "java": "...", "python": "..." }` correct solutions. Strongly recommended |
 | `rubric` | none | `[{ "id", "text", "points", "require", "forbid" }]` points for things tests can't see. See [Rubric checks](#rubric-checks) |
 | `ban` | none | Methods students may not use: `["Arrays.sort", "Collections.sort", "stream"]`, or `{ "java": [...], "cpp": [...] }`. Code that uses one scores 0 on the question. See [Banned methods](#banned-methods) |
-| `noRun` | `false` | `true`: written without running, like on paper. No **Run examples**; grading still runs the tests |
+| `noRun` | `false` | `true`: written without running, like on paper. No **Run examples**. Grading still runs the tests |
 | `compare` | `"ordered"` | `"unordered"`: array/list results can come back in any order |
 | `starter` | `"stubs"` | `"stubs"` (generated signatures), `"empty"` (class mode: bare class), or `{ "java": "...", "python": "..." }` |
 | `types` | none | Classes for parameters and results: `{ "Point": { "x": "int", "y": "int" } }`. See [Classes](#classes) |
@@ -525,7 +527,7 @@ and values, in any order. Doubles match within a relative 1e-6. For your own cla
 parameters and results (a `Point`, a linked list's `Node`), see [Classes](#classes) below.
 
 Class methods can also return `void`. A class can have overloads (two methods with one name and
-different parameters) when its languages are only Java, C++ and C#, since the others have no
+different parameters) when its languages are only Java, C++ and C#. The others have no
 overloading. A test step calls the first one listed whose parameters fit its arguments. Names
 can't be keywords in any of the question's languages.
 
@@ -534,8 +536,8 @@ In the quiz maker, write map values like Python: `{"a": 1}` or `{3: "c"}`.
 ### Classes
 
 `"types"` declares classes the question uses, field by field. BrowserQuiz writes them in each of
-the question's languages, and students see them above the examples as given code: theirs to use,
-not to write.
+the question's languages. Students see them above the examples as given code, to use but not to
+write.
 
 ```json
 "types": {
@@ -552,11 +554,11 @@ not to write.
   none, getters (`getX()`, `isActive()` for a boolean) and `toString`. **Python** gets the same
   fields, each with a default, so `Node(3)` works. **JavaScript and TypeScript** get a class whose
   constructor takes every field, each with a default. **C++** gets a struct with a constructor
-  taking every field and one taking none; an object is a pointer (`Node*`, `nullptr` for none).
-  **C** gets a `typedef struct`, objects are pointers (`Node*`, `NULL`), and its fields can only be
+  taking every field and one taking none. An object is a pointer (`Node*`, `nullptr` for none).
+  **C** gets a `typedef struct`, and objects are pointers (`Node*`, `NULL`). Its fields can only be
   numbers, booleans, chars, strings and other classes. **Go** gets a struct with the same field
-  names; an object is a pointer (`*Node`, `nil`). **Rust** gets a `pub struct` with `pub` fields and
-  `new` taking every field; an object is `Option<Box<Node>>` (`None` for none), like LeetCode's
+  names. An object is a pointer (`*Node`, `nil`). **Rust** gets a `pub struct` with `pub` fields and
+  `new` taking every field. An object is `Option<Box<Node>>` (`None` for none), like LeetCode's
   `ListNode`. **C#** gets public fields and the two constructors, like Java.
 - In tests, an object is a JSON object of its fields: `{ "x": 1, "y": 2 }`. Fields holding objects,
   arrays, lists or strings can be left out, and are then `null`:
@@ -582,7 +584,7 @@ not to write.
   (and `int** returnColumnSizes` for 2D). Arguments are on the heap, so code can change or free
   them. Returning `NULL` with `*returnSize` 0 counts as an empty array.
 - **Method mode, Go:** a function, `func <name>(<params>) <returns> { ... }`. The `package main`
-  line is optional; imports are theirs to add (Go refuses unused ones). A `nil` slice or map counts
+  line is optional. Students add their own imports (Go refuses unused ones). A `nil` slice or map counts
   as an empty one.
 - **Method mode, Rust:** `impl Solution { pub fn <name>(<params>) -> <returns> { ... } }`, like
   LeetCode. The usual collections (`HashMap`, `HashSet`, `VecDeque`, ...) are already in scope.
@@ -593,35 +595,36 @@ not to write.
   methods on `*<Name>`. Rust: a struct with `fn new(...) -> Self` and methods. Not in C.
 
 Java gets `java.util.*`, `java.util.function.*` and `java.util.stream.*` imported automatically.
-C++ gets the usual standard headers and `using namespace std`; C gets `stdio.h`, `stdlib.h`,
+C++ gets the usual standard headers and `using namespace std`. C gets `stdio.h`, `stdlib.h`,
 `string.h`, `stdbool.h`, `math.h`, `limits.h`, `ctype.h` and `stdint.h`.
 
 ### Languages
 
 Java and Python can do everything here. The others:
 
-- **JavaScript** runs on Node 22. **TypeScript** too, with its types taken out first: it runs,
+- **JavaScript** runs on Node 22. **TypeScript** too, with its types taken out first. It runs,
   but type errors aren't reported (there's no `tsc`).
 - **C++** (g++, C++17) and **C** (gcc, C17) compile with `-O2`, **Go** with its standard compiler,
-  and **Rust** (2021 edition) with `rustc`. **C#** compiles with .NET 10's
-  compiler (latest C#). Each test runs in its own process, so a crash fails only
-  that test, with a plain message (segmentation fault, a panic and its line, stack overflow). In C++
+  and **Rust** (2021 edition) with `rustc`. **C#** compiles with .NET 10's compiler (latest C#).
+  Each test runs in its own process, so a crash fails only that test, with a plain message (segmentation fault, a panic and its line, stack overflow). In C++
   an index out of range on a `vector` stops the program instead of reading garbage.
 - Speed tests only run in Java, Python, JavaScript and TypeScript (an optimizing compiler times badly,
   and the others can reach into whatever times them).
 - C has no maps, no class questions, and keeps 2D arrays to numbers, booleans and chars.
 - In C, C++ and Go a `char` is one byte, so test values have to be plain ASCII. C++ and Rust have
-  no `null` string, array or map (only an object can be `None`), and Go no `null` string,
-  so tests can't use one (or leave out such a field of an object).
+  no `null` string, array or map (only an object can be `None`). Go has no `null` string. So tests
+  can't use one (or leave out such a field of an object).
 - A C# stack overflow stops the run, so the examples after it say so too.
 
-The upload check says which of these a question runs into. With `"languages": "any"` it doesn't: the
-languages that can't run the question are left out (a map leaves out C, a speed test leaves the languages that have one and a reference). References are
-optional per language there; tests' expected values come from the ones you give.
+The upload check says which of these a question runs into. With `"languages": "any"` it doesn't.
+Instead, the languages that can't run the question are left out. A map leaves out C. A speed test
+keeps only the languages that run speed tests and have a reference. References are optional per
+language there. Tests' expected values come from the ones you give.
 
 ### Test cases
 
-Method mode. `expected` can be left out when there's a reference: it's filled in at upload.
+A method mode test gives the `args` and the `expected` result. `expected` can be left out when
+there's a reference. It's filled in at upload.
 
 ```json
 { "args": ["hello"], "expected": 2 }
@@ -648,8 +651,8 @@ A test can appear in both `sample` and `hidden`.
 
 ### Speed tests (O(log n), O(n), ...)
 
-To require an efficient solution, add a speed test: a big input, called many times, that a
-slow solution can't finish in time. Method mode only.
+A speed test is a big input, called many times, that a slow solution can't finish in time. Add one
+to require an efficient solution. Method mode only.
 
 ```json
 { "args": [{ "range": [0, 2000000, 2] }, 1999998], "speed": true, "calls": 1000, "weight": 2 }
@@ -658,9 +661,9 @@ slow solution can't finish in time. Method mode only.
 - `{ "range": [start, stop, step] }` makes a big `int[]`, `long[]` or `list<int>` when the test
   runs: `start`, `start + step`, ... up to (not including) `stop`, like Python's `range`. `step`
   defaults to 1. At most 10,000,000 numbers. Keep Python questions to 1,000,000 or less.
-- `"speed": true` times the calls and writing out what they return, not making the input. `calls`
-  (default 1, at most 100,000) calls the method that many times with the same arguments.
-- At upload, the reference solution runs the test and students get 10 times its time in
+- `"speed": true` times the calls and writing out what they return. Making the input isn't timed.
+  `calls` (default 1, at most 100,000) calls the method that many times with the same arguments.
+- At upload, the reference solution runs the test. Students get 10 times its time in
   their language, never less than 100 ms. Correct but slower code fails that test with
   "Too slow". Speed tests need a reference solution in every allowed language.
 - Pick sizes where the slow way takes seconds and the fast way milliseconds. For O(log n) vs
@@ -676,28 +679,28 @@ slow solution can't finish in time. Method mode only.
 ### How code questions are scored
 
 The code part is worth `points` minus the rubric points. Students earn the share of hidden
-test weight they pass. Rubric items with a check (below) grade themselves; the teacher ticks
+test weight they pass. Rubric items with a check (below) grade themselves. The teacher ticks
 the rest in the dashboard. Rubric points can't total more than `points`. A rubric worth all of
-them makes the tests worth nothing: the teacher grades the question, and the tests are there to
-run on the Grade page. The quiz maker's **Graded by** (Tests, Tests and me, Me) sets this up.
+them makes the tests worth nothing. Then the teacher grades the question, and the tests are there
+to run on the Grade page. The quiz maker's **Graded by** (Tests, Tests and me, Me) sets this up.
 
 Code that doesn't compile, crashes on every hidden test, or fails a sample test (one students can
 run with **Run examples**) goes to the teacher whatever the rubric says, so they can give partial
 credit. With no sample tests, code that fails every hidden test does. Code that passes the samples
 but misses some hidden tests is graded by the tests. In corrections, an answer left as it was in
 the quiz keeps the quiz's points and doesn't go to the teacher. On the Grade page, **Run tests**
-runs a student's code against every test, hidden ones too; **Edit a copy** runs a fixed copy
-without saving it; and **Try it** calls a method with values the teacher types, beside what the
+runs a student's code against every test, hidden ones too. **Edit a copy** runs a fixed copy
+without saving it. **Try it** calls a method with values the teacher types, beside what the
 solution returns.
 
 ### Banned methods
 
-`"ban"` lists what a code question doesn't allow. Students see the list on the question, **Run
-examples** tells them if their code uses one, and code that does scores 0 on the question (the
+`"ban"` lists what a code question doesn't allow. Students see the list on the question, and **Run
+examples** tells them if their code uses one. Code that does scores 0 on the question (the
 teacher can still adjust points).
 
-- `"Class.method"`: that method of that class, like `"Arrays.sort"`, `"Math.max"` or `"math.sqrt"`;
-  in JavaScript `"Array.sort"` or `"Math.max"`, in C++ `"std::sort"` or `"vector::push_back"`, in Go
+- `"Class.method"`: that method of that class, like `"Arrays.sort"`, `"Math.max"` or `"math.sqrt"`.
+  In JavaScript `"Array.sort"` or `"Math.max"`, in C++ `"std::sort"` or `"vector::push_back"`, in Go
   `"sort.Ints"` or `"strings.Contains"`, in C# `"Array.Sort"` or `"Enumerable.OrderBy"`, in Rust
   `"Vec.sort"`, `"Iterator.max"` or `"cmp.max"`
 - `"method"`: a method or function of that name on anything, like `"sort"`, `"stream"`, `"sorted"`, `"qsort"`
@@ -709,22 +712,27 @@ One list counts for every language the question has, so plain names (`["sort"]`)
 language, give the ban per language: `{ "java": ["Arrays.sort"], "cpp": ["sort"], "go": ["sort"] }`.
 In Go and C# names match whatever their case (`"sort"` is also `Sort`).
 
-The check reads what the compiler made of the code, not the text, before any student code runs: for
-Java, the compiled classes; for Python, Python's own parser and symbol table; for C, the library
-functions the student's compiled file calls; for C++, what each of the student's compiled functions
-calls in the library; for Go, Go's own type checker; for C#, the compiled code's references; for
-Rust, the compiler's MIR, where every call is written out as what it resolved to. So
-comments, strings, spacing, unicode escapes, look-alike letters, full names (`java.util.Arrays.sort`),
+The check reads what the compiler made of the code, not the text, before any student code runs:
+
+- Java: the compiled classes
+- Python: Python's own parser and symbol table
+- C: the library functions the student's compiled file calls
+- C++: what each of the student's compiled functions calls in the library
+- Go: Go's own type checker
+- C#: the compiled code's references
+- Rust: the compiler's MIR, where every call is written out as what it resolved to
+
+So comments, strings, spacing, unicode escapes, look-alike letters, full names (`java.util.Arrays.sort`),
 static imports, macros, `using` declarations, method references, function pointers, lambdas,
-generics, aliases (`s = sorted`, `import math as m`, `import s "sort"`) and f-strings are all covered,
-and the student's own methods and variables (their own `max`, `self.count`) are theirs to use. In C and
-C++ that covers calling a library function in any normal way; code that works out a function's address
+generics, aliases (`s = sorted`, `import math as m`, `import s "sort"`) and f-strings are all covered.
+The student's own methods and variables (their own `max`, `self.count`) are theirs to use. In C and
+C++ that covers calling a library function in any normal way. Code that works out a function's address
 from another one's gets past it.
 
-JavaScript and TypeScript can't be read that way (`a["so" + "rt"]()` is a sort), so there the banned
-builtins are tripwires instead: before the student's code loads, every library function of that name
+JavaScript and TypeScript can't be read that way (`a["so" + "rt"]()` is a sort). There the banned
+builtins are tripwires instead. Before the student's code loads, every library function of that name
 (`Array.prototype.sort`, typed arrays' `sort`, ...) is swapped for one that does the same and notes the
-call. However the name was written, a call counts, but only one that happens while the tests run (code
+call. A call counts however the name was written, but only if it happens while the tests run (code
 that never runs earns nothing either). A JavaScript entry has to be in its library, so the upload
 refuses a typo like `"Sort"`.
 
@@ -750,28 +758,34 @@ A few entries also cover close relatives:
 | `"Vec.sort"` (Rust) | the slice's sorts (a `Vec` sorts as a slice) |
 | `"max"` (Rust) | `max_by`, `max_by_key` |
 
-A question with any ban also bans the ways around one: reflection in Java; `eval`, `exec`,
-`getattr`, `setattr`, `__import__`, `importlib`, `pickle` and friends in Python; `dlsym` and friends in C
-and C++, gcc's own name for a banned function (`__builtin_abs`), inline `asm`, and in C++ adding to
-`namespace std`, `#line` and `#include` of anything but a standard header; `vm`, workers,
-`child_process`, the inspector and `process.binding` in JavaScript (each would give the code a fresh set
-of builtins); `reflect`, `unsafe`, templates and `go:linkname` in Go; reflection, `dynamic`, expression
-trees, `DllImport` and making a class from its name (`Activator`, `AppDomain`) in C#; `unsafe`,
-`include!`, `#[path]`, a module from another file, and a function, constant, static or macro named like a
-type (`fn Ord`) in Rust. In every language it also bans starting another program, whose code isn't
+A question with any ban also bans the ways around one:
+
+- Java: reflection
+- Python: `eval`, `exec`, `getattr`, `setattr`, `__import__`, `importlib`, `pickle` and friends
+- C and C++: `dlsym` and friends, gcc's own name for a banned function (`__builtin_abs`) and inline
+  `asm`. In C++ also adding to `namespace std`, `#line` and `#include` of anything but a standard header
+- JavaScript: `vm`, workers, `child_process`, the inspector and `process.binding` (each would give the
+  code a fresh set of builtins)
+- Go: `reflect`, `unsafe`, templates and `go:linkname`
+- C#: reflection, `dynamic`, expression trees, `DllImport` and making a class from its name
+  (`Activator`, `AppDomain`)
+- Rust: `unsafe`, `include!`, `#[path]`, a module from another file, and a function, constant, static
+  or macro named like a type (`fn Ord`)
+
+In every language it also bans starting another program, whose code isn't
 checked (`ProcessBuilder`, `subprocess`, `webbrowser`, `child_process`, `fork`, `exec` and
 `posix_spawn`, `os/exec`, `Process.Start`, `std::process::Command`). In Python, a class pattern that
-matches by position (`case Point(x, y)`, except `case int(x)` and the like) counts too: it reads the
-attributes `__match_args__` names. In C, C++, C#, JavaScript and
-TypeScript, `support` code counts as the student's, so keep banned names out of it. The reference solutions must keep to the bans, or the upload is refused.
-In C and C++, a question with bans doesn't allow `#define` or `#undef` in answers: a macro could carry a
-banned call into the code that tests theirs.
+matches by position (`case Point(x, y)`, except `case int(x)` and the like) counts too. It reads the
+attributes `__match_args__` names. In C, C++, C#, JavaScript and TypeScript, `support` code counts as
+the student's, so keep banned names out of it. The reference solutions must keep to the bans, or the
+upload is refused. In C and C++, a question with bans doesn't allow `#define` or `#undef` in answers.
+A macro could carry a banned call into the code that tests theirs.
 
 Other library routes to the same answer aren't caught unless you list them. For a sorting
 question, also think about `"PriorityQueue"`, `"TreeSet"`, `"TreeMap"` (`"set"`, `"map"`,
-`"priority_queue"` in C++, `"SortedSet"` in C#; in JavaScript an object's integer keys come out in
-order); for a max, `"Collections.max"` is caught by `"max"`
-but `summaryStatistics` isn't; for a square root, `"Math.pow"`.
+`"priority_queue"` in C++, `"SortedSet"` in C#). In JavaScript an object's integer keys come out in
+order. For a max, `"Collections.max"` is caught by `"max"` but `summaryStatistics` isn't. For a
+square root, think about `"Math.pow"`.
 
 For a point off instead of a zero, use a rubric item with `"forbid"` (below).
 
