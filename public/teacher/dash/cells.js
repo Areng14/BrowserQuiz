@@ -2,7 +2,7 @@
 // corrections, and the clocks that tick between polls.
 
 import { dash } from './state.js';
-import { ICONS, LABEL, h, icon, mmss, plural, post, root, tip } from './core.js';
+import { ICONS, LABEL, ask, h, icon, mmss, plural, post, root, tip } from './core.js';
 import { admitChecked, checkWhy } from './ai.js';
 import { showRun } from './run.js';
 
@@ -131,7 +131,14 @@ function scoresDialog(runId, run, { release = true, done } = {}) {
     ok.disabled = true;
     try {
       if (withCorr) {
-        const r = await post(`/api/t/runs/${exam}/corrections`, { earnBack: pct / 100, why: why.checked });
+        const start = (anyway) => post(`/api/t/runs/${exam}/corrections`, { earnBack: pct / 100, why: why.checked, anyway });
+        let r;
+        try { r = await start(false); } catch (e) {
+          // a make-up of this quiz is open: corrections show the answers once turned in
+          if (e.code !== 'other_open') throw e;
+          if (!(await ask.confirm({ title: 'Start corrections anyway?', text: 'Someone else is taking this quiz right now, and students who turn in their corrections see the answers.', ok: 'Start corrections' }))) { ok.disabled = false; return; }
+          r = await start(true);
+        }
         dlg.close();
         showRun(r.id, true); // the exam's page is theirs now (flow.js pageFor)
       } else {

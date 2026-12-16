@@ -177,7 +177,14 @@ function giveTab(data, me) {
     startBtn.disabled = true;
     try {
       const l = lock.read();
-      const r = await post('/api/t/runs', { quizId: quizSel.value, rosterId: rosterSel.value, ipLock: l.ipLock, practice: l.mode === 'practice', seb: l.mode === 'seb', sebKey: l.sebKey || null, sebMute: l.sebMute, endAt });
+      const give = (anyway) => post('/api/t/runs', { quizId: quizSel.value, rosterId: rosterSel.value, ipLock: l.ipLock, practice: l.mode === 'practice', seb: l.mode === 'seb', sebKey: l.sebKey || null, sebMute: l.sebMute, endAt, anyway });
+      let r;
+      try { r = await give(false); } catch (e) {
+        // a make-up while classmates do corrections, which show the answers once turned in
+        if (e.code !== 'corrections_open') throw e;
+        if (!(await ask.confirm({ title: 'Give it while corrections are open?', text: 'Students who turn in their corrections see the answers, so keep them away from anyone taking it.', ok: 'Give it anyway' }))) { startBtn.disabled = false; return; }
+        r = await give(true);
+      }
       showRun(r.id);
     } catch (e) { startMsg.textContent = e.message; startBtn.disabled = false; }
   });

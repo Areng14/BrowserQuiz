@@ -33,9 +33,10 @@ module.exports = function runRoutes(r) {
     const body = await readJson(req, 4096);
     if (!q('SELECT 1 FROM quizzes WHERE id = ? AND owner_id = ? AND archived = 0').get(String(body.quizId || ''), me.id)) throw new HttpError(400, 'bad_quiz', "That quiz isn't here any more. Reload the page.");
     if (!q('SELECT 1 FROM rosters WHERE id = ? AND owner_id = ? AND archived = 0').get(String(body.rosterId || ''), me.id)) throw new HttpError(400, 'bad_roster', "That class isn't here any more. Reload the page.");
-    // corrections show the right answers when turned in: no exam of the same quiz while they're open
-    if (!body.practice && q("SELECT 1 FROM runs WHERE quiz_id = ? AND owner_id = ? AND corrects IS NOT NULL AND status = 'open'").get(String(body.quizId), me.id)) {
-      throw new HttpError(409, 'corrections_open', 'Corrections for this quiz are open. Close them first.');
+    // corrections show the right answers when turned in: an exam of the same quiz while they're open (a make-up
+    // for students who missed it) only once the teacher says so
+    if (!body.practice && !body.anyway && q("SELECT 1 FROM runs WHERE quiz_id = ? AND owner_id = ? AND corrects IS NOT NULL AND status = 'open'").get(String(body.quizId), me.id)) {
+      throw new HttpError(409, 'corrections_open', 'Corrections for this quiz are open.');
     }
     // Safe Exam Browser: settings BrowserQuiz makes (seb), or the Config Key of the teacher's own .seb
     // file from SEB Config Tool (sebKey, 64 hex digits).
@@ -233,11 +234,11 @@ module.exports = function runRoutes(r) {
     if (exam.mode === 'practice' || exam.corrects) throw new HttpError(400, 'not_an_exam', 'Corrections are for a quiz given as an exam.');
     // students doing corrections see the right answers afterwards: never while anyone can still take the exam
     if (exam.status === 'open') throw new HttpError(409, 'quiz_open', 'Close the quiz first.');
-    // nor while another class (or a make-up) is taking the same quiz as an exam
-    if (q("SELECT 1 FROM runs WHERE quiz_id = ? AND owner_id = ? AND status = 'open' AND mode != 'practice' AND corrects IS NULL").get(exam.quiz_id, me.id)) {
-      throw new HttpError(409, 'quiz_open', 'Another class is taking this quiz. Close it first: corrections show the answers.');
-    }
     const body = await readJson(req, 4096);
+    // while another class (or a make-up) is taking the same quiz as an exam: only once the teacher says so
+    if (!body.anyway && q("SELECT 1 FROM runs WHERE quiz_id = ? AND owner_id = ? AND status = 'open' AND mode != 'practice' AND corrects IS NULL").get(exam.quiz_id, me.id)) {
+      throw new HttpError(409, 'other_open', 'Someone else is taking this quiz right now.');
+    }
     // the share of lost points a fixed answer earns back, 0 to 1, in whole percents
     const eb = Number(body.earnBack);
     if (body.earnBack != null && body.earnBack !== '' && !(Number.isFinite(eb) && eb >= 0 && eb <= 1)) throw new HttpError(400, 'bad_earn_back', 'Earn back is a percentage from 0 to 100.');
@@ -277,6 +278,10 @@ module.exports = function runRoutes(r) {
       tx(() => {
         // a network lock holds the class's network addresses, in the clear: it goes with the quiz closing
         q("UPDATE runs SET status = 'closed', closed_at = ?, paused_at = NULL, ip_lock = NULL, lock_host = NULL WHERE id = ?").run(Date.now(), run.id);
+        // a make-up given while its corrections were open had a code of its own: the exam takes back the class's,
+        // which students see their scores with
+        const corr = !run.corrects && q('SELECT code FROM runs WHERE corrects = ? AND owner_id = ? ORDER BY created_at DESC').get(run.id, me.id);
+        if (corr && corr.code !== run.code) q('UPDATE runs SET code = ? WHERE id = ?').run(corr.code, run.id);
         for (const row of q("SELECT id FROM attempts WHERE run_id = ? AND archived = 0 AND status = 'active'").all(run.id)) {
           const a = store.getAttempt(row.id);
           submit(a, quiz, null, 'quiz closed');
@@ -285,14 +290,15 @@ module.exports = function runRoutes(r) {
         }
       });
     } else if (p.action === 'open') {
-      // An exam and its corrections share a join code, so only one of them is open at a time. A reopened exam
-      // is for whoever didn't take it (a make-up): everyone else has turned it in, and Let back in skips
-      // anyone who did corrections (teacher/attempts.js).
-      if (q("SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ? AND status = 'open'").get(run.id, me.id)) throw new HttpError(409, 'corrections_open', 'Close the corrections first.');
+      // A reopened exam is for whoever didn't take it (a make-up): everyone else has turned it in, and Let back
+      // in skips anyone who did corrections (teacher/attempts.js). It can run while its corrections are open: they
+      // keep the class's code and the make-up gets a new one (below), until it closes.
       if (run.corrects && q("SELECT 1 FROM runs WHERE id = ? AND owner_id = ? AND status = 'open'").get(run.corrects, me.id)) throw new HttpError(409, 'quiz_open', 'Close the quiz first.');
+      const corrOpen = !run.corrects && q("SELECT 1 FROM runs WHERE corrects = ? AND owner_id = ? AND status = 'open'").get(run.id, me.id);
       // its code is free again once it closes (codes are unique among open runs): one that's taken gets a new one
       const taken = q("SELECT 1 FROM runs WHERE code = ? AND status = 'open' AND id != ?").get(run.code, run.id);
-      q("UPDATE runs SET status = 'open', closed_at = NULL, released = 0, code = ? WHERE id = ?").run(taken ? newJoinCode() : run.code, run.id);
+      // open corrections show the scores as students go (student.js runInfo): they stay released
+      q("UPDATE runs SET status = 'open', closed_at = NULL, released = ?, code = ? WHERE id = ?").run(corrOpen ? run.released : 0, taken ? newJoinCode() : run.code, run.id);
       // corrections again: with the scores, as when they began
       if (run.corrects) q('UPDATE runs SET released = CASE WHEN released > 1 THEN released ELSE ? END WHERE id = ? AND owner_id = ?').run(Date.now(), run.corrects, me.id);
     } else if (p.action === 'release' || p.action === 'hide') {

@@ -101,7 +101,9 @@ async function showRun(runId, replace) {
   }
   // Reopen the exam, e.g. for someone who missed it. After corrections or released scores, asks first.
   async function reopenQuiz(f) {
-    const said = [f.had ? 'Students who did corrections have seen what they got wrong.' : '', f.released ? 'Scores are hidden until you release them again.' : ''].filter(Boolean).join(' ');
+    // while corrections are open, they keep this code and the quiz gets its own until it closes (teacher/runs.js)
+    const corrOpen = f.corr && f.corr.status === 'open';
+    const said = [f.had ? 'Students who did corrections have seen what they got wrong.' : '', corrOpen ? 'It gets a new code while corrections are open.' : f.released ? 'Scores are hidden until you release them again.' : ''].filter(Boolean).join(' ');
     if (said && !(await ask.confirm({ title: 'Reopen the quiz?', text: said, ok: 'Reopen quiz' }))) return;
     act(`/api/t/runs/${f.exam}/open`);
   }
@@ -678,8 +680,8 @@ async function showRun(runId, replace) {
         ph === 5 && !f.corr ? { text: 'Start corrections', tip: CORR_TIP, onclick: () => scoresDialog(runId, lastRun, { release: false }) } : null,
         // corrections open: their scores show as they go; hiding them is rare, so it waits here
         ph === 3 && f.released ? { text: 'Hide scores', onclick: () => releaseScores(lastRun) } : null,
-        // a make-up for whoever missed it: only while the corrections are closed (they share the code)
-        f.quiz === 'closed' && (!f.corr || f.corr.status === 'closed') ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
+        // a make-up for whoever missed it, also while corrections are open (it gets its own code then)
+        f.quiz === 'closed' ? { text: 'Reopen quiz', onclick: () => reopenQuiz(f) } : null,
         lastRun.status === 'closed' && lastRun.corrections && f.quiz !== 'open' ? { text: 'Reopen corrections', onclick: () => reopenCorrections(f) } : null,
         // a wrong answer key: fix it in the quiz (saving asks to update past scores), or grade again as it is
         lastRun.editQuiz ? { text: 'Edit quiz', onclick: () => { location.hash = `#quiz/${encodeURIComponent(lastRun.editQuiz)}`; } } : null,
