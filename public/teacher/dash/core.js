@@ -145,7 +145,7 @@ function pendingCode() { try { return JSON.parse(sessionStorage.getItem(CODE_KEY
 function keepCode(code, again) { try { sessionStorage.setItem(CODE_KEY, JSON.stringify({ code, again: !!again })); } catch (e) { /* shown until they leave the page */ } }
 function forgetCode() { try { sessionStorage.removeItem(CODE_KEY); } catch (e) { /* nothing kept */ } }
 function bar(...left) {
-  return h('header', { class: 't-bar' }, h('span', { class: 'grow' }, ...left), themeButton(), accountMenu());
+  return h('header', { class: 't-bar' }, h('span', { class: 'grow' }, ...left), accountMenu(), themeButton()); // the sidebar's order
 }
 // A new page: the tab title names it, and reading starts at its heading unless the page focused a field.
 function mount(...nodes) {

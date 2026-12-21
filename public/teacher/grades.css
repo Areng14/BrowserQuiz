@@ -2,6 +2,9 @@
    sideways under the pinned Student and Average columns, with a scrollbar of its own so it's plain it does. */
 .gb-head .pick-wrap { flex: 0 1 300px; min-width: 0; }
 .gb-head > .btn { flex: none; }
+/* a page heading's controls are small, as on Quizzes and Classes, so the heading sits where every page's does */
+.gb-head .pick { min-height: 34px; font-size: 14px; }
+@media (pointer: coarse) { .gb-head .pick { min-height: 40px; } }
 
 .gb {
   --name-w: 200px; --avg-w: 110px; --q-w: 132px; --bar: 20px;
@@ -81,7 +84,7 @@
   .gb-head { flex-wrap: wrap; row-gap: 12px; }
   .gb-head > h1 { flex-basis: 100%; }
   .gb-head .pick-wrap { flex: 1 1 auto; }
-  .gb-head .gb-dl { width: 44px; min-width: 44px; height: 44px; padding: 0; }
+  .gb-head .gb-dl { width: 34px; min-width: 34px; padding: 0; } /* square: 40px on touch screens (below) */
   .gb-head .gb-dl > svg { margin: 0; }
   .gb-dl-text { display: none; }
   .gb { --name-w: 124px; --avg-w: 86px; --q-w: 112px; }
@@ -92,3 +95,4 @@
   .gb-table .gb-avg.gb-start { display: table-cell; left: var(--name-w); right: auto; border-left: 0; border-right: 1px solid var(--line); }
 }
 .gb-table .gb-pct { margin-left: 8px; font-weight: 400; color: var(--ink-2); }
+@media (max-width: 600px) and (pointer: coarse) { .gb-head .gb-dl { width: 40px; min-width: 40px; } }

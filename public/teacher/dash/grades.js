@@ -28,7 +28,7 @@ function gradesTab(data) {
   const first = [dash.gradesFor, recall(), newest && newest.rosterId, data.rosters[0].id].find((x) => ids.has(x));
   const items = data.rosters.map((x) => ({ value: x.id, label: x.name, meta: [plural(x.students, 'student')] }));
   const body = h('div', { class: 'gb-body' });
-  const dl = h('button', { class: 'btn t-ib gb-dl', type: 'button', 'aria-label': 'Download grades', disabled: true },
+  const dl = h('button', { class: 'btn small t-ib gb-dl', type: 'button', 'aria-label': 'Download grades', disabled: true },
     icon(ICONS.download, 16), h('span', { class: 'gb-dl-text', text: 'Download grades' }));
   let shown = null; // the class whose grades are on screen
   dl.addEventListener('click', () => {
