@@ -492,7 +492,9 @@ select.input:not([multiple]), select.select {
 .qview.review .nav-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
 .nav-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nav-head h2 { margin: 0; }
-.nav-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
+/* square and as tall as a small button, like the other icon-only buttons; .btn.small's padding would squeeze the icon */
+.btn.nav-close { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; color: var(--ink-2); }
+.btn.nav-close:hover { color: var(--ink); }
 .nav-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-size: 13px; color: var(--ink-2); }
 .nav-legend > span { display: inline-flex; align-items: center; gap: 10px; } /* room for the current ring */
 .sheet-dot.mini { display: inline-block; min-width: 16px; width: 16px; height: 16px; padding: 0; cursor: default; }
