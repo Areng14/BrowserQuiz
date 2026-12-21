@@ -208,6 +208,7 @@ input[type="file"].input { padding: 6px 10px; }
 .t-table .num { text-align: right; }
 .t-link { padding: 0; font: inherit; color: var(--accent); background: none; border: 0; cursor: pointer; text-align: left; }
 .t-link:hover { text-decoration: underline; }
+a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons styled as one (Grade's way back) */
 .t-back { display: inline-flex; align-items: center; gap: 4px; max-width: 100%; overflow-wrap: anywhere; justify-self: start; } /* a long quiz name wraps */
 .t-actions { white-space: nowrap; }
 .t-actions .btn + .btn { margin-left: 6px; }
@@ -231,8 +232,8 @@ input[type="file"].input { padding: 6px 10px; }
 .t-pin-dots { color: var(--ink-2); letter-spacing: 0.1em; }
 /* adding a teacher: apart from the list above it */
 .t-section > .t-add { margin-top: 28px; }
-/* an empty message takes no room (it stays in place for screen readers to announce) */
-.t-section > .t-error:empty { margin-top: -12px; }
+/* an empty message takes no room, not even the grid's gap (it stays in the page for screen readers to announce) */
+.t-section > .t-error:empty { position: absolute; }
 .t-section > .t-paste { margin-top: 16px; }
 .t-line { display: block; } /* one message to a line */
 /* quiz files dragged over the Quizzes tab (dropquiz.js) */
@@ -696,7 +697,7 @@ th.num .t-sort { flex-direction: row-reverse; }
 .t-ai-keyed { display: grid; gap: 10px; }
 .t-set-card .t-ai-ready { margin: 0; }
 /* the admin's Server page (dash/server.js): facts as label and value */
-.t-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px 24px; margin: 0; }
+.t-facts { display: grid; grid-template-columns: minmax(max-content, 112px) minmax(0, 1fr); gap: 10px 24px; margin: 0; } /* one value column for a page's lists */
 .t-facts dt { color: var(--ink-2); }
 .t-facts dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .t-set-note code { padding: 2px 6px; font-size: 14px; white-space: nowrap; background: var(--soft); border-radius: 4px; }

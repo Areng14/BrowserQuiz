@@ -1,7 +1,7 @@
 // Grading by question: one question across every student.
 
 import { dash } from './state.js';
-import { ICONS, api, h, icon, labeled, mount, plural, post, tip } from './core.js';
+import { ICONS, api, h, icon, iconButton, labeled, mount, plural, post, tip } from './core.js';
 import { aiDialog } from './ai.js';
 import { bench } from './bench.js';
 import { typeIn } from './typein.js';
@@ -55,8 +55,8 @@ async function showGrade(runId, qid, opts) {
   const nameOf = (s) => (hidden() ? `Student ${students.indexOf(s) + 1}` : s.name);
   const label = (x) => `Question ${x.n}: ${QTYPE[x.type] || x.type}${x.title ? `, ${x.title}` : ''}${x.toGrade ? ` (${x.toGrade} to grade)` : ''}`;
   const go = (x) => showGrade(runId, x.id);
-  const prevQ = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Previous question', disabled: at === 0, onclick: () => go(qs[at - 1]) }, icon(ICONS.prev, 18));
-  const nextQ = h('button', { class: 'btn icon', type: 'button', 'aria-label': 'Next question', disabled: at === qs.length - 1, onclick: () => go(qs[at + 1]) }, icon(ICONS.next, 18));
+  const prevQ = iconButton(h('button', { class: 'btn', type: 'button', disabled: at === 0, onclick: () => go(qs[at - 1]) }), 'prev', 'Previous question');
+  const nextQ = iconButton(h('button', { class: 'btn', type: 'button', disabled: at === qs.length - 1, onclick: () => go(qs[at + 1]) }), 'next', 'Next question');
   const pickQ = h('select', { class: 'input t-gq-select', 'aria-label': 'Question' }, qs.map((x) => h('option', { value: x.id, text: label(x), selected: x.id === q.id })));
   pickQ.addEventListener('change', () => go(qs.find((x) => x.id === pickQ.value)));
   const done = students.filter(graded).length;
