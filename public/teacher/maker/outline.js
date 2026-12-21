@@ -149,13 +149,10 @@ function renderOutline() {
     ? `${plural(ed.quiz.questions.length, 'question')}, ${each.n} each, ${plural(pts, 'point')}`
     : `${plural(ed.quiz.questions.length, 'question')}, ${plural(pts, 'point')}`;
   ed.settingsBtn.setAttribute('aria-expanded', String(settingsOpen()));
-  ed.undoRow.replaceChildren(...(ed.removed ? [`Deleted question ${ed.removed.at + 1}. `, h('button', { class: 't-link', type: 'button', text: 'Undo', onclick: () => {
+  ed.undoRow.replaceChildren(...(ed.removed ? [`${ed.removed.text} `, h('button', { class: 't-link', type: 'button', text: 'Undo', onclick: () => {
     const r = ed.removed;
     ed.removed = null;
-    for (const d of ed.quiz.sections) if (r.wasStart ? d.at > r.at : d.at >= r.at) d.at++;
-    ed.quiz.questions.splice(Math.min(r.at, ed.quiz.questions.length), 0, r.q);
-    touch();
-    select(ed.quiz.questions.indexOf(r.q));
+    r.undo();
   } })] : []));
 }
 
@@ -252,13 +249,24 @@ function duplicate(i) {
   touch();
   select(i + 1, true);
 }
-function remove(i) {
-  // A section left with no questions goes too; later dividers move up one.
-  if (ed.quiz.sections.some((d) => d.at === i + 1)) ed.quiz.sections = ed.quiz.sections.filter((d) => d.at !== i);
-  const wasStart = ed.quiz.sections.some((d) => d.at === i);
+// Takes question i out. A section left with no questions goes too; later ones move up one. Returns what putBack needs.
+function takeOut(i) {
+  const secs = ed.quiz.sections;
+  const own = secs.find((d) => d.at === i);
+  const only = own && (i + 1 === ed.quiz.questions.length || secs.some((d) => d.at === i + 1)); // the section had only it
+  if (only) ed.quiz.sections = secs.filter((d) => d !== own);
   for (const d of ed.quiz.sections) if (d.at > i) d.at--;
-  ed.removed = { q: ed.quiz.questions.splice(i, 1)[0], at: i, wasStart };
-  ed.quiz.sections = ed.quiz.sections.filter((d) => d.at < ed.quiz.questions.length);
+  return { q: ed.quiz.questions.splice(i, 1)[0], at: i, wasStart: !!own && !only, own: only ? own : null };
+}
+function putBack(r) {
+  for (const d of ed.quiz.sections) if (r.wasStart ? d.at > r.at : d.at >= r.at) d.at++;
+  const at = Math.min(r.at, ed.quiz.questions.length);
+  ed.quiz.questions.splice(at, 0, r.q);
+  if (r.own) { r.own.at = at; ed.quiz.sections.push(r.own); ed.quiz.sections.sort((a, b) => a.at - b.at); }
+}
+function remove(i) {
+  const r = takeOut(i);
+  ed.removed = { text: `Deleted question ${i + 1}.`, undo: () => { putBack(r); touch(); select(ed.quiz.questions.indexOf(r.q)); } };
   touch();
   ed.sel = ed.quiz.questions.length ? Math.min(i, ed.quiz.questions.length - 1) : -1;
   ed.closed = true;
@@ -324,4 +332,4 @@ function afterMove(moved, change) {
   }
 }
 
-export { addQuestion, closeOpen, dropOnBox, duplicate, insertQuestions, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen };
+export { addQuestion, closeOpen, dropOnBox, duplicate, headerFor, insertAt, insertQuestions, moveQuestion, putBack, remove, renderOutline, reveal, rowOf, select, settingsOpen, takeOut };

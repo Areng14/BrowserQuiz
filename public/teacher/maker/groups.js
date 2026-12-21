@@ -499,7 +499,7 @@ function crossEdge(q, from, to) {
 }
 
 export {
-  NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf, makePool,
+  NAME, addCase, addGroupMaterial, breakUp, caseOf, clampPool, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf, makePool,
   emptyMaterials, emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyMaterial, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
   removeEmptyGroup, removeEmptyPool,
   removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,

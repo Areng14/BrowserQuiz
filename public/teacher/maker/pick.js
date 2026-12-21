@@ -2,7 +2,7 @@
 // With a mouse, Ctrl or ⌘ click on a row selects it, Shift click selects everything up to it, and dragging one
 // of them moves them all (outline.js moveQuestion). Escape, or a click anywhere else, lets them go.
 // Make a pool, under the list, works without a keyboard: every row turns into a tick box, and a bar at the
-// bottom of the screen says how many each student gets. Done puts the ticked questions in a new pool (groups.js
+// bottom of the screen says so and asks how many each student gets. Make pool puts the ticked questions in a new pool (groups.js
 // makePool) and the boxes go away. With questions selected it starts with those ticked.
 
 import { ICONS, h, icon, plural } from '../dash/core.js';
@@ -134,13 +134,13 @@ function pickBar() {
   const each = num('Questions each student gets', { id: 'qe-pick-each', min: '1', step: '1' }, (v) => { ed.pick.each = Math.round(v) || null; });
   const pts = num('Points for each question in the pool', { id: 'qe-pick-pts', min: '0.5', step: '0.5' }, (v) => { ed.pick.points = v > 0 ? v : null; });
   const of = h('span', { role: 'status' });
-  const hint = h('span', { class: 'qe-pick-hint', text: 'Tick the questions for the pool' });
+  const title = h('h2', { class: 'qe-pick-title', text: 'New pool: tick the questions to put in it' });
   const eachSet = h('label', { class: 'qe-group-set' }, 'Each student gets', each, of);
   const ptsSet = h('label', { class: 'qe-group-set' }, pts, 'pt each');
-  const ok = h('button', { class: 'btn primary', type: 'button', text: 'Done', onclick: finish });
-  const el = h('div', { class: 'qe-pick', role: 'group', 'aria-label': 'Make a pool' }, hint, eachSet, ptsSet, h('span', { class: 'qe-grow' }),
+  const ok = h('button', { class: 'btn primary', type: 'button', text: 'Make pool', onclick: finish });
+  const el = h('div', { class: 'qe-pick', role: 'group', 'aria-label': 'Make a pool' }, title, eachSet, ptsSet, h('span', { class: 'qe-grow' }),
     h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: cancelPicking }), ok);
-  ed.pickBar = { el, each, pts, of, hint, eachSet, ptsSet, ok };
+  ed.pickBar = { el, each, pts, of, eachSet, ptsSet, ok };
   drawBar();
   return el;
 }
@@ -149,10 +149,9 @@ function drawBar() {
   if (!b || !picking()) return;
   const list = picked();
   const usual = pointsOf(list);
-  b.hint.hidden = list.length > 0;
-  b.eachSet.hidden = !list.length;
+  b.eachSet.hidden = list.length < 2;
   b.ptsSet.hidden = usual == null;
-  b.of.textContent = `of ${list.length}`;
+  b.of.textContent = `of these ${list.length} questions, picked at random`;
   b.each.max = String(list.length);
   b.ok.disabled = list.length < 2;
   if (list.length && document.activeElement !== b.each) b.each.value = String(eachOf(list.length));

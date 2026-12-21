@@ -520,13 +520,14 @@ div.qe-group-material { padding: 12px; }
 .qe-row-btn:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
 .qe-picking :is(.qe-divider, .qe-group-head, .qe-group-material, .qe-new-group) { opacity: 0.55; }
 .qe-pick { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 64px; padding: 11px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
-.qe-pick .qe-group-set[hidden], .qe-pick-hint[hidden] { display: none; }
+.qe-pick .qe-group-set[hidden] { display: none; }
+.qe-pick-title { flex-basis: 100%; margin: 0; font-size: 16px; line-height: 24px; }
 .qe-pick .input.qe-pick-num { width: 64px; text-align: right; }
 @media (max-width: 560px) { .qe-pick .qe-group-set + .qe-group-set { margin-left: 0; } }
 @media (max-width: 560px) {
   .qe-add-line { flex-direction: column; }
   .qe-pick { bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
-  .qe-pick > .qe-pick-hint { flex-basis: 100%; }
+  .qe-pick .qe-group-set { flex-wrap: wrap; }
   .qe-pick > .btn { flex: 1; }
   .qe-pick > .qe-grow { flex-basis: 100%; height: 0; }
 }

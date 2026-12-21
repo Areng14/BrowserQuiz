@@ -340,6 +340,7 @@ function renderPane() {
   const openQ = !ed.closed && ed.selDiv == null ? ed.sel : -1;
   const openDiv = !ed.closed ? ed.selDiv : null;
   if (openQ >= 0 || openDiv != null || ed.aiOpen) stopPicking(); // something opened (Save found a problem, say)
+  for (const b of [ed.settingsBtn, ed.previewBtn, ed.saveBtn]) b.disabled = picking() || (b === ed.saveBtn && ed.saving);
   const kids = [];
   const rows = [];
   ed.parts = [];

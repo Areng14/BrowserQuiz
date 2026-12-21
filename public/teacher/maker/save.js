@@ -11,6 +11,7 @@ import { renderPane, sectionTimeProblem, selectDivider } from './pane.js';
 import { addQuestion, moveQuestion, renderOutline, select } from './outline.js';
 import { poolProblem } from './groups.js';
 import { cancelPicking, clearSelected, picking } from './pick.js';
+import { clipKey } from './clip.js';
 import { defaultType } from './addmenu.js';
 
 // ---------- save ----------
@@ -36,7 +37,7 @@ function showFirstProblem() {
   if (i >= 0) select(i);
 }
 async function save() {
-  if (ed.saving) return null;
+  if (ed.saving || picking()) return null;
   ed.globalMsg.textContent = '';
   if (!ed.quiz.questions.length) { setStatus('Add a question first.', true); return null; }
   renderOutline();
@@ -114,7 +115,7 @@ async function save() {
     showFirstProblem();
     setStatus('Not saved', true);
     return null;
-  } finally { ed.saving = false; ed.saveBtn.disabled = false; }
+  } finally { ed.saving = false; ed.saveBtn.disabled = picking(); }
 }
 // The answers changed on a quiz already given: those classes can be scored again with the new ones
 // (server: rekey.js). past: { classes: [names], questions: how many changed }.
@@ -136,6 +137,7 @@ function onKey(e) {
   if (!ed.root.isConnected) { document.removeEventListener('keydown', onKey); return; }
   const mod = e.ctrlKey || e.metaKey;
   if (e.key === 'Escape' && (picking() || ed.multi) && !document.querySelector('dialog[open]')) { e.preventDefault(); if (picking()) cancelPicking(); else clearSelected(); return; }
+  if (clipKey(e)) { e.preventDefault(); return; }
   if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } else if (mod && e.key === 'Enter') {
     e.preventDefault();
     addQuestion(ed.quiz.questions[ed.sel] ? ed.quiz.questions[ed.sel].type : ed.quiz.questions.length ? ed.quiz.questions[ed.quiz.questions.length - 1].type : defaultType());
