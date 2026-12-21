@@ -83,19 +83,23 @@ function sharedBlock(q) {
   return blocks.length === 1 ? blocks[0] : h('div', { class: 'shared-stack', role: 'group', 'aria-label': 'Shared material' }, blocks);
 }
 
+// Answered with code: Write code questions, and written answers in a code box (AP-style free response).
+// Their prompts can be copied from.
+const takesCode = (q) => q.type === 'code' || (q.type === 'essay' && !!q.codeLang);
+
 function prompt(q) {
   const fix = S.quiz.corrections && S.quiz.corrections.fix[q.id];
   return [
     fix ? h('p', { class: 'fix-note', text: fix.fresh ? 'A new question like the one you missed' : `On the quiz: ${fix.points} / ${plural(fix.max, 'point')}` }) : null,
-    kept('prompt:' + q.id, () => h('div', { class: 'prompt hl-root' }, BQ.md.render(q.prompt, mdOpts()))),
+    kept('prompt:' + q.id, () => h('div', { class: 'prompt hl-root', 'data-copy-ok': takesCode(q) ? true : null }, BQ.md.render(q.prompt, mdOpts()))),
     q.image ? h('img', { class: 'qimg', src: api.assetUrl(q.image), alt: q.imageAlt || '' }) : null,
   ];
 }
 
 // ---------- highlighting ----------
 // Students select question text and highlight it, like on paper. Copying or dragging it out stays
-// blocked by the monitor. A small bar over the selection offers Highlight, and Remove when the
-// selection (or a click) touches a highlight.
+// blocked by the monitor, except code and the prompt of a question answered with code. A small bar over the
+// selection offers Highlight, and Remove when the selection (or a click) touches a highlight.
 function highlightBar() {
   let range = null;
   const apply = (st) => { if (range) addHighlight(range, false, st); hide(); };
@@ -220,4 +224,4 @@ function removeHighlight(range) {
   window.getSelection().removeAllRanges();
 }
 
-export { addHighlight, choiceText, clearMarks, highlightBar, isCrossed, isMarked, kept, loadMarks, marksIn, mdOpts, metaRow, notTabbable, prompt, rangeAt, setCrossed, sharedBlock };
+export { addHighlight, choiceText, clearMarks, highlightBar, isCrossed, isMarked, kept, loadMarks, marksIn, mdOpts, metaRow, notTabbable, prompt, rangeAt, setCrossed, sharedBlock, takesCode };

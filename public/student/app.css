@@ -288,6 +288,11 @@ select.input:not([multiple]), select.select {
 .prompt ul, .prompt ol { margin: 0; padding-left: 22px; }
 .md-code { margin: 0; padding: 10px 12px; overflow: auto; font: 14px/22px var(--mono); background: var(--soft); border-radius: 6px; }
 .md-code code { background: none; padding: 0; font-size: inherit; }
+/* Copy on the code a code question shows (copycode.js). Shared material shows on other questions too, without it. */
+.copy-btn { display: none; }
+.copies .copy-code { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; background: var(--soft); border-radius: 6px; }
+.copies .copy-btn { display: inline-flex; margin: 4px; }
+.copy-box { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; }
 .sy-k { color: var(--sy-k); } .sy-c { color: var(--sy-c); } .sy-s { color: var(--sy-s); } .sy-n { color: var(--sy-n); } .sy-t { color: var(--sy-t); } .sy-f { color: var(--sy-f); } .sy-i { color: var(--sy-i); }
 .sy-m { color: var(--sy-m); font-style: italic; }
 /* Markdown extras: headings, quotes, lines, tables, math */

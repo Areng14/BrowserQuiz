@@ -7,7 +7,8 @@ import { icon, themeButton } from './theme.js';
 import { colorize } from './syntax.js';
 import { buildParts, isAnswered, lockIcon, mmss, partLeft, partNow, partOf, pausedView, timedNav, timedParts } from './answers.js';
 import { directionsView, renderScratch, scratchGrip, toggleScratch } from './scratch.js';
-import { highlightBar, sharedBlock } from './marks.js';
+import { highlightBar, sharedBlock, takesCode } from './marks.js';
+import { copyButtons } from './copycode.js';
 import { basicView, essayView, fillView, outputView, traceView, whyBox } from './views.js';
 import { codeView, confirmFinishParts } from './code.js';
 import { gameIcon, openGame, openNavigator, renderSheet, reviewView, startTimer } from './nav.js';
@@ -156,7 +157,7 @@ function closeDirections() {
 function disposeEditor() {
   S.editorSubs.splice(0).forEach((d) => d && d.dispose && d.dispose());
   if (S.editor) { S.editor.dispose(); S.editor = null; }
-  if (S.monitor) S.monitor.selectionProvider = null;
+  if (S.monitor) S.monitor.selectionProvider = S.monitor.editorDo = null;
 }
 
 // A timed exam turns in by itself when time is up: no turning in early (extra time can, after the normal time)
@@ -275,6 +276,7 @@ function renderQuestion() {
   }
   const where = S.dirOpen ? partOf(S.idx).title : `Question ${S.idx + 1} of ${total}${q.name ? `: ${q.name}` : ''}`;
   document.title = `${where} - ${S.quiz.title}`;
+  if (!S.dirOpen && !q.later && takesCode(q)) copyButtons(view.querySelector('.code-left') || view);
   if (S.el.hlBar) S.el.hlBar.hide();
   // Code questions and shared material fill the window, each side scrolling on its own (app.css).
   S.el.main.classList.toggle('code-fit', view.classList.contains('wide'));

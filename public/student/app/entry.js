@@ -590,6 +590,7 @@ function makeMonitor(fsOk) {
   return new BQ.Monitor(api, {
     integrity: !S.run.practice,
     fullscreen: fsOk,
+    seb: !!S.run.seb,
     keysHeld: () => keysHeld && !!document.fullscreenElement,
     getAnswers: serializeAnswers,
     getChanges: changesOut,

@@ -84,7 +84,7 @@
   class Monitor {
     /**
      * @param {object} api   BQ.api (event, beat)
-     * @param {object} opts  { fullscreen, getAnswers, onFullscreenLost, onFullscreenBack, onPasteBlocked, onSave,
+     * @param {object} opts  { fullscreen, seb (in Safe Exam Browser), getAnswers, onFullscreenLost, onFullscreenBack, onPasteBlocked, onSave,
      *                         onReloadBlocked, onBeat(res, info), onBeatError(err, failures) }
      */
     constructor(api, opts) {
@@ -108,6 +108,7 @@
       this.changedSinceBack = new Set();
       this.typingFlaggedAt = 0;
       this.selectionProvider = null; // (target) => selected text, set by the code editor
+      this.editorDo = null; // (target, 'cut' | 'paste', text) => true when target is the code editor and it did it
       this.beatTimer = 0;
       this.bound = [];
       this.failures = 0;
@@ -285,9 +286,17 @@
         const el = node && (node.nodeType === 1 ? node : node.parentElement);
         return !!(el && el.closest && el.closest('pre, code') && !el.closest('.monaco-editor'));
       };
+      // So can anything in a code question's prompt: names and formats to type exactly.
+      const inCodePrompt = () => {
+        const sel = window.getSelection();
+        return !!sel && [sel.anchorNode, sel.focusNode].every((n) => {
+          const el = n && (n.nodeType === 1 ? n : n.parentElement);
+          return !!(el && el.closest && el.closest('[data-copy-ok]'));
+        });
+      };
       const rememberCopy = (e) => {
         const answer = inAnswerField(e.target);
-        if (!answer && !inQuizCode()) {
+        if (!answer && !inQuizCode() && !inCodePrompt()) {
           e.preventDefault(); // question text stays on the page
           this.report('copy');
           return;
@@ -300,8 +309,14 @@
         }
         // copied from the question: the clipboard gets exactly what's remembered, so pasting it matches
         if (!answer && text && e.clipboardData) { e.preventDefault(); e.clipboardData.setData('text/plain', norm(text)); }
-        if (text) { this.clips.push(norm(text)); if (this.clips.length > 30) this.clips.shift(); }
+        this.remember(text);
         // (a whole line comes with its line break, or without it, depending on the browser)
+        if (o.seb && answer && text) { // before SEB's own copy and cut, which don't know the code editor (see paste)
+          if (e.clipboardData) e.clipboardData.setData('text/plain', norm(text));
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          if (e.type === 'cut') this.edit(e.target, 'cut');
+        }
       };
       this.on(window, 'copy', rememberCopy, true);
       this.on(window, 'cut', rememberCopy, true);
@@ -309,7 +324,21 @@
       this.on(window, 'paste', (e) => {
         const text = norm(e.clipboardData ? e.clipboardData.getData('text/plain') : '');
         const bare = (t) => t.replace(/\n$/, '');
-        if (text && this.clips.some((c) => c === text || bare(c) === bare(text))) {
+        const ours = !!text && this.clips.some((c) => c === text || bare(c) === bare(text));
+        // Safe Exam Browser keeps a clipboard of its own and empties the computer's all the time, so here a paste
+        // comes with nothing, and SEB's script would write into the code editor's hidden box behind its back.
+        // The quiz pastes what was last copied in it instead. Nothing from outside gets in this way.
+        if (o.seb && (ours || !text)) {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          const clip = ours ? text : this.clips[this.clips.length - 1];
+          if (clip && inAnswerField(e.target)) {
+            this.internalPasteAt = Date.now();
+            this.edit(e.target, 'paste', clip);
+          }
+          return;
+        }
+        if (ours) {
           this.internalPasteAt = Date.now(); // your own code moving around: allowed
           return;
         }
@@ -432,6 +461,21 @@
       this.beatMs = BEAT_MS;
       this.beatTimer = setInterval(() => this.beat(), BEAT_MS);
       this.beat();
+    }
+
+    // Copied inside the quiz: pasting it back is allowed
+    remember(text) {
+      if (!text) return;
+      this.clips.push(norm(text));
+      if (this.clips.length > 30) this.clips.shift();
+    }
+
+    // Cut or paste done by the page, as an edit that Ctrl+Z takes back: in the code editor, or in a plain box
+    edit(target, what, text) {
+      if (this.editorDo && this.editorDo(target, what, text)) return;
+      if (!target || !target.matches || !target.matches('input, textarea') || target.readOnly || target.disabled) return;
+      if (what === 'cut') document.execCommand('delete');
+      else document.execCommand('insertText', false, text);
     }
 
     // The mouse path (10 samples a second, clicks marked): the trail on the teacher's page, and the cursor

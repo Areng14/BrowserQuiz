@@ -26,7 +26,7 @@ function codeView(q) {
     bans.map((b, i) => [i ? ', ' : '', h('code', { text: lang === 'cpp' ? b.replace('.', '::') : b })])) : null;
   // Classes the question gives them (Point, Node, ...), in the language they're writing.
   const given = q.given && q.given[lang] ? [h('h2', { class: 'sub', text: 'Classes you can use' }),
-    h('div', { class: 'prompt given-code hl-root' }, BQ.md.render('```' + lang + '\n' + q.given[lang] + '```', mdOpts()))] : null;
+    h('div', { class: 'prompt given-code hl-root', 'data-copy-ok': true }, BQ.md.render('```' + lang + '\n' + q.given[lang] + '```', mdOpts()))] : null;
 
   let langCtl;
   if (q.languages.length > 1) {
@@ -88,7 +88,7 @@ function mountEditor(q, host, ans) {
       suggestOnTriggerCharacters: false, parameterHints: { enabled: false }, hover: { enabled: false }, snippetSuggestions: 'none',
       acceptSuggestionOnEnter: 'off', tabCompletion: 'off', inlineSuggest: { enabled: false }, suggest: { showWords: true, showSnippets: false },
       // Clipboard and drag rules are enforced by the monitor.
-      contextmenu: false, dragAndDrop: false, emptySelectionClipboard: false, links: false,
+      contextmenu: false, dragAndDrop: false, links: false,
     });
     S.editor = editor;
     tabOut(host);
@@ -96,13 +96,21 @@ function mountEditor(q, host, ans) {
     markErrorLines(S.results[q.id + ':' + lang]);
     if (S.monitor) {
       S.editorSubs.push(S.monitor.trackEditor(editor, q.id, lang));
+      let line = null; // the last copy, when it was a whole line: it pastes as a line of its own
       S.monitor.selectionProvider = (target) => {
         if (!target || !target.closest || !target.closest('.monaco-editor')) return '';
         const sel = editor.getSelection();
         if (!sel) return '';
         // nothing selected: Ctrl+C / Ctrl+X take the whole line, as in every code editor
-        if (sel.isEmpty()) return editor.getModel().getLineContent(sel.startLineNumber) + '\n';
-        return editor.getModel().getValueInRange(sel);
+        line = sel.isEmpty() ? editor.getModel().getLineContent(sel.startLineNumber) + '\n' : null;
+        return line || editor.getModel().getValueInRange(sel);
+      };
+      S.monitor.editorDo = (target, what, text) => {
+        if (!target || !target.closest || !target.closest('.monaco-editor')) return false;
+        editor.pushUndoStop();
+        editor.trigger('quiz', what, what === 'paste' ? { text, pasteOnNewLine: text === line, multicursorText: null } : null);
+        editor.pushUndoStop();
+        return true;
       };
     }
     S.editorSubs.push(editor.onDidChangeModelContent(() => {
