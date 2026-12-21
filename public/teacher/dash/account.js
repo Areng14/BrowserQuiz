@@ -1,7 +1,7 @@
 // Signing in: passwords, passkeys, and teacher accounts (the admin's).
 
 import { dash } from './state.js';
-import { ICONS, PASSKEYS, actionsHead, api, ask, date, day, forgetCode, ghLink, h, heads, icon, iconButton, keepCode, mount, post, sortableTable, tellTabs, tip } from './core.js';
+import { ICONS, PASSKEYS, actionsHead, api, ask, date, day, forgetCode, ghLink, h, heads, icon, iconButton, keepCode, labeled, mount, post, sortableTable, tellTabs, tip } from './core.js';
 import { copyText, route, showHome } from './home.js';
 import { moreMenu } from './cells.js';
 
@@ -256,7 +256,7 @@ function teachersSection() {
   const msg = h('p', { class: 't-small', role: 'status' });
   const name = h('input', { class: 'input', id: 'teacher-name', placeholder: 'Jordan Lee', maxlength: '80' });
   const username = h('input', { class: 'input', id: 'teacher-user', placeholder: 'jlee', autocapitalize: 'none', spellcheck: 'false', maxlength: '32' });
-  const add = h('button', { class: 'btn', type: 'submit', text: 'Add teacher' });
+  const add = labeled(h('button', { class: 'btn primary', type: 'submit' }), 'plus', 'Add teacher'); // the page's one action, as New class is Classes'
   // The temporary password shows once, here: the teacher picks their own when they first sign in.
   const showTemp = (who2, temp) => msg.replaceChildren(`Give ${who2} this temporary password: `, h('code', { class: 't-temp', text: temp }), '. They pick their own when they sign in.');
   async function load() {

@@ -490,7 +490,7 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 .t-steps li.held::before { background: var(--warn); } /* done, then the quiz reopened (a make-up) */
 .t-step-l { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 20px; color: var(--ink-2); }
 .t-steps li:is(.done, .cur, .held) .t-step-l { color: var(--ink); }
-.t-step-s { padding-left: 28px; font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.t-step-s { padding-left: 28px; font-size: 13px; line-height: 18px; color: var(--ink-2); overflow-wrap: anywhere; } /* an address breaks instead of being cut off on a phone */
 .t-step-s:empty { display: none; }
 .t-table .t-total { font-weight: 600; }
 .t-step-s.todo { color: var(--accent); font-weight: 600; }
