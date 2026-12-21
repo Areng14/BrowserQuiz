@@ -36,7 +36,7 @@
 .gr-editor { display: grid; gap: 8px; width: 100%; margin: 0 auto; }
 .gr-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .gr-tools { display: flex; flex-wrap: wrap; gap: 6px; }
-.gr-add { display: inline-flex; align-items: center; gap: 4px; }
+.gr-add { display: inline-flex; align-items: center; gap: 8px; } /* icon to words: as on Mark for review */
 .gr-remove { margin-left: auto; }
 .gr-style { display: flex; flex-wrap: wrap; gap: 8px; }
 .gr-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; }
@@ -65,18 +65,18 @@
 .math-box { max-width: 560px; }
 .math-field {
   display: block; width: 100%; min-height: 48px; padding: 6px 12px; font-size: 22px; color: var(--ink); background: var(--editor, var(--bg));
-  border: 1px solid var(--field-line, var(--line)); border-radius: 8px;
+  border: 1px solid var(--field-line, var(--line)); border-radius: 6px; /* a field: the same corners as the others */
   --caret-color: var(--accent); --selection-background-color: var(--hl-b, #cfe2ff); --selection-color: var(--ink);
   --contains-highlight-background-color: transparent; --primary-color: var(--accent); --placeholder-color: var(--ink-2); --placeholder-opacity: 1;
 }
 .math-field:focus-within { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); outline: none; }
 .math-field::part(menu-toggle), .math-field::part(virtual-keyboard-toggle) { display: none; }
-.math-box.static { min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 8px; overflow-x: auto; }
+.math-box.static { min-height: 48px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
 .math-box.static .math.display { margin: 0; text-align: left; }
 .math-keys { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .math-key {
   min-width: 40px; min-height: 34px; padding: 0 8px; font: 500 15px var(--font, system-ui, sans-serif); color: var(--ink);
-  background: var(--soft); border: 1px solid var(--line); border-radius: 8px; cursor: pointer;
+  background: var(--soft); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
 }
 .math-key:hover { border-color: var(--field-line, var(--ink-2)); }
 .math-note { margin: 6px 0 0; font-size: 14px; color: var(--warn, var(--ink-2)); }

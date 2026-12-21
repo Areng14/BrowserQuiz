@@ -178,7 +178,7 @@ select.input:not([multiple]), select.select {
 .lock-rule { display: grid; gap: 4px; padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 6px; background: color-mix(in srgb, var(--accent) 8%, transparent); }
 .lock-rule p { margin: 0; }
 .lock-title { font-weight: 700; color: var(--accent); }
-.modal.warn-modal { border-color: var(--bad); border-top: 4px solid var(--bad); }
+:is(.modal, .fs-card).warn-modal { border-color: var(--bad); border-top: 4px solid var(--bad); } /* left the quiz, left fullscreen */
 .fs-card p { margin: 0; }
 .checks { list-style: none; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--line); display: grid; gap: 12px; font-size: 14px; }
 .checks li { display: grid; gap: 2px; }
@@ -389,7 +389,8 @@ select.input:not([multiple]), select.select {
   .qmain.split-fit { overflow: hidden; display: flex; flex-direction: column; padding-top: 24px; padding-bottom: 24px; }
   .qmain.split-fit > .shared-split { flex: 1; min-height: 0; width: 100%; grid-template-rows: minmax(0, 1fr); }
   .qmain.split-fit > .shared-split > * { position: relative; overflow: auto; overscroll-behavior: contain; }
-  .qmain.split-fit > .shared-split > .shared { align-self: start; max-height: 100%; } /* short material: a short card */
+  /* short material: a short card, its top on the question's (the columns beside it keep 2px for focus rings) */
+  .qmain.split-fit > .shared-split > .shared { align-self: start; max-height: calc(100% - 4px); margin-top: 2px; }
   .qmain.split-fit > .shared-split > .shared-stack { align-self: stretch; max-height: none; padding: 2px 12px 2px 2px; }
   .qmain.split-fit > .shared-split > .qview { align-self: stretch; align-content: start; padding: 2px 12px 2px 2px; }
 }
@@ -419,7 +420,7 @@ select.input:not([multiple]), select.select {
 .sample-call code { background: none; padding: 0; font-size: inherit; }
 .sample-exp { padding: 4px 10px; color: var(--ink-2); border: 1px solid var(--soft); border-top: 0; border-radius: 0 0 6px 6px; }
 .sample-exp code { background: none; padding: 0; }
-.editor-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 2px solid var(--line); }
+.editor-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 2px solid var(--line); }
 .editor-bar .spacer { flex: 1; }
 .save-state { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .save-state.bad { color: var(--warn); font-weight: 600; }
@@ -489,10 +490,11 @@ select.input:not([multiple]), select.select {
 .btn .np-left { color: inherit; margin-left: 0.3em; }
 .time-up { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .time-up svg { flex: none; color: var(--ink-2); }
-.qview.review .nav-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
 .nav-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nav-head h2 { margin: 0; }
-.nav-close { display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
+/* square and as tall as a small button, like the other icon-only buttons; .btn.small's padding would squeeze the icon */
+.btn.nav-close { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; color: var(--ink-2); }
+.btn.nav-close:hover { color: var(--ink); }
 .nav-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0; font-size: 13px; color: var(--ink-2); }
 .nav-legend > span { display: inline-flex; align-items: center; gap: 10px; } /* room for the current ring */
 .sheet-dot.mini { display: inline-block; min-width: 16px; width: 16px; height: 16px; padding: 0; cursor: default; }
@@ -577,7 +579,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .pv-score ul { margin: 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
 
 /* Practice */
-.row-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; } /* like a dialog's buttons */
 .row-actions a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .seb-launch { display: grid; gap: 10px; }
 .seb-launch a.btn { justify-content: center; }
@@ -665,7 +667,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Snake, from the review page of a timed exam while it waits for time to run out: a button in the middle
    of the bottom bar, and the game in a dialog */
-.game-btn { display: inline-flex; align-items: center; gap: 10px; }
+.game-btn { display: inline-flex; align-items: center; gap: 8px; } /* icon to words: as on Mark for review */
 .game-btn[hidden] { display: none; }
 .game-glyph { flex: none; color: var(--accent); }
 .game-modal { width: min(100%, 480px); gap: 12px; }

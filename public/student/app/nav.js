@@ -72,7 +72,7 @@ function openGame(mirror = false) {
   let backdrop;
   let release = null;
   const close = () => { backdrop.remove(); release(); };
-  const x = h('button', { class: 'btn small ghost nav-close', type: 'button', 'aria-label': 'Close', onclick: close }, closeIcon());
+  const x = h('button', { class: 'btn small ghost nav-close', type: 'button', 'aria-label': 'Close', title: 'Close', onclick: close }, closeIcon());
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal game-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'game-title' },
       h('div', { class: 'nav-head' }, h('h2', { id: 'game-title', text: 'Snake' }), x),
@@ -91,7 +91,7 @@ function openNavigator() {
   let release = null;
   const close = () => { backdrop.remove(); release(); };
   const pick = (i) => { backdrop.remove(); release(false); go(i); };
-  const x = h('button', { class: 'btn small ghost nav-close', type: 'button', 'aria-label': 'Close', onclick: close }, closeIcon());
+  const x = h('button', { class: 'btn small ghost nav-close', type: 'button', 'aria-label': 'Close', title: 'Close', onclick: close }, closeIcon());
   const toReview = h('button', { class: 'btn', type: 'button', text: 'Review', onclick: () => { backdrop.remove(); release(false); openReview(); } });
   backdrop = h('div', { class: 'modal-backdrop nav-pop' },
     h('div', { class: 'modal q-navigator', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'nav-title' },
