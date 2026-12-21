@@ -116,7 +116,7 @@ function checker(q, ctx) {
     gapBox.replaceChildren(
       h('p', {}, `${where} as `, changed, ' still passes every test.'),
       h('div', { class: 'qe-gap-fix' }, h('pre', { class: 'qe-mono', text }),
-        h('button', { class: 'btn small', type: 'button', onclick: add }, icon(ICONS.plus, 16), 'Add this test'),
+        h('button', { class: 'btn small t-ib', type: 'button', onclick: add }, icon(ICONS.plus, 16), 'Add this test'),
         h('button', { class: 'btn small qe-plain', type: 'button', text: 'Ignore', onclick: () => { u.gapsIgnored = [...(u.gapsIgnored || []), gapId(gap)]; drawGap(); } })));
   }
   return { status, gapBox, schedule, finish, showCompile };

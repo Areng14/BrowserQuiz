@@ -1,6 +1,6 @@
 // The prompt (shown as students read it until you click in to edit it), and rubrics.
 
-import { h } from '../dash/core.js';
+import { ICONS, h, icon } from '../dash/core.js';
 import { ed } from './state.js';
 import { LANGS } from './formats.js';
 import { MOD, grow, insert, wrap } from './editing.js';
@@ -125,7 +125,7 @@ function rubricEditor(q, placeholder, langs) {
       r._auto ? patternRow('require', 'Code has') : null, r._auto ? patternRow('forbid', "Code doesn't have") : null);
   });
   return { worth, node: h('div', { class: 'field qe-rubric' }, h('span', { class: 'field-label', text: 'Rubric' }), rows,
-    h('div', { class: 'qe-line' }, h('button', { class: 'btn small', type: 'button', text: 'Add rubric item', onclick: add }), worth)) };
+    h('div', { class: 'qe-line' }, h('button', { class: 'btn small t-ib', type: 'button', onclick: add }, icon(ICONS.plus, 16), 'Add rubric item'), worth)) };
 }
 
 export { BAN_HINT, firstRow, promptEditor, rubricEditor };

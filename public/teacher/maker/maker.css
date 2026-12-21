@@ -186,6 +186,7 @@ details.qe-card:not([open]) { padding-bottom: 16px; }
 .qe-pair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 12px; }
 .qe-settings-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; align-items: end; max-width: 900px; }
 .qe-area { display: block; padding: 8px 10px; line-height: 1.5; resize: none; overflow: hidden; }
+.qe-choice .qe-area { padding-block: 7px; } /* one line is 40px, as tall as the field and buttons beside it */
 .qe-mono { font-family: var(--mono); font-size: 14px; }
 .qe-code { tab-size: 4; white-space: pre; overflow-x: auto; }
 .qe-note { color: var(--ink-2); white-space: pre-wrap; font-weight: 400; }

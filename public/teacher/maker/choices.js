@@ -89,7 +89,7 @@ function choicesEditor(q) {
   const paint = () => rows.forEach((row, k) => row.classList.toggle('right', multi ? q.answer.includes(k) : q.answer === k));
   paint();
   sortable(rows, (from, to) => editChoices(q, (r) => r.splice(to, 0, r.splice(from, 1)[0])), (row) => row.firstChild);
-  const add = h('button', { class: 'btn small', type: 'button', text: 'Add choice', disabled: full, onclick: () => { editChoices(q, (r) => r.push({ text: '', on: false })); focusChoice(q.choices.length - 1); } });
+  const add = h('button', { class: 'btn small t-ib', type: 'button', disabled: full, onclick: () => { editChoices(q, (r) => r.push({ text: '', on: false })); focusChoice(q.choices.length - 1); } }, icon(ICONS.plus, 16), 'Add choice');
   const label = h('h2', { class: 'qe-card-title', id: `qe-choices-${q._ui ? q._ui.id || 'q' : 'q'}`, text: 'Choices' });
   return h('div', { class: 'qe-stack qe-tight' }, label,
     h('div', { class: 'qe-choices', role: 'group', 'aria-labelledby': label.id }, rows),

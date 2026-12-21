@@ -293,7 +293,7 @@ function valuesEditor(q, touch, md) {
       h('td', { class: 'qe-vend' }, h('button', { class: 'btn small qe-x', type: 'button', 'aria-label': `Remove row ${i + 1}`, title: 'Remove row',
         onclick: () => edit(() => { q.vars.splice(i, 1); if (!q.vars.length) delete q.vars; }) }, icon(ICONS.x, 14)))));
     const addRow = h('button', { class: 'btn small t-ib', type: 'button', disabled: q.vars.length >= MAX_ROWS,
-      onclick: () => edit(() => q.vars.push(Object.fromEntries(names.map((x) => [x, '']))), `[data-cell="${q.vars.length},0"]`) }, icon(ICONS.plus, 14), 'Add row');
+      onclick: () => edit(() => q.vars.push(Object.fromEntries(names.map((x) => [x, '']))), `[data-cell="${q.vars.length},0"]`) }, icon(ICONS.plus, 16), 'Add row');
     body.replaceChildren(
       h('div', { class: 'qe-vtable-wrap' }, h('table', { class: 'qe-vtable' },
         h('thead', {}, h('tr', {}, h('th', { scope: 'col', class: 'qe-vrow' }, h('span', { class: 'sr-only', text: 'Row' })), names.map(nameCell), h('th', { scope: 'col', class: 'qe-vend' }, addV))),
