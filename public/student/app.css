@@ -420,7 +420,7 @@ select.input:not([multiple]), select.select {
 .sample-call code { background: none; padding: 0; font-size: inherit; }
 .sample-exp { padding: 4px 10px; color: var(--ink-2); border: 1px solid var(--soft); border-top: 0; border-radius: 0 0 6px 6px; }
 .sample-exp code { background: none; padding: 0; }
-.editor-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 2px solid var(--line); }
+.editor-bar { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px; border-bottom: 2px solid var(--line); }
 .editor-bar .spacer { flex: 1; }
 .save-state { font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .save-state.bad { color: var(--warn); font-weight: 600; }
@@ -579,7 +579,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 .pv-score ul { margin: 0; padding-left: 20px; color: var(--ink-2); font-size: 14px; }
 
 /* Practice */
-.row-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.row-actions { display: flex; flex-wrap: wrap; gap: 8px; } /* like a dialog's buttons */
 .row-actions a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .seb-launch { display: grid; gap: 10px; }
 .seb-launch a.btn { justify-content: center; }
@@ -667,7 +667,7 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* Snake, from the review page of a timed exam while it waits for time to run out: a button in the middle
    of the bottom bar, and the game in a dialog */
-.game-btn { display: inline-flex; align-items: center; gap: 10px; }
+.game-btn { display: inline-flex; align-items: center; gap: 8px; } /* icon to words: as on Mark for review */
 .game-btn[hidden] { display: none; }
 .game-glyph { flex: none; color: var(--accent); }
 .game-modal { width: min(100%, 480px); gap: 12px; }

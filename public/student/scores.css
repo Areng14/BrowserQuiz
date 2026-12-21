@@ -1,6 +1,6 @@
 /* Released scores (app/scores.js): the student's score, and which questions they got right */
 .panel.scores { width: min(100%, 880px); gap: 24px; }
-.sc-total { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 14px; row-gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 10px; }
+.sc-total { display: flex; align-items: baseline; flex-wrap: wrap; column-gap: 14px; row-gap: 4px; padding: 18px 20px; border: 1px solid var(--line); border-radius: 8px; } /* a card, like the others */
 .sc-total b { font-size: 56px; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
 .sc-pct { font-size: 22px; font-weight: 600; color: var(--ink-2); }
 .sc-was { flex-basis: 100%; font-size: 15px; color: var(--ink-2); }
