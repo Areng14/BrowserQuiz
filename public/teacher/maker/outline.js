@@ -9,6 +9,7 @@ import { assetSrc } from './choices.js';
 import { renderPane } from './pane.js';
 import { crossEdge, dropNear, groupOf, hasGroups, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial } from './groups.js';
 import { rowNote } from './boxes.js';
+import { dragged, pickClick, picking, selected, tickBox } from './pick.js';
 
 // ---------- a question's row ----------
 const md = () => window.BQ && window.BQ.md;
@@ -89,7 +90,7 @@ function rowBody(i) {
     ? h('span', { class: `qe-row-sub ${shout ? 't-error' : 'qe-todo'}`, text: probs[0] })
     : ans ? h('span', { class: 'qe-row-sub' }, h('span', { class: 'qe-row-k', text: ans[0] }), ' ', ...ans[1].flat().filter((x) => x != null)) : null;
   return [
-    h('span', { class: 'qe-grip', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
+    picking() ? tickBox() : h('span', { class: 'qe-grip', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
     h('span', { class: 'qe-row-n', text: String(i + 1) }),
     h('span', { class: 'qe-row-main' },
       h('span', { class: `qe-row-text${text ? '' : ' t-muted'}` }, ...(q.name ? [q.name] : text ? [inline(text)] : ['No prompt yet'])),
@@ -108,8 +109,11 @@ function rowKey(i) {
   return JSON.stringify([i, ed.quiz.language, !!(probs.length && (ed.tried || ed.fromServer.has(q))), probs, q]);
 }
 function rowOf(i) {
-  const btn = h('button', { class: 'qe-row-btn', type: 'button', onclick: () => select(i, true) }, ...rowBody(i));
-  const li = h('li', { class: `qe-row${i === ed.sel && ed.selDiv == null ? ' sel' : ''}`, 'data-q': String(i) }, btn);
+  // while a pool is being made a row is a tick box (pick.js); else a click opens it, and Ctrl or Shift click selects it
+  const pick = picking() ? { role: 'checkbox', 'aria-checked': String(ed.pick.on.has(ed.quiz.questions[i])) } : selected(ed.quiz.questions[i]) ? { 'aria-pressed': 'true' } : {};
+  const btn = h('button', Object.assign({ class: 'qe-row-btn', type: 'button', onclick: (e) => { if (!pickClick(e, i)) select(i, true); } }, pick), ...rowBody(i));
+  btn.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // a Shift click selects rows, not the page's text
+  const li = h('li', { class: `qe-row${i === ed.sel && ed.selDiv == null && !picking() && !ed.multi ? ' sel' : ''}`, 'data-q': String(i) }, btn);
   drawn.set(li, rowKey(i));
   return li;
 }
@@ -261,17 +265,22 @@ function remove(i) {
   renderPane();
 }
 // Moves a question one step (to: from ± 1), or, dragged (near: { at, after }), next to the row it was dropped
-// by, into that row's box
+// by, into that row's box. Dragging one of the selected questions moves them all, one after another.
 function moveQuestion(from, to, near) {
-  if (to < 0 || to >= ed.quiz.questions.length || from === to) return;
+  if (to < 0 || to >= ed.quiz.questions.length || (from === to && !near)) return;
   const moved = ed.quiz.questions[from];
   afterMove(moved, () => {
     if (near) {
-      // dropped just above a section's first question, under its header: it joins that section
+      const list = dragged(moved);
+      // dropped just above a section's first question, under its header: they join that section
       const x = ed.quiz.questions[near.at];
       const head = !near.after && ed.quiz.sections.find((d) => ed.quiz.questions[d.at] === x);
-      dropNear(moved, x, near.after);
-      if (head && ed.quiz.questions[ed.quiz.questions.indexOf(x) - 1] === moved) head.at = ed.quiz.questions.indexOf(moved);
+      list.forEach((q, k) => dropNear(q, k ? list[k - 1] : x, k ? true : near.after));
+      const at = ed.quiz.questions.indexOf(list[0]);
+      if (head && ed.quiz.questions[at + list.length] === x) {
+        head.at = at;
+        ed.quiz.sections = ed.quiz.sections.filter((d) => d === head || d.at < at || d.at > at + list.length);
+      }
       return;
     }
     // One step at the edge of a section crosses the divider: the question changes section and stays put,
@@ -288,12 +297,15 @@ function moveQuestion(from, to, near) {
 function dropOnBox(from, zone) {
   const q = ed.quiz.questions[from];
   const d = zone.dataset;
+  const list = dragged(q);
   afterMove(q, () => {
-    if (d.drop === 'group') toGroup(q, d.pool, d.group);
-    else if (d.drop === 'pool') toPool(q, d.pool);
-    else if (d.drop === 'new') toNewGroup(q, d.pool);
-    else if (d.drop === 'material') toMaterial(q, d.material);
-    else if (d.drop === 'pool-material') toPoolMaterial(q, d.pool, d.material);
+    list.forEach((x, k) => {
+      if (d.drop === 'group') toGroup(x, d.pool, d.group);
+      else if (d.drop === 'pool') toPool(x, d.pool);
+      else if (d.drop === 'new') { if (k) toGroup(x, d.pool, list[0].group); else toNewGroup(x, d.pool); } // one new group for them all
+      else if (d.drop === 'material') toMaterial(x, d.material);
+      else if (d.drop === 'pool-material') toPoolMaterial(x, d.pool, d.material);
+    });
   });
 }
 // Moves `moved` (change()), keeping what's open open and the focus where it was

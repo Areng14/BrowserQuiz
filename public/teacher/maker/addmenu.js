@@ -9,6 +9,7 @@ import { TYPES } from './formats.js';
 import { addDivider, openAi } from './pane.js';
 import { newEmptyMaterial, newEmptyPool } from './groups.js';
 import { addQuestion, select } from './outline.js';
+import { poolButton } from './pick.js';
 
 const KEY = 'bq-maker-add'; // the kind the big part adds
 const ORDER = ['single', 'multi', 'text', 'essay', 'fill', 'math', 'graph', 'code', 'output', 'trace'];
@@ -85,7 +86,7 @@ function addControl() {
     if (!ed.root.isConnected) { document.removeEventListener('click', outside); return; }
     if (!ed.addMenu.hidden && !ed.addMenu.contains(e.target) && !ed.addBtn.contains(e.target)) closeAdd();
   });
-  return h('div', { class: 'qe-add' }, h('div', { class: 'qe-add-split' }, ed.addMain, ed.addBtn), ed.addMenu);
+  return h('div', { class: 'qe-add' }, h('div', { class: 'qe-add-line' }, h('div', { class: 'qe-add-split' }, ed.addMain, ed.addBtn), poolButton()), ed.addMenu);
 }
 
 export { addControl, closeAdd, defaultType };

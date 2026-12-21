@@ -12,6 +12,7 @@ import { touch } from './core.js';
 import { renderPane } from './pane.js';
 import { addControl } from './addmenu.js';
 import { closeOpen, select, settingsOpen } from './outline.js';
+import { clickAway } from './pick.js';
 import { leave, leaveOk, onKey, onUnload, save } from './save.js';
 
 async function showQuizEditor(id, preset) {
@@ -57,6 +58,8 @@ async function showQuizEditor(id, preset) {
   ed.emptyGroups = []; // groups made in a pool that have no questions yet (groups.js)
   ed.emptyPools = []; // pools made from the Add menu that have no questions yet
   ed.emptyMaterials = []; // shared material made from the Add menu that no question uses yet
+  ed.multi = null; // the questions selected with Ctrl or Shift click (pick.js)
+  ed.pick = null; // the questions ticked for a new pool, while one is being made (pick.js)
   ed.paneTick = null; // repaints the live parts of the open question
   ed.problems = [];
   ed.fromServer = new WeakMap(); // question -> what the server said about it
@@ -85,7 +88,7 @@ async function showQuizEditor(id, preset) {
 
   ed.title = h('input', { class: 'input qe-title', value: ed.quiz.title || '', placeholder: 'Quiz title', 'aria-label': 'Title', maxlength: '120' });
   ed.title.addEventListener('input', () => { ed.quiz.title = ed.title.value; touch(); });
-  ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question or section'], ['Enter', 'Next choice'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
+  ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question or section'], ['Enter', 'Next choice'], [`${MOD}click, Shift+click`, 'Select questions to move together'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
   // Adding: a split button, the kind added last and a menu of the rest (addmenu.js)
   ed.addWrap = addControl();
   ed.keysEl = h('details', { class: 'qe-keys t-small' }, h('summary', { text: 'Shortcuts' }),
@@ -93,6 +96,7 @@ async function showQuizEditor(id, preset) {
   ed.bar = h('div', { class: 'qe-bar' }, ed.title, ed.total, h('span', { class: 'qe-grow' }), ed.undoRow, ed.status, ed.settingsBtn, ed.previewBtn, ed.saveBtn);
   ed.root = h('div', { class: 'qe' }, ed.bar, ed.globalMsg, ed.pane);
   document.addEventListener('keydown', onKey);
+  document.addEventListener('click', clickAway);
   window.addEventListener('beforeunload', onUnload);
 
   mount(bar(h('button', { class: 't-link t-back', type: 'button', onclick: leave }, icon(ICONS.back, 16), 'Quizzes')), ed.root);

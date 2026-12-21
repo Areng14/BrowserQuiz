@@ -79,12 +79,14 @@ function edgeScroll(on, top) {
 // opts, for rows in boxes (the question list): zones are boxes a row can be dropped on anywhere that isn't
 // another row (onZone(from, zone)); boxOf(row) is the box a row is in, and endOf(zone) the row or box a drop
 // on that zone lands after, both shown while dragging. onMove(from, to, { at, after }) also says which row it
-// was dropped by. top() turns on scrolling at the page's edges.
+// was dropped by. top() turns on scrolling at the page's edges. along(i) lists the rows that move when row i is
+// dragged (the selected ones): none of them takes the drop.
 // A mouse drags the browser's way (draggable). A finger or pen on the handle drags by hand (pointer events):
 // a touch screen only starts the browser's drag after a long press, if at all, and never on a handle that
 // turns draggable on mousedown, which a touch sends only once the finger is up.
 function sortable(rows, onMove, handleOf, opts = {}) {
   let from = -1;
+  let going = []; // the rows being dragged
   const zones = opts.zones || [];
   const marked = [];
   const unmark = () => { for (const el of marked.splice(0)) el.classList.remove('qe-drop-before', 'qe-drop-after', 'qe-drop-in'); };
@@ -93,13 +95,14 @@ function sortable(rows, onMove, handleOf, opts = {}) {
   const after = (row, y) => { const r = row.getBoundingClientRect(); return y > r.top + r.height / 2; };
   const begin = (i) => {
     from = i;
-    rows[i].classList.add('qe-dragging');
+    going = opts.along ? opts.along(i) : [i];
+    for (const k of going) rows[k].classList.add('qe-dragging');
     if (opts.top) { edgeScroll(true, opts.top); edge.unmark = unmark; }
   };
   // over a row (k) or a box: what a drop there would do, marked
   const overRow = (k, y) => {
     unmark();
-    if (k === from) return;
+    if (going.includes(k)) return;
     mark(rows[k], after(rows[k], y) ? 'qe-drop-after' : 'qe-drop-before');
     if (opts.boxOf) mark(opts.boxOf(rows[k]), 'qe-drop-in');
   };
@@ -111,7 +114,7 @@ function sortable(rows, onMove, handleOf, opts = {}) {
     const f = from;
     from = -1;
     clear();
-    if (k !== f) onMove(f, to, { at: k, after: a });
+    if (!going.includes(k)) onMove(f, to, { at: k, after: a });
   };
   const dropZone = (zone) => { const f = from; from = -1; clear(); opts.onZone(f, zone); };
   // what's under a finger: the row it's on, or else the innermost box
@@ -154,6 +157,14 @@ function sortable(rows, onMove, handleOf, opts = {}) {
       e.dataTransfer.effectAllowed = 'move';
       e.dataTransfer.setData('text/plain', String(i + 1));
       begin(i);
+      if (going.length > 1) { // how many are moving, under the pointer
+        const n = document.createElement('div');
+        n.className = 'qe-drag-n';
+        n.textContent = `${going.length} questions`;
+        document.body.append(n);
+        e.dataTransfer.setDragImage(n, -12, -8);
+        setTimeout(() => n.remove());
+      }
     });
     row.addEventListener('dragend', (e) => { if (e.target !== row) return; from = -1; clear(); if (handle) row.draggable = false; });
     row.addEventListener('dragover', (e) => {

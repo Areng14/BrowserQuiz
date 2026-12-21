@@ -10,6 +10,7 @@ import { FORMS, FORM_TIP, M, VAR_TYPES, answersOf, area, card, check, field, gra
 import { valuesEditor, withValues } from './values.js';
 import { acceptedEditor } from './answers.js';
 import { emptyMaterials, emptyPools, firstShared, hasGroups, menuItems, ownMaterials } from './groups.js';
+import { alongWith, pickBar, picking, selectBar, stopPicking } from './pick.js';
 import { emptyMaterialBox, emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
 import { autoSections, sectionDrag, sectionKeys, sectionName } from './sections.js';
@@ -338,6 +339,7 @@ function renderPane() {
   ed.paneTick = null;
   const openQ = !ed.closed && ed.selDiv == null ? ed.sel : -1;
   const openDiv = !ed.closed ? ed.selDiv : null;
+  if (openQ >= 0 || openDiv != null || ed.aiOpen) stopPicking(); // something opened (Save found a problem, say)
   const kids = [];
   const rows = [];
   ed.parts = [];
@@ -378,19 +380,23 @@ function renderPane() {
   for (const [name, box] of lastBox) poolEnd(name, box);
   // Dragging a row: onto a row, it goes beside it in its box; onto a box, at the box's end
   const endOf = (zone) => { const list = zone.querySelector(':scope > .qe-group-list'); const items = list ? [...list.children].filter((x) => !x.matches('.qe-group-empty')) : []; return items[items.length - 1] || null; };
-  sortable(rows, moveQuestion, (row) => row.querySelector('.qe-grip'), {
+  if (!picking()) sortable(rows, moveQuestion, (row) => row.querySelector('.qe-grip'), {
     zones: kids.flatMap((k) => [...(k.matches('[data-drop]') ? [k] : []), ...k.querySelectorAll('[data-drop]')]),
-    onZone: dropOnBox, endOf, boxOf: (row) => row.parentElement.closest('[data-drop]'), top: () => Math.max(0, ed.bar.getBoundingClientRect().bottom),
+    onZone: dropOnBox, endOf, boxOf: (row) => row.parentElement.closest('[data-drop]'), top: () => Math.max(0, ed.bar.getBoundingClientRect().bottom), along: alongWith,
   });
   ed.outline.replaceChildren(...kids);
   sectionDrag(() => { touch(); renderPane(); });
+  ed.outline.classList.toggle('qe-picking', picking());
+  // only the rows do anything while a pool is being made
+  if (picking()) for (const el of ed.outline.querySelectorAll('.qe-divider, .qe-group-head, .qe-group-material, .qe-new-group')) el.inert = true;
   const ai = ed.aiOpen ? h('section', { class: 'qe-open qe-open-ai', 'aria-label': 'Question from an AI' }, aiCard(closeOpen)) : null;
   // Settings in a dialog over the list; a quiz with no questions yet shows the kinds to start with
   const start = !qs.length && !ai ? h('section', { class: 'qe-start' }, startPane()) : null;
-  ed.pane.replaceChildren(...[start, ed.outline, ai, qs.length && !ai ? ed.addWrap : null, ed.keysEl].filter(Boolean));
+  ed.pane.replaceChildren(...[start, ed.outline, ai, picking() ? pickBar() : qs.length && !ai ? ed.addWrap : null, picking() ? null : ed.keysEl, selectBar()].filter(Boolean));
   settingsDialog(settingsOpen() ? settingsPane() : null);
   ed.pane.querySelectorAll('textarea.qe-area').forEach(grow);
   if (ed.paneTick) ed.paneTick();
+  ed.poolBtn.disabled = qs.length < 2;
   renderOutline();
 }
 

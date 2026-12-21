@@ -103,17 +103,22 @@ function relocate(from, to) {
   if (ed.quiz.sections.some((d) => d.at === from + 1)) ed.quiz.sections = ed.quiz.sections.filter((d) => d.at !== from); // its section had only it
   for (const d of ed.quiz.sections) if (d.at > from) d.at--;
   const q = list.splice(from, 1)[0];
-  for (const d of ed.quiz.sections) if (d.at >= to && to > 0) d.at++;
+  for (const d of ed.quiz.sections) if (d.at >= to && d.at > 0) d.at++; // (the first section takes in what lands on top of it)
   list.splice(to, 0, q);
   ed.quiz.sections = ed.quiz.sections.filter((d) => d.at < list.length);
 }
-// q goes just before or after x
+// q goes just before or after x. After it, it's in x's section: when it was already there and started the next
+// one, that section starts at the question after it, or goes when it had only that one.
 function placeBy(q, x, after) {
   if (q === x) return;
   const from = qs().indexOf(q);
   let to = qs().indexOf(x) + (after ? 1 : 0);
   if (from < to) to--;
-  if (to !== from) relocate(from, to);
+  if (to !== from) { relocate(from, to); return; }
+  const sec = after && ed.quiz.sections.find((d) => d.at === from);
+  if (!sec) return;
+  if (from + 1 < qs().length && !ed.quiz.sections.some((d) => d.at === from + 1)) sec.at++;
+  else ed.quiz.sections = ed.quiz.sections.filter((d) => d !== sec);
 }
 // q goes after the last of `list` (the others), or stays put when there are none
 const placeAfterLast = (q, list) => { const rest = list.filter((x) => x !== q); if (rest.length) placeBy(q, rest[rest.length - 1], true); };
@@ -383,6 +388,33 @@ function breakUp(name) {
   touch();
   ed.rerender();
 }
+// A new pool of these questions (Make a pool, pick.js), where the first of them is. Each keeps its shared material;
+// one that was in a pool or a group leaves it. each: how many a student gets. points: for all of them, or null when
+// they're worth the same already. Returns its name: a pool that's all in the new one gives it its own.
+function makePool(list, each, points) {
+  const first = list[0];
+  const was = [...new Set(list.map((x) => x.pool).filter(Boolean))];
+  const old = first.pool;
+  for (const x of list) { delete x.pool; delete x.group; if (points != null) x.points = points; }
+  empties(); // forgets the empty groups of a pool that's gone
+  const name = was.find((p) => !membersOf(p).length) || newPoolName();
+  for (const p of was) clampPool(p);
+  // the first one goes after what's left of the pool it was in, which stays in one piece
+  const rest = old ? membersOf(old) : [];
+  if (rest.length && qs().indexOf(rest[rest.length - 1]) > qs().indexOf(first)) placeBy(first, rest[rest.length - 1], true);
+  for (const x of list) x.pool = name;
+  // and, in a pool of different materials, after the questions left in its material's box
+  if (ownMaterials(name) && firstShared(first)) {
+    let i = qs().indexOf(first);
+    const next = () => { const x = qs()[i + 1]; return x && !ed.quiz.sections.some((d) => d.at === i + 1) && (list.includes(x) || (!x.pool && firstShared(x) === firstShared(first))); };
+    while (next()) i++;
+    placeBy(first, qs()[i], true);
+  }
+  for (let k = 1; k < list.length; k++) placeBy(list[k], list[k - 1], true);
+  ed.quiz.pools = Object.assign({}, ed.quiz.pools, { [name]: each });
+  for (const x of list) touch(x);
+  return name;
+}
 // The questions in a shared material's box become a group: of a pool there is, or of a new one
 const caseOf = (id) => qs().filter((x) => !x.pool && firstShared(x) === id);
 function addCase(id, pool) {
@@ -467,7 +499,7 @@ function crossEdge(q, from, to) {
 }
 
 export {
-  NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf,
+  NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf, makePool,
   emptyMaterials, emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyMaterial, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
   removeEmptyGroup, removeEmptyPool,
   removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,

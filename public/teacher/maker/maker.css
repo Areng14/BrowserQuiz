@@ -83,7 +83,9 @@
 
 /* Adding (addmenu.js): a split button at the end of the list, the kind added last and an arrow for the menu */
 .qe-add { display: grid; gap: 6px; }
-.qe-add-split { display: flex; border: 1px dashed color-mix(in srgb, var(--ink-2) 55%, var(--line)); border-radius: 10px; }
+.qe-add-line { display: flex; gap: 8px; }
+.qe-pool-btn { flex: none; min-height: 42px; }
+.qe-add-split { flex: 1; min-width: 0; display: flex; border: 1px dashed color-mix(in srgb, var(--ink-2) 55%, var(--line)); border-radius: 10px; }
 .qe-add-split:hover, .qe-add-split:has([aria-expanded="true"]) { border-color: var(--accent); }
 .qe-add-split > button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 0; min-height: 40px; font: 600 15px var(--font); color: var(--ink); background: none; border: 0; cursor: pointer; }
 .qe-add-main { flex: 1; border-radius: 9px 0 0 9px; }
@@ -510,3 +512,24 @@ div.qe-group-material { padding: 12px; }
 .qe-split-key > span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; vertical-align: -1px; background: var(--c); border-radius: 3px; }
 .qe-split-hint { margin: 0; }
 @media (forced-colors: active) { .qe-split > i { background: Highlight; } .qe-split-key > span::before { background: CanvasText; } }
+
+/* ---------- selected questions, and making a pool (pick.js): rows as tick boxes, and a bar that stays at the bottom of the screen ---------- */
+.qe-tick { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; margin: 0 3px; color: transparent; background: var(--bg); border: 2px solid var(--ink-2); border-radius: 4px; }
+[aria-checked="true"] > .qe-tick { color: #fff; background: var(--accent); border-color: var(--accent); }
+.qe-picking .qe-row-btn { user-select: none; scroll-margin: 96px 0 120px; }
+.qe-row-btn:is([aria-checked="true"], [aria-pressed="true"]) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, var(--bg)); }
+.qe-picking :is(.qe-divider, .qe-group-head, .qe-group-material, .qe-new-group) { opacity: 0.55; }
+.qe-pick { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-height: 64px; padding: 11px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 18px rgba(0, 0, 0, 0.12); }
+.qe-pick .qe-group-set[hidden], .qe-pick-hint[hidden] { display: none; }
+.qe-pick .input.qe-pick-num { width: 64px; text-align: right; }
+@media (max-width: 560px) { .qe-pick .qe-group-set + .qe-group-set { margin-left: 0; } }
+@media (max-width: 560px) {
+  .qe-add-line { flex-direction: column; }
+  .qe-pick { bottom: max(12px, env(safe-area-inset-bottom, 0px)); }
+  .qe-pick > .qe-pick-hint { flex-basis: 100%; }
+  .qe-pick > .btn { flex: 1; }
+  .qe-pick > .qe-grow { flex-basis: 100%; height: 0; }
+}
+.qe:has(.qe-dragging) .qe-selbar { visibility: hidden; } /* out of the way of a drop */
+.qe-drag-n { position: absolute; top: -100px; left: 0; padding: 6px 12px; font-weight: 600; color: var(--ink); background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; }
+@media (forced-colors: active) { [aria-checked="true"] > .qe-tick { color: Highlight; } .qe-row-btn[aria-pressed="true"] { border-color: Highlight; } }

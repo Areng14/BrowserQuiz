@@ -10,6 +10,7 @@ import { imageSrc } from './choices.js';
 import { renderPane, sectionTimeProblem, selectDivider } from './pane.js';
 import { addQuestion, moveQuestion, renderOutline, select } from './outline.js';
 import { poolProblem } from './groups.js';
+import { cancelPicking, clearSelected, picking } from './pick.js';
 import { defaultType } from './addmenu.js';
 
 // ---------- save ----------
@@ -134,13 +135,14 @@ const leave = async () => { if (await leaveOk()) showHome('quizzes'); };
 function onKey(e) {
   if (!ed.root.isConnected) { document.removeEventListener('keydown', onKey); return; }
   const mod = e.ctrlKey || e.metaKey;
+  if (e.key === 'Escape' && (picking() || ed.multi) && !document.querySelector('dialog[open]')) { e.preventDefault(); if (picking()) cancelPicking(); else clearSelected(); return; }
   if (mod && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 's') { e.preventDefault(); save(); } else if (mod && e.key === 'Enter') {
     e.preventDefault();
     addQuestion(ed.quiz.questions[ed.sel] ? ed.quiz.questions[ed.sel].type : ed.quiz.questions.length ? ed.quiz.questions[ed.quiz.questions.length - 1].type : defaultType());
   } else if (e.altKey && !mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
     e.preventDefault();
     const d = e.key === 'ArrowUp' ? -1 : 1;
-    if (e.shiftKey) { if (ed.sel >= 0) moveQuestion(ed.sel, ed.sel + d); } else select(ed.sel + d, true);
+    if (e.shiftKey) { if (ed.sel >= 0 && !ed.multi) moveQuestion(ed.sel, ed.sel + d); } else select(ed.sel + d, true);
   }
 }
 function onUnload(e) {
