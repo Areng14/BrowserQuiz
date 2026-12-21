@@ -59,7 +59,7 @@ function showFsOverlay() {
   if (S.done || !S.el || S.el.fsOverlay) return;
   const btn = h('button', { class: 'btn primary', type: 'button', text: 'Return to fullscreen', onclick: () => enterFullscreen() });
   const ov = h('div', { class: 'fs-overlay' },
-    h('div', { class: 'fs-card', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fs-title' },
+    h('div', { class: 'fs-card warn-modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'fs-title' },
       h('h2', { id: 'fs-title', text: 'You left fullscreen' }),
       // waiting for the teacher's Start (no quiz yet): leaving doesn't count until it starts (store.record)
       h('p', { text: !S.quiz ? 'Once the quiz starts, this counts as cheating.' : S.pausedAt ? 'Once the quiz goes on, this counts as cheating.' : 'Leaving fullscreen counts as cheating, and your teacher can see that you left. Go back to keep working.' }),
