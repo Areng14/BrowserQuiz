@@ -389,7 +389,8 @@ select.input:not([multiple]), select.select {
   .qmain.split-fit { overflow: hidden; display: flex; flex-direction: column; padding-top: 24px; padding-bottom: 24px; }
   .qmain.split-fit > .shared-split { flex: 1; min-height: 0; width: 100%; grid-template-rows: minmax(0, 1fr); }
   .qmain.split-fit > .shared-split > * { position: relative; overflow: auto; overscroll-behavior: contain; }
-  .qmain.split-fit > .shared-split > .shared { align-self: start; max-height: 100%; } /* short material: a short card */
+  /* short material: a short card, its top on the question's (the columns beside it keep 2px for focus rings) */
+  .qmain.split-fit > .shared-split > .shared { align-self: start; max-height: calc(100% - 4px); margin-top: 2px; }
   .qmain.split-fit > .shared-split > .shared-stack { align-self: stretch; max-height: none; padding: 2px 12px 2px 2px; }
   .qmain.split-fit > .shared-split > .qview { align-self: stretch; align-content: start; padding: 2px 12px 2px 2px; }
 }
@@ -489,7 +490,6 @@ select.input:not([multiple]), select.select {
 .btn .np-left { color: inherit; margin-left: 0.3em; }
 .time-up { display: flex; align-items: center; gap: 8px; font-size: 16px; }
 .time-up svg { flex: none; color: var(--ink-2); }
-.qview.review .nav-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
 .nav-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .nav-head h2 { margin: 0; }
 /* square and as tall as a small button, like the other icon-only buttons; .btn.small's padding would squeeze the icon */
