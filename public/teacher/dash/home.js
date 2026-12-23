@@ -305,6 +305,7 @@ function quizzesTab(data) {
       labeled(h('button', { class: 'btn small primary', type: 'button', onclick: () => openQuiz(null) }), 'plus', 'New quiz')),
     quizMsg,
     search,
+    data.quizzes.length ? null : h('p', { class: 't-muted', text: 'None yet.' }),
     data.quizzes.length ? h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table t-list' },
       h('thead', {}, h('tr', {}, ['Quiz', 'Questions', 'Time limit', 'Added'].map((x) => h('th', { text: x })), actionsHead())),
       h('tbody', {}, data.quizzes.map((x) => h('tr', { 'data-title': x.title.toLowerCase() },
@@ -365,7 +366,7 @@ function classesTab(data) {
         h('td', { class: 't-actions' },
           iconButton(h('button', { class: 'btn small', type: 'button', 'aria-label': `Edit ${x.name}`, onclick: () => showRoster(x.id) }), 'pencil', 'Edit'),
           moreMenu(`More for ${x.name}`, `class:${x.id}`, [
-            { text: 'Delete', danger: true, onclick: () => remove(`/api/t/rosters/${x.id}/delete`, `Delete ${x.name}?`, 'Past results stay.') }])))))), [], { by: 'Class', dir: 1 })) : null);
+            { text: 'Delete', danger: true, onclick: () => remove(`/api/t/rosters/${x.id}/delete`, `Delete ${x.name}?`, 'Past results stay.') }])))))), [], { by: 'Class', dir: 1 })) : h('p', { class: 't-muted', text: 'None yet.' }));
 }
 
 // A CSV in the encoding it was saved in: UTF-8, UTF-16 (Excel's "Unicode Text"), or else Windows-1252, which

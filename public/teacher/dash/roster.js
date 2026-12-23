@@ -15,7 +15,7 @@ function printSlips(className, students, ids) {
       h('div', { class: 'ps-who' },
         h('div', { class: 'ps-top' }, h('b', { text: 'BrowserQuiz' }), h('span', { text: className })),
         h('div', { class: 'ps-name', text: st.name })),
-      h('div', { class: 'ps-code' }, h('div', { class: 'ps-label', text: 'Your PIN' }), h('div', { class: 'ps-pin', text: ids[st.id] == null ? '—' : ids[st.id] }))))));
+      h('div', { class: 'ps-code' }, h('div', { class: 'ps-label', text: 'Your PIN' }), h('div', { class: 'ps-pin' + (String(ids[st.id] || '').length > 8 ? ' is-long' : ''), text: ids[st.id] == null ? '—' : ids[st.id] }))))));
   document.body.append(slips);
   document.body.classList.add('print-slips');
   const done = () => { slips.remove(); document.body.classList.remove('print-slips'); };
@@ -32,7 +32,9 @@ async function showRoster(id, { rename = false } = {}) {
   if (id) {
     try { roster = await api(`/api/t/rosters/${encodeURIComponent(id)}`); } catch (e) {
       // deleted, or an old link: say so in Classes instead of a blank page
-      if (e.message !== 'login' && seq === dash.navSeq) mount(shell('classes', h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
+      const gone = e.code === 'not_found';
+      if (e.message !== 'login' && seq === dash.navSeq) mount(shell('classes', h('section', { class: 't-section' },
+        h('h1', { text: gone ? 'Class not found' : "Couldn't open the class" }), h('p', { class: gone ? 't-muted' : 't-error', text: gone ? 'It may have been deleted.' : e.message }))));
       return;
     }
   }
@@ -149,13 +151,17 @@ async function showRoster(id, { rename = false } = {}) {
         : await post('/api/t/rosters', { name: name.value, text: add.value });
       // PINs were made for names given without one: back to the class, where they can be shown and printed
       if (r && r.made) { add.value = ''; removing.clear(); showRoster(id || r.id); } else showHome('classes');
-    } catch (e) { if (e.message !== 'login') msg.textContent = e.message; save.disabled = false; }
+    } catch (e) { if (e.message !== 'login') msg.textContent = e.message; save.disabled = false; if (e.code === 'bad_roster') add.focus(); }
   });
   // Pasted students, a new name or extra time aren't dropped without asking: Cancel, the sidebar, Back, reload
   const changed = () => name.value !== roster.name || !!add.value.trim() || removing.size > 0
     || roster.students.some((st) => st.id in timeChanges && timeChanges[st.id] !== Number(st.timeX || 1));
   const leaveOk = () => !changed() || ask.confirm({ title: 'Leave without saving?', text: "Changes you haven't saved are lost.", ok: 'Leave', danger: true });
   if (seq !== dash.navSeq) return;
+  // The tip is on the word PIN, not the box: it would cover Save for as long as they type
+  const pin = h('span', { class: 't-term', tabindex: '0', text: 'PIN' });
+  tip(pin, pin, 'Students pick their name and type their PIN to sign in: their school ID, or one you make up. A name on its own gets a random PIN.');
+  add.setAttribute('aria-describedby', pin.getAttribute('aria-describedby'));
   const page = h('section', { class: 't-section' },
     h('h1', { text: id ? 'Edit class' : 'New class' }),
     h('label', { class: 'field', for: 'class-name' }, h('span', { class: 'field-label', text: 'Class name' }), name),
@@ -163,10 +169,9 @@ async function showRoster(id, { rename = false } = {}) {
       list ? showIds : null, list ? printIds : null,
       list ? moreMenu(`More for ${roster.name}`, `class:${id}`, [{ text: 'New PINs for everyone', danger: true, onclick: newPins }]) : null) : null,
     list,
-    tip(h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label', text: id ? 'Add students: name, PIN (one per line)' : 'Students: name, PIN (one per line)' }), add), add,
-      'Students pick their name and type their PIN to sign in: their school ID, or one you make up. A name on its own gets a random PIN.'),
-    h('div', { class: 't-row' }, save, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: async () => { if (await leaveOk()) showHome('classes'); } })),
-    msg);
+    h('label', { class: 'field', for: 'class-add' }, h('span', { class: 'field-label' }, id ? 'Add students: name, ' : 'Students: name, ', pin, ' (one per line)'), add),
+    msg,
+    h('div', { class: 't-row' }, save, h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: async () => { if (await leaveOk()) showHome('classes'); } })));
   mount(shell('classes', page));
   guard(leaveOk);
   const onUnload = (e) => {
