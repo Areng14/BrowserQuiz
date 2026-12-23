@@ -8,6 +8,7 @@
 /* corrections' start: the score in the quiz's frame (entry.js), what's left to fix and Start corrections in its bottom bar */
 .qmain > .panel.scores { margin: 0 auto; }
 .qmain > .panel.scores > .error:empty { display: none; }
+.sc-title { display: none; } /* phones: the top bar has no room for the quiz's title */
 .sc-corr { display: flex; align-items: center; gap: 16px; }
 .sc-corr p { margin: 0; font-size: 16px; white-space: nowrap; }
 .sc-part { display: grid; gap: 8px; }
@@ -27,6 +28,7 @@
 .sc-wrong { color: var(--bad); }
 .sc-some { color: var(--warn); }
 @media (max-width: 600px) {
+  .qmain > .sc-title { display: block; margin: 0 0 16px; }
   .sc-total b { font-size: 44px; }
   .sc-grid { grid-template-columns: repeat(auto-fill, minmax(48px, 1fr)); }
 }

@@ -25,6 +25,19 @@ function fillPins(students, taken) {
   for (const s of students) if (!s.sid) { s.sid = newPin(taken); made++; }
   return made;
 }
+// Two students with the same name look the same in the sign-in list, so each could pick the other's row: refused
+// until the teacher says to save it anyway. before: the names staying in the class (those are left be).
+function sameNames(students, before, anyway) {
+  if (anyway) return;
+  const fold = (n) => P.foldName(n).trim();
+  const seen = new Set(before.map(fold));
+  const twice = new Map();
+  for (const s of students) { const k = fold(s.name); if (seen.has(k)) twice.set(k, s.name); else seen.add(k); }
+  if (!twice.size) return;
+  const names = [...twice.values()];
+  const more = names.length > 3 ? ` and ${names.length - 3} more` : '';
+  throw new HttpError(409, 'same_names', `More than one student is named ${names.slice(0, 3).join(', ')}${more}. Add a middle initial so they can pick the right one when they sign in.`);
+}
 
 module.exports = function rosterRoutes(r) {
   // New class from a CSV file ({ csv }) or the roster maker's pasted list ({ text }).
@@ -49,6 +62,7 @@ module.exports = function rosterRoutes(r) {
     }
     if (problems.length) return json(res, 400, { error: 'bad_roster', message: problems.slice(0, 5).join(' ') });
     if (students.length > 500) return json(res, 400, { error: 'bad_roster', message: 'A class can have at most 500 students.' });
+    sameNames(students, [], body.anyway);
     const made = fillPins(students, new Set());
     const id = crypto.randomUUID();
     tx(() => {
@@ -120,6 +134,7 @@ module.exports = function rosterRoutes(r) {
     const has = q('SELECT COUNT(*) AS n FROM roster_students WHERE roster_id = ? AND removed = 0').get(roster.id).n;
     const going = remove.filter((sid) => q('SELECT 1 FROM roster_students WHERE id = ? AND roster_id = ? AND removed = 0').get(sid, roster.id)).length;
     if (students.length && has - going + students.length > 500) return json(res, 400, { error: 'bad_roster', message: 'A class can have at most 500 students.' });
+    if (students.length) sameNames(students, q('SELECT id, bq_name(name, id, roster_id) AS name FROM roster_students WHERE roster_id = ? AND removed = 0').all(roster.id).filter((x) => !remove.includes(x.id)).map((x) => x.name), body.anyway);
     tx(() => {
       const name = String(body.name || '').trim().slice(0, 80);
       if (name) q('UPDATE rosters SET name = ? WHERE id = ?').run(name, roster.id);

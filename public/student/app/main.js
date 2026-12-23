@@ -2,7 +2,7 @@
 // The student never learns anything about integrity from this UI. The server keeps all of that.
 // Each part of it is a module in this folder; this one starts it (window.BQ.app).
 
-import { BQ, ERRORS, S, api, cfg, resetState, root, setUp } from './state.js';
+import { BQ, CODE_ALPHABET, ERRORS, S, api, cfg, resetState, root, setUp } from './state.js';
 import { exitFullscreen } from './dom.js';
 import { pageParams } from './theme.js';
 import { screenJoin, screenRules } from './entry.js';
@@ -18,6 +18,9 @@ function pickUp(r, code) {
   if (!r || !r.status) return screenJoin(null, code);
   S.run = r.run;
   S.me = { name: r.name };
+  // They followed a link to another quiz: this one still comes first, and "Use a different code" goes there
+  const link = String(code || '').toUpperCase().replace(CODE_ALPHABET, '');
+  if (link !== S.run.joinCode) S.linkCode = link;
   // not started yet: the rules again (agreeing goes back into lockdown; doing it twice counts as
   // reopening, server /api/ready)
   if (r.status === 'waiting' || r.status === 'admitted') return screenRules();

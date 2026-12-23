@@ -141,7 +141,7 @@ function screenDone(kind) {
   if (quitSeb) {
     screen.querySelector('.panel').append(h('div', {}, h('a', { class: 'btn primary', href: '/seb-quit.html', text: 'Quit Safe Exam Browser' })));
   }
-  if (kind !== 'already') screen.prepend(confetti());
+  if (kind !== 'already' && kind !== 'time') screen.prepend(confetti()); // running out of time isn't cheered
   mount(screen);
   watchReturn(screen, kind);
 }

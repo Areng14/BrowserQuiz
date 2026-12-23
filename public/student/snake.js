@@ -61,7 +61,7 @@
     }
     const speed = () => Math.max(65, 150 - (body.length - 3) * 4); // ms a step, faster as it grows
     function label() {
-      score.textContent = `Length ${body.length}${best ? ` · Best ${best}` : ''}`;
+      score.textContent = `Length ${body.length}${best ? `, best ${best}` : ''}`;
       canvas.setAttribute('aria-label', over ? `Game over, length ${body.length}` : paused ? `Paused, length ${body.length}` : `Snake, length ${body.length}`);
       play.textContent = over ? 'Play again' : paused ? 'Resume' : 'Play';
       play.hidden = running || mirror;

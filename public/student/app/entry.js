@@ -10,7 +10,7 @@ import { loadScratch } from './scratch.js';
 import { loadMarks, marksIn, mdOpts } from './marks.js';
 import { phoneSized } from './code.js';
 import { hideFsOverlay, screenClosed, showFsOverlay, showLeftWarning, signedOut } from './overlays.js';
-import { confetti } from './done.js';
+import { confetti, screenDone } from './done.js';
 import { claimed, otherTab } from './tabs.js';
 import { cheers, scoreFrame, scorePanel, screenScores } from './scores.js';
 
@@ -78,6 +78,19 @@ function entryQuit(...kids) {
       icon('exit', 16), h('span', { class: 'icon-label', text: 'Quit Safe Exam Browser' })));
   }
   return main;
+}
+
+// Out of a quiz that isn't the one they want: the rules, and practice or corrections (nothing is lost, they can
+// sign in again). Not an exam already under way. A link to another quiz (main.js pickUp) goes straight to it.
+// In Safe Exam Browser, quitting it is the way out.
+function otherCode() {
+  if (IN_SEB) return null;
+  return h('button', { class: 'btn', type: 'button', text: 'Use a different code', onclick: () => {
+    const code = S.linkCode;
+    clearInterval(S.poll);
+    resetState();
+    screenJoin(null, code);
+  } });
 }
 
 // A quiz that needs Safe Exam Browser: the seb:// (sebs:// on https) link starts SEB with the quiz's settings.
@@ -161,6 +174,8 @@ function screenSebLaunch(code) {
 function screenWho(err) {
   const run = S.run;
   let picked = null;
+  let found = []; // the names in the list
+  const called = (n) => found.filter((m) => !m.name.trim().localeCompare(n.trim(), undefined, { sensitivity: 'base' }));
   let seq = 0;
   let timer = 0;
   const name = h('input', {
@@ -191,9 +206,17 @@ function screenWho(err) {
     said.textContent = `${m.name} picked`;
     sid.focus();
   }
+  // Names match from 3 letters (or a whole short name). Said only once they stop typing.
+  const askMore = () => {
+    timer = setTimeout(() => {
+      hint.hidden = false;
+      hint.textContent = 'Type at least 3 letters.';
+      said.textContent = hint.textContent;
+    }, 700);
+  };
   async function search() {
     const q = name.value.trim();
-    if (q.length < 2) { close(); return; }
+    if (q.length < 2) { close(); if (q) askMore(); return; }
     const mine = ++seq;
     let res;
     try { res = await api.findNames({ runId: run.runId, q, scores: run.scores || undefined }); } catch (e) {
@@ -205,10 +228,10 @@ function screenWho(err) {
       return;
     }
     if (mine !== seq || picked) return;
-    const matches = (res && res.matches) || [];
+    const matches = found = (res && res.matches) || [];
     if (!matches.length) {
       close();
-      if (q.length < 3) return; // names match from 3 letters (or a whole short name)
+      if (q.length < 3) { askMore(); return; }
       hint.hidden = false;
       hint.textContent = 'No match. Start with your first or last name.';
       said.textContent = hint.textContent;
@@ -253,6 +276,7 @@ function screenWho(err) {
     demoHint('Demo: type ', h('b', { text: 'Av' }), ', pick Ava Martinez, PIN ', h('b', { text: '204511' })));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    if (!picked && called(name.value).length === 1) pick(called(name.value)[0]); // typed in full
     (picked ? sid : name).parentNode.append(msg); // under the field it's about
     if (!picked) { msg.textContent = 'Pick your name from the list.'; name.focus(); return; }
     if (!sid.value.trim()) { msg.textContent = 'Type your PIN.'; sid.focus(); return; }
@@ -264,10 +288,12 @@ function screenWho(err) {
       if (got && got.run) Object.assign(S.run, got.run); // corrections: what this student has to correct
       if (got && got.timeLimitMin != null) S.run.timeLimitMin = got.timeLimitMin; // with any extra time they get
       S.me = { name: picked.name };
+      if (got && got.submitted) return screenDone('already');
       screenRules();
     } catch (ex) {
       if (ex && ex.code === 'run_closed') return screenClosed();
-      msg.textContent = errorText(ex);
+      msg.textContent = ex && ex.code === 'bad_id' && called(picked.name).length > 1
+        ? `Wrong PIN for that name. Try the other ${picked.name}.` : errorText(ex);
       btn.disabled = false; btn.textContent = 'Continue';
       sid.select();
     }
@@ -401,7 +427,7 @@ function screenPractice(err) {
     h('div', { class: 'heading' },
       h('h1', { text: 'Practice' }),
       h('p', { text: summaryLine(S.run) })),
-    btn, msg)));
+    h('div', { class: 'seb-launch' }, btn, otherCode()), msg)));
   btn.focus();
 }
 
@@ -416,7 +442,9 @@ function screenCorrections(err) {
   const msg = h('p', { class: 'error', role: 'alert', text: err || '' });
   btn.addEventListener('click', () => beginQuiz(btn, msg, btn.textContent));
   if (sc && !n) {
-    const screen = scoreFrame(S.run.title, scorePanel(sc));
+    const body = scorePanel(sc);
+    body.append(h('div', {}, otherCode()));
+    const screen = scoreFrame(S.run.title, body);
     if (cheers(sc)) screen.prepend(confetti());
     mount(screen);
     return;
@@ -426,7 +454,7 @@ function screenCorrections(err) {
     const body = sc ? scorePanel(sc)
       : h('div', { class: 'panel scores' }, h('div', { class: 'heading' }, h('h1', { text: 'Corrections' }),
         h('p', { text: 'Your answers from the quiz are filled in.' })));
-    body.append(msg);
+    body.append(h('div', {}, otherCode()), msg);
     mount(scoreFrame(S.run.title, body,
       h('div', { class: 'sc-corr' }, h('p', {}, h('b', { text: plural(n, 'question') }), ' to fix'), btn)));
     btn.focus();
@@ -435,7 +463,7 @@ function screenCorrections(err) {
   if (!n) {
     mount(entry(h('div', { class: 'panel', role: 'status' },
       h('p', { class: 'eyebrow', text: S.run.title }),
-      h('div', { class: 'heading' }, h('h1', { text: 'Nothing to correct' })))));
+      h('div', { class: 'heading' }, h('h1', { text: 'Nothing to correct' })), h('div', {}, otherCode()))));
     return;
   }
 }
@@ -488,7 +516,7 @@ function screenRules(err) {
       S.run.marked ? h('li', { text: 'Your screen is marked, so a photo of it shows whose it was.' }) : null,
       mins || S.run.ends ? h('li', { text: 'The quiz turns itself in when time runs out.' }) : null),
     checkList,
-    btn, msg,
+    h('div', { class: 'seb-launch' }, btn, otherCode()), msg,
     cfg.demo && prechecks().some((c) => !c.ok) ? demoHint('Demo: checks are shown but not enforced here.') : null);
 
   btn.addEventListener('click', () => { clearInterval(S.poll); agreeAndWait(btn, msg); });
@@ -653,4 +681,4 @@ function highlightsNow() {
   return out;
 }
 
-export { agreeAndWait, beginQuiz, entry, overview, quizDirections, screenJoin, screenPractice, screenRules, summaryLine };
+export { agreeAndWait, beginQuiz, entry, otherCode, overview, quizDirections, screenJoin, screenPractice, screenRules, summaryLine };
