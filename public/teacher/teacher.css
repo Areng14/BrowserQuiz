@@ -249,6 +249,7 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 .t-menu-item:focus-visible { box-shadow: inset 0 0 0 2px var(--accent); }
 /* Names and titles wrap instead of pushing the other columns off */
 .t-table td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 10ch; max-width: 32ch; }
+.t-table td.t-wraps { white-space: normal; overflow-wrap: anywhere; min-width: 16ch; }
 .t-run td:first-child { max-width: none; } /* the name inside is cut short instead (.t-name) */
 .t-run tbody td:nth-child(2), .t-run tbody td.t-progress { white-space: nowrap; } /* beats the wrap below */
 .t-run td:not(.t-actions) { white-space: normal; } /* status and score wrap too, on the live run's many columns */
@@ -566,13 +567,14 @@ button.t-joincode:hover { background: var(--soft); }
 .t-gq { display: grid; grid-template-columns: 260px minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 8px; }
 .t-gq-side { position: sticky; top: 16px; display: grid; gap: 8px; max-height: calc(100vh / var(--zoom, 1) - 32px); min-height: 0; grid-template-rows: auto minmax(0, 1fr); }
 .t-gq-count { margin: 0; padding: 0 10px; font-size: 14px; color: var(--ink-2); }
-.t-gq-list { margin: 0; padding: 6px; list-style: none; display: grid; align-content: start; gap: 2px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
+.t-gq-list { position: relative; margin: 0; padding: 6px; list-style: none; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 2px; border: 1px solid var(--line); border-radius: 8px; overflow: auto; }
 .t-gq-who { width: 100%; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border: 0; border-radius: 6px; background: none; font: inherit; color: var(--ink); text-align: left; cursor: pointer; }
 .t-gq-who:hover { background: var(--soft); }
 .t-gq-who.on { background: color-mix(in srgb, var(--accent) 16%, var(--bg)); font-weight: 600; }
 .t-gq-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .t-gq-st { flex: none; font-size: 14px; font-weight: 500; color: var(--ink-2); }
 .t-gq-st.ok { color: var(--good); font-weight: 600; }
+.t-gq-who.on .t-gq-st { color: var(--ink); } /* colors are too faint on the picked row */
 .t-gq-pane { display: grid; gap: 16px; min-width: 0; }
 .t-gq-pane > h2 { margin: 0; }
 .t-gq-pane > .t-answers { margin: 0; gap: 0; }
@@ -580,11 +582,16 @@ button.t-joincode:hover { background: var(--soft); }
 .t-gq-grade { display: grid; gap: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
 .t-gq-grade .t-rubric { margin: 0; display: grid; gap: 8px; }
 .t-gq-grade .t-rubric p { margin: 0; }
-.t-gq-points { display: flex; align-items: center; gap: 10px; }
+.t-gq-points { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; } /* no room for what's wrong beside it: under it */
 .t-gq-points label, .t-gq-fb label, .t-gq-grade .t-rubric > p { font-weight: 600; font-size: 15px; }
 .t-gq-points .input.t-points { width: 96px; height: 40px; min-height: 40px; }
 .t-gq-fb { display: grid; gap: 8px; }
 .t-gq-feedback { width: 100%; resize: vertical; font: inherit; }
+@media (pointer: coarse) {
+  .t-gq-feedback { font-size: 16px; }
+  .t-rubric .t-check { min-height: 40px; }
+  .t-gq-grade .t-rubric { gap: 0; }
+}
 @media (max-width: 820px) {
   .t-gq { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .t-gq-side { position: static; max-height: none; }
@@ -609,7 +616,7 @@ th.num .t-sort { flex-direction: row-reverse; }
 .t-list .t-actions { width: 1%; text-align: right; }
 
 @media (min-width: 2300px) { .t-app { zoom: 1.2; --zoom: 1.2; } } /* --zoom: for heights in vh, which zoom scales */
-.t-answers .t-grade, .t-answers .t-adjust { margin-top: 10px; }
+.t-answers :is(.t-grade, .t-adjust, .t-q-note) { margin-top: 10px; }
 /* Touch screens: 16px fields (iPhones zoom in on smaller ones) and finger-sized links */
 @media (pointer: coarse) {
   .t-textarea, .qe-mono, .qe-grid, .qe-tools .qe-narrow { font-size: 16px; }

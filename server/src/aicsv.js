@@ -81,6 +81,8 @@ function parseRows(text) {
 const YES = /^(yes|y|true|1|met|✓|✔|x)$/i;
 const NO = /^(no|n|false|0|not met|✗|✘|-)$/i;
 
+const NO_GRADES = "No grades found. Copy the AI's whole reply and paste it here.";
+
 // What the pasted CSV says, checked against the answers it's for. answers: Map("tok.qid" -> { qq, job,
 // a }). Returns { grades: Map("tok.qid" -> { items: {id: {met, why}}, points, why }), skipped: [why] }.
 function readCsv(text, answers) {
@@ -91,12 +93,12 @@ function readCsv(text, answers) {
   if (block && /answer\s*"?\s*,/i.test(block[1])) src = block[1];
   const lines = src.replace(/```[a-z]*\n?/gi, '\n').split(/\r?\n/);
   const at = lines.findIndex((l) => /^\s*"?answer"?\s*,/i.test(l));
-  if (at < 0) return { grades: new Map(), skipped: ['No CSV header found. It should start with: answer,item,met,points,reason'], rows: 0 };
+  if (at < 0) return { grades: new Map(), skipped: [NO_GRADES], rows: 0 };
   const rows = parseRows(lines.slice(at).join('\n'));
   const head = rows.shift().map((h) => h.toLowerCase().replace(/[^a-z]/g, ''));
   const col = (n) => head.indexOf(n);
   const [ci, cit, cm, cp, cr] = ['answer', 'item', 'met', 'points', 'reason'].map(col);
-  if (ci < 0) return { grades: new Map(), skipped: ['The CSV needs an answer column.'], rows: 0 };
+  if (ci < 0) return { grades: new Map(), skipped: [NO_GRADES], rows: 0 };
   const grades = new Map();
   const seen = new Set();
   const twice = new Set(); // answers with two rows for the same thing: which one is right? Left for the teacher.
