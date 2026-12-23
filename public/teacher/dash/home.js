@@ -69,11 +69,11 @@ async function route() {
     return;
   }
   if (!dash.who) { try { const me = await api('/api/t/me'); dash.who = me.teacher; dash.version = me.version; } catch (e) { return; } } // signs in first if needed
-  const [a, b, c] = location.hash.slice(1).split('/');
+  const [a, b, c, d] = location.hash.slice(1).split('/');
   const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } }; // a mangled link: not found, not a blank page
   const id = b ? dec(b) : null;
   if (a === 'run' && id) showRun(id);
-  else if (a === 'grade' && id) showGrade(id, c ? dec(c) : null);
+  else if (a === 'grade' && id) showGrade(id, c ? dec(c) : null, d ? { attempt: dec(d) } : null);
   else if (a === 'class') showRoster(id === 'new' ? null : id);
   else if (a === 'quiz') openQuiz(id === 'new' ? null : id);
   else if (a === 'grades' && id !== 'all') { dash.gradesFor = id; showHome('grades'); } // #grades/<class>
@@ -141,7 +141,7 @@ const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTa
   h('tbody', {}, runs.map((r) => h('tr', {},
     h('td', {}, h('button', { class: 't-link t-mono', type: 'button', text: r.code, onclick: () => showRun(r.id) })),
     // the quiz's name opens its results too, as the code does (where a teacher looks for it)
-    h('td', {}, h('button', { class: 't-link', type: 'button', text: r.quiz, onclick: () => showRun(r.id) })), h('td', { text: r.roster }),
+    h('td', { class: 't-wraps' }, h('button', { class: 't-link', type: 'button', text: r.quiz, onclick: () => showRun(r.id) })), h('td', { class: 't-wraps', text: r.roster }),
     h('td', { class: isOpen(r) ? 'st-good' : 't-muted', text: runStatus(r) }),
     h('td', { class: 'num', 'data-label': 'Joined', text: String(r.joined) }), h('td', { 'data-label': 'Started', 'data-sort': String(r.createdAt), text: date(r.createdAt) }),
     kept ? keptCell(r) : null,
@@ -149,7 +149,7 @@ const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTa
     h('td', { class: 't-actions' }, moreMenu(`More for ${r.code}`, `run:${r.id}`, [
       h('a', { href: `/teacher/report.html?run=${encodeURIComponent(r.id)}`, target: '_blank', rel: 'noopener', text: 'Class report' }),
       r.status === 'open' ? null : h('a', { href: gradesHref(r.id), download: true, text: 'Download grades' }),
-      { text: 'Delete', danger: true, onclick: () => remove(`/api/t/runs/${r.id}/delete`, `Delete ${r.code} and all its results?`,
+      { text: 'Delete', danger: true, onclick: () => remove(`/api/t/runs/${r.id}/delete`, `Delete ${r.quiz} for ${r.roster} (${r.code}) and all its results?`,
         [r.hasCorrections ? 'Its corrections go too.' : null, isOpen(r) ? "It's still open: anyone taking it gets signed out." : null].filter(Boolean).join(' ') || null) }])))))), ['Joined'], { by: 'Started', dir: -1 }));
 
 // Start a quiz: what, who, and how it's locked down. (Open ones are under the Open tab.)

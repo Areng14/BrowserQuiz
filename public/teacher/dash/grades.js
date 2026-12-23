@@ -93,7 +93,8 @@ function gradebook(g) {
     }
     if (x.k === 'score') return h('td', {}, scored(report(x.a, ''), x));
     if (x.k === 'invalid') { const a = report(x.a, 'Invalidated', 'gb-bad'); return tip(h('td', {}, a), a, 'Counts as 0%'); }
-    if (x.k === 'review') return h('td', {}, h('a', { class: 'gb-needs', href: '#grade/' + encodeURIComponent(quiz.runId), text: 'Needs grading' }));
+    // straight to this student's answer, unless names are hidden while grading: that would say whose it is
+    if (x.k === 'review') return h('td', {}, h('a', { class: 'gb-needs', href: '#grade/' + encodeURIComponent(quiz.runId) + (dash.who && dash.who.hideNames === false ? '//' + encodeURIComponent(x.a) : ''), text: 'Needs grading' }));
     if (x.k === 'grading') return h('td', { class: 't-muted', text: 'Grading…' });
     return h('td', { class: 't-muted' }, h('span', { 'aria-hidden': 'true', text: '—' }), h('span', { class: 'sr-only', text: "Didn't take it" }));
   };
@@ -154,7 +155,9 @@ function scroller(gb, box, rail, thumb, older, newer) {
   const head = box.querySelector('thead tr');
   const pinned = () => {
     const w = (sel) => head.querySelector(sel).offsetWidth; // 0 when it isn't shown
-    return { left: w('.gb-name') + w('.gb-start'), right: w('.gb-end') };
+    // on the smallest phones Average isn't pinned (grades.css): it scrolls with the quizzes
+    const avg = getComputedStyle(head.querySelector('.gb-start')).left === 'auto' ? 0 : w('.gb-start');
+    return { left: w('.gb-name') + avg, right: w('.gb-end') };
   };
   const colW = () => (head.querySelector('.gb-q') || {}).offsetWidth || 120;
   const page = () => { const p = pinned(); return Math.max(1, Math.floor((box.clientWidth - p.left - p.right) / colW())) * colW(); };

@@ -24,7 +24,7 @@ function cell(quiz, a, corr) {
   if (!t) return { k: 'grading' };
   if (!t.max) return { k: 'none' }; // a quiz with no points: nothing to grade
   if (a.integrity === 'invalidated') return { k: 'invalid', p: 0, s: 0, m: t.max, a: a.id };
-  if (t.review || t.failed) return { k: 'review' };
+  if (t.review || t.failed) return { k: 'review', a: a.id };
   if (t.pending) return { k: 'grading' };
   const p = pct(t.score, t.max);
   const st = corr && C.standing(quiz, corr.run, corr.a);

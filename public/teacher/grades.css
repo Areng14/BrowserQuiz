@@ -87,12 +87,14 @@
   .gb-head .gb-dl { width: 34px; min-width: 34px; padding: 0; } /* square: 40px on touch screens (below) */
   .gb-head .gb-dl > svg { margin: 0; }
   .gb-dl-text { display: none; }
-  .gb { --name-w: 124px; --avg-w: 86px; --q-w: 112px; }
+  .gb { --name-w: 124px; --avg-w: 86px; --q-w: 120px; } /* a quiz column fits Needs grading */
   .gb-table th, .gb-table td { padding: 10px; }
   .gb-table thead .gb-name { padding: 10px; }
   .gb .btn.gb-arrow { display: none; }
   .gb-table .gb-avg.gb-end { display: none; }
   .gb-table .gb-avg.gb-start { display: table-cell; left: var(--name-w); right: auto; border-left: 0; border-right: 1px solid var(--line); }
 }
+/* the smallest phones: only the names stay put, so a whole quiz column fits beside them */
+@media (max-width: 359px) { .gb-table .gb-avg.gb-start { position: static; } .gb-table :is(thead, tfoot) .gb-avg.gb-start { position: sticky; left: auto; z-index: 2; } }
 .gb-table .gb-pct { margin-left: 8px; font-weight: 400; color: var(--ink-2); }
 @media (max-width: 600px) and (pointer: coarse) { .gb-head .gb-dl { width: 40px; min-width: 40px; } }
