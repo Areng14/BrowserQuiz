@@ -14,17 +14,18 @@ function showLogin() {
   const msg = h('p', { class: 't-error', role: 'alert' });
   const btn = h('button', { class: 'btn primary', type: 'submit', text: 'Sign in' });
   const pk = PASSKEYS ? h('button', { class: 'btn', type: 'button', text: 'Sign in with a passkey' }) : null;
-  if (pk) pk.addEventListener('click', () => passkeySignIn(pk, msg));
+  const pkMsg = h('p', { class: 't-error', role: 'alert' }); // the passkey's own, under its button
+  if (pk) pk.addEventListener('click', () => { msg.textContent = ''; passkeySignIn(pk, pkMsg); });
   const form = h('form', { class: 't-login' },
     h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
     h('h1', { text: 'Teacher sign in' }),
     h('label', { class: 'field', for: 'user' }, h('span', { class: 'field-label', text: 'Username' }), user),
     h('label', { class: 'field', for: 'pw' }, h('span', { class: 'field-label', text: 'Password' }), pw),
-    btn, pk ? tip(h('div', { class: 't-tip-grid' }, pk), pk, "Sign in with your fingerprint, face or phone instead of a password. Add a passkey first, in Settings.") : null, msg);
+    msg, btn, pk ? tip(h('div', { class: 't-tip-grid' }, pk), pk, "Sign in with your fingerprint, face or phone instead of a password. Add a passkey first, in Settings.") : null, pkMsg);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
-    btn.disabled = true; msg.textContent = '';
-    try { const r = await post('/api/t/login', { username: user.value.trim(), password: pw.value }); dash.justTyped = { pw: pw.value, at: Date.now() }; if (r && r.recoveryCode) showRecoveryCode(r.recoveryCode); else signedIn(); } catch (ex) { msg.textContent = ex.message === 'bad_password' ? 'Wrong password.' : ex.message === 'too_many' ? 'Too many tries. Wait a minute.' : ex.message; btn.disabled = false; pw.select(); }
+    btn.disabled = true; msg.textContent = pkMsg.textContent = '';
+    try { const r = await post('/api/t/login', { username: user.value.trim(), password: pw.value }); dash.justTyped = { pw: pw.value, at: Date.now() }; if (r && r.recoveryCode) showRecoveryCode(r.recoveryCode); else signedIn(); } catch (ex) { msg.textContent = ex.message === 'bad_password' ? 'Wrong username or password.' : ex.message === 'too_many' ? 'Too many tries. Wait a minute.' : ex.message; btn.disabled = false; pw.select(); }
   });
   const page = h('main', { class: 't-login-page' }, form, h('p', { class: 't-login-foot' }, ghLink()));
   // Unsaved work on screen (a quiz being written, a class being edited) when the session ends: a restart,
@@ -98,7 +99,7 @@ async function showSetPassword(first) {
       h('label', { class: 'field', for: 'pw-code' }, h('span', { class: 'field-label', text: 'Recovery code (keeps your quizzes)' }), code),
       h('label', { class: 't-check', for: 'pw-fresh' }, fresh, h('span', { text: "I don't have it: start over without my quizzes and results" })),
     ] : null,
-    h('div', { class: 't-row' }, btn, first ? null : h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: () => showHome() })), msg);
+    msg, h('div', { class: 't-row' }, btn, first ? null : h('button', { class: 'btn', type: 'button', text: 'Cancel', onclick: () => showHome() })));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     msg.textContent = '';
@@ -253,22 +254,27 @@ function showRecoveryCode(codeText, again) {
 // ---------- teacher accounts (admin) ----------
 function teachersSection() {
   const list = h('div', {});
-  const msg = h('p', { class: 't-small', role: 'status' });
+  const msg = h('p', { class: 't-small', id: 'teacher-msg', role: 'status' });
   const name = h('input', { class: 'input', id: 'teacher-name', placeholder: 'Jordan Lee', maxlength: '80' });
   const username = h('input', { class: 'input', id: 'teacher-user', placeholder: 'jlee', autocapitalize: 'none', spellcheck: 'false', maxlength: '32' });
   const add = labeled(h('button', { class: 'btn primary', type: 'submit' }), 'plus', 'Add teacher'); // the page's one action, as New class is Classes'
   // The temporary password shows once, here: the teacher picks their own when they first sign in.
-  const showTemp = (who2, temp) => msg.replaceChildren(`Give ${who2} this temporary password: `, h('code', { class: 't-temp', text: temp }), '. They pick their own when they sign in.');
+  const seen = () => msg.scrollIntoView({ block: 'nearest' }); // on a phone it's under the list and the form
+  const say = (text, bad) => { msg.className = bad ? 't-error' : 't-small'; msg.textContent = text; if (text) seen(); };
+  const showTemp = (who2, temp) => { say(''); msg.append(`Give ${who2} this temporary password: `, h('code', { class: 't-temp', text: temp }), '. They pick their own when they sign in.'); seen(); };
   async function load() {
     let r;
     try { r = await api('/api/t/teachers'); } catch (e) { return; }
     const act = async (x, action) => {
       if (action === 'disable' && !(await ask.confirm({ title: `Disable ${x.name}?`, text: "They're signed out and can't sign in. Their quizzes and results stay.", ok: 'Disable', danger: true }))) return;
+      if (action === 'reset' && !(await ask.confirm({ title: `Reset ${x.name}'s password?`,
+        text: x.pending ? 'Their temporary password stops working.' : "They're signed out and their old password stops working. To keep their quizzes, they need their recovery code or a passkey.",
+        ok: 'Reset password', danger: true }))) return;
       try {
         const out = await post(`/api/t/teachers/${x.id}/${action}`);
-        if (out.tempPassword) showTemp(x.name, out.tempPassword); else msg.textContent = '';
+        if (out.tempPassword) showTemp(x.name, out.tempPassword); else say('');
         load();
-      } catch (e) { msg.textContent = e.message; }
+      } catch (e) { say(e.message, true); }
     };
     list.replaceChildren(h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
       h('thead', {}, h('tr', {}, heads(['Name', 'Username', 'Quizzes', 'Classes', 'Status'], ['Quizzes', 'Classes']), actionsHead())),
@@ -293,7 +299,7 @@ function teachersSection() {
       name.value = '';
       username.value = '';
       load();
-    } catch (ex) { msg.textContent = ex.message; }
+    } catch (ex) { say(ex.message, true); }
     add.disabled = false;
   });
   load();

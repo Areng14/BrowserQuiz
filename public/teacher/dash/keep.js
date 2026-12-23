@@ -41,6 +41,7 @@ function keepCard(r) {
       tip(field('set-keep-mon', 'Monitoring', monitoring), monitoring, 'Network addresses, browsers, activity logs, mouse trails and typing replays are deleted this long after a quiz closes. Scores and invalidations stay.')),
     h('div', { class: 't-row t-set-foot' }, save, msg),
     facts);
+  form.addEventListener('input', () => { msg.textContent = ''; }); // "Saved." is about the last save, not this change
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     const next = { results: picked(results), monitoring: picked(monitoring) };

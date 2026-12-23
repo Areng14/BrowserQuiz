@@ -60,8 +60,8 @@ module.exports = function authRoutes(r) {
     if (!known) noteMiss(uname);
     await sleep(250);
     const ok = await A.checkPassword(String(body.password || ''), teacher ? teacher.pw_hash : null);
-    // The right password for an account that's turned off: say so (only someone with the password learns it)
-    if (ok && teacher.disabled) throw new HttpError(403, 'disabled', 'This account is turned off. Ask your admin to turn it back on.');
+    // The right password for an account that's disabled: say so (only someone with the password learns it)
+    if (ok && teacher.disabled) throw new HttpError(403, 'disabled', 'This account is disabled. Ask your admin to enable it.');
     if (!ok) {
       if (devRand) devMisses.set(devRand, (devMisses.get(devRand) || 0) + 1);
       if (devMisses.size > 5000) devMisses.delete(devMisses.keys().next().value);

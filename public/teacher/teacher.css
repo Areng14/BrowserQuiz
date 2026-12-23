@@ -165,7 +165,9 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--in
 .t-check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
 .t-auto { font-size: 12px; color: var(--ink-2); }
 input[type="file"].input { padding: 6px 10px; }
+.t-app .input::placeholder { color: var(--ink-2); opacity: 1; }
 .t-login { max-width: 360px; margin: 96px auto 0; padding: 0 16px; display: grid; gap: 14px; }
+.t-login > .t-error:empty { position: absolute; } /* no room, not even a gap, till there's something to say */
 .t-gh { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .t-gh svg { flex: none; margin-top: -1.5px; } /* the cat's middle on the letters' middle */
 .t-gh:hover { color: var(--accent); text-decoration: underline; }
@@ -233,6 +235,7 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 .t-pin-dots { color: var(--ink-2); letter-spacing: 0.1em; }
 /* adding a teacher: apart from the list above it */
 .t-section > .t-add { margin-top: 28px; }
+#teacher-msg { scroll-margin-bottom: 96px; } /* clear of a phone's tab bar */
 /* an empty message takes no room, not even the grid's gap (it stays in the page for screen readers to announce) */
 .t-section > .t-error:empty { position: absolute; }
 .t-section > .t-paste { margin-top: 16px; }
@@ -686,6 +689,9 @@ th.num .t-sort { flex-direction: row-reverse; }
 }
 .t-set-note { max-width: 62ch; color: var(--ink-2); line-height: 1.5; }
 .t-set-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.t-set-you { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.t-set-you > :last-child { grid-column: 1 / -1; } /* time zones have long names */
+.t-set-you select.input { text-overflow: ellipsis; }
 .t-set-grid .field, .t-set-card .t-tip-host { min-width: 0; }
 .t-set-foot { align-items: center; gap: 12px; }
 .t-set-msg:empty { display: none; }
@@ -708,7 +714,7 @@ th.num .t-sort { flex-direction: row-reverse; }
 .t-code-row > .btn.t-icon-only { width: auto; aspect-ratio: 1; }
 @media (max-width: 820px) {
   .t-set-card { padding: 18px; }
-  .t-set-grid { grid-template-columns: minmax(0, 1fr); }
+  .t-set-grid, .t-set-you { grid-template-columns: minmax(0, 1fr); }
   .t-set-inline { grid-template-columns: minmax(0, 1fr); }
   .t-set-inline > .btn { justify-self: start; }
 }
@@ -729,13 +735,13 @@ th.num .t-sort { flex-direction: row-reverse; }
   .pin-slip { display: grid; grid-template-columns: 40px minmax(0, 1fr); min-height: 84px; border: 1px dashed #9aa3b2; break-inside: avoid; font: 12px/1.3 system-ui, sans-serif; color: #111; background: #fff; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
   .pin-slip .ps-stub { background: #2257d6; display: grid; place-items: center; border-right: 2px dotted #fff; }
   .pin-slip .ps-stub img { width: 26px; height: 26px; }
-  .pin-slip .ps-main { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 16px 14px; }
+  .pin-slip .ps-main { display: grid; grid-template-columns: minmax(0, 1fr) fit-content(55%); align-items: center; gap: 12px; padding: 16px 14px; }
   .pin-slip .ps-who { display: grid; gap: 4px; }
-  .pin-slip .ps-top { display: flex; gap: 6px; font-size: 11px; color: #666; white-space: nowrap; overflow: hidden; }
-  .pin-slip .ps-top b { color: #111; font-weight: 800; }
-  .pin-slip .ps-top span { overflow: hidden; text-overflow: ellipsis; }
-  .pin-slip .ps-name { font-weight: 700; font-size: 17px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .pin-slip .ps-top { font-size: 11px; color: #666; overflow-wrap: anywhere; }
+  .pin-slip .ps-top b { margin-right: 6px; color: #111; font-weight: 800; }
+  .pin-slip .ps-name { font-weight: 700; font-size: 17px; line-height: 1.2; overflow-wrap: anywhere; } /* long names wrap: paper has no hover */
   .pin-slip .ps-code { text-align: right; padding-left: 12px; border-left: 1px solid #e3e7ee; }
   .pin-slip .ps-label { font-size: 11px; color: #666; }
-  .pin-slip .ps-pin { font: 700 26px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.1em; }
+  .pin-slip .ps-pin { font: 700 26px/1.1 ui-monospace, Menlo, Consolas, monospace; letter-spacing: 0.1em; overflow-wrap: anywhere; }
+  .pin-slip .ps-pin.is-long { font-size: 17px; letter-spacing: 0.04em; } /* a school's own long IDs, so the name has room too */
 }

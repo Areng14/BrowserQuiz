@@ -32,6 +32,7 @@ async function trace(view, f, again, back) {
     h('div', { class: 't-trace' }, h('div', { class: 't-trace-photo' }, shot), out));
   let bmp, marks;
   try { [bmp, marks] = await Promise.all([createImageBitmap(f), api('/api/t/marks')]); } catch (e) {
+    view.querySelector('.t-trace').classList.add('no-photo');
     return done(e.message === 'login' ? null : "That photo didn't open. Try another one.");
   }
   // the photo, fit to its box; the lines read are drawn on it once they're known
@@ -72,10 +73,10 @@ async function trace(view, f, again, back) {
   }
   function done(problem, none) {
     const retry = h('button', { class: 'btn primary t-ib', type: 'button', onclick: again }, icon(ICONS.camera, 16), 'Try another photo');
-    out.replaceChildren(
+    out.replaceChildren(...[
       h('p', { class: 't-trace-who', text: problem || (none ? 'No marks found' : 'Signed out') }),
       none ? h('p', { class: 't-muted', text: 'Get the whole screen in, straight on.' }) : null,
-      h('div', { class: 't-trace-acts' }, retry));
+      h('div', { class: 't-trace-acts' }, retry)].filter(Boolean));
   }
 }
 
