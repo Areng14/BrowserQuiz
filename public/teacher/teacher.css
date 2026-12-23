@@ -237,7 +237,7 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 /* long names: cut short, the whole name on hover and in the student's panel */
 .t-run .t-name > * { display: inline-block; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 /* a list of runs: long quiz and class names are cut short too (phones show them whole) */
-@media (min-width: 1101px) { .t-runs .t-cut { display: block; max-width: clamp(200px, calc(100vw - 990px), 480px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .t-runs.t-kept .t-cut { max-width: clamp(200px, calc(100vw - 1080px), 480px); } .t-runs.t-runs span.t-cut { max-width: 200px; } }
+@media (min-width: 1101px) { .t-runs .t-cut { display: block; max-width: clamp(200px, calc(100vw - 990px), 480px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .t-runs.t-kept .t-cut { max-width: clamp(160px, calc(100vw - 1104px), 480px); } .t-runs.t-runs span.t-cut { max-width: clamp(160px, calc(100vw - 1104px), 200px); } }
 .btn.t-menu-btn { display: inline-flex; align-items: center; justify-content: center; width: 34px; padding: 0; vertical-align: middle; }
 .t-menu-btn svg { flex: none; }
 .t-run-acts .btn.t-menu-btn { width: 40px; min-height: 40px; } /* beside full-size buttons */
