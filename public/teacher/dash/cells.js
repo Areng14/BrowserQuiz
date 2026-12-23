@@ -7,15 +7,18 @@ import { admitChecked, checkWhy } from './ai.js';
 import { showRun } from './run.js';
 
 // ---------- one running quiz ----------
-const gone = (a) => (a.status === 'waiting' || a.status === 'admitted') && a.seenAgo > 15000;
+const gone = (a) => (a.status === 'waiting' || a.status === 'admitted') && !a.never && a.seenAgo > 15000;
+// nothing from their computer for a while, before they start or while they work (a heartbeat comes every few seconds)
+const noSignal = (a) => gone(a) || (a.status === 'active' && a.lastBeatAgo > 15000);
 function statusCell(s) {
   // wrong student IDs typed for this name: a few are typos, many mean someone may be guessing
   const wrong = s.wrongIds ? `${s.wrongIds} wrong ${s.wrongIds === 1 ? 'PIN' : 'PINs'}` : '';
   if (!s.attempt) return wrong ? h('td', { class: s.wrongIds >= 5 ? 't-late' : 't-muted', text: `Not joined, ${wrong}` }) : h('td', { class: 't-muted', text: 'Not joined' });
   const a = s.attempt;
+  if (a.never) return h('td', { class: 't-muted', text: "Didn't take the quiz" });
   // Waiting for the start: reading the rules, or agreed and in full screen (Ready)
   // their screen stopped checking in (closed the browser, quit Safe Exam Browser): not ready any more
-  if (gone(a)) return h('td', { class: 't-late', text: `No signal for ${mmss(a.seenAgo)}` });
+  if (gone(a)) return h('td', { class: 'st-waiting', text: `No signal for ${mmss(a.seenAgo)}` });
   // a sign-in that looks off (another student's browser, a new network): says so, and why on hover, before Start
   if (a.status === 'waiting' && a.checks && a.checks.length) {
     const what = h('span', { class: 'st-waiting t-check-head', tabindex: '0' }, icon(ICONS.warn, 15), a.ready ? 'Check first' : 'Reading the rules');
@@ -24,15 +27,18 @@ function statusCell(s) {
   }
   if (a.status === 'waiting') return a.ready ? h('td', { class: 'st-good', text: 'Ready' }) : h('td', { class: 'st-waiting', text: 'Reading the rules' });
   if (a.status === 'admitted') return h('td', { text: 'Starting' });
-  // a heartbeat every few seconds; much longer without one and they've lost their connection
-  if (a.status === 'active') return a.lastBeatAgo > 15000 ? h('td', { class: 't-late', text: `No signal for ${mmss(a.lastBeatAgo)}` }) : h('td', { text: a.paused ? 'Paused' : 'In progress' });
+  // no heartbeat: they've lost their connection
+  if (noSignal(a)) return h('td', { class: 'st-waiting', text: `No signal for ${mmss(a.lastBeatAgo)}` });
+  if (a.status === 'active') return h('td', { text: a.paused ? 'Paused' : a.activity === 'idle' && a.on && a.on !== 'directions' ? 'Idle' : 'In progress' });
   return h('td', { class: 'st-good', text: 'Submitted' });
 }
+// why someone was invalidated: what they did, or the teacher (whose own words are in the student's panel)
+const whyInvalid = (reason) => (reason === 'teacher' ? 'By you' : LABEL[reason] || reason || '');
 function integrityCell(a) {
-  if (!a) return h('td');
-  if (a.integrity === 'invalidated') return h('td', { class: 'st-bad', title: LABEL[a.reason] || a.reason, text: 'Invalidated' }); // why: the student's panel
-  // Restoring doesn't re-arm the strikes, so say when a restored student has left again.
-  if (a.integrity === 'restored') return h('td', { class: a.leftAgain ? 'st-bad' : 'st-waiting', text: a.leftAgain ? `Restored, left ${a.leftAgain} more` : 'Restored' });
+  if (!a || (a.never && a.integrity === 'clean')) return h('td');
+  if (a.integrity === 'invalidated') return h('td', { class: 'st-bad', title: whyInvalid(a.reason), text: 'Invalidated' }); // why: the student's panel
+  // Un-invalidating doesn't re-arm the strikes, so say when they've left again.
+  if (a.integrity === 'restored') return h('td', { class: a.leftAgain ? 'st-bad' : 'st-waiting', text: a.leftAgain ? `Un-invalidated, left ${a.leftAgain} more` : 'Un-invalidated' });
   return h('td', { class: 'st-good t-clean', text: 'Clean' });
 }
 const phone = () => matchMedia('(max-width: 820px)').matches;
@@ -173,7 +179,7 @@ function browserName(ua) {
 }
 // Strikes, and how long they were away in all after a comma (ticking, in red, while they're away now)
 function strikesCell(a) {
-  if (!a) return h('td', { class: 'num', 'data-label': 'Strikes' });
+  if (!a || (a.never && !a.strikes)) return h('td', { class: 'num', 'data-label': 'Strikes' });
   const away = a.awayMs ? h('span', Object.assign({ class: a.awayNow ? 'st-bad' : 't-muted', text: (a.awayNow ? 'away ' : '') + mmss(a.awayMs) }, a.awayNow ? ticks('away', -a.awayMs) : {})) : null;
   return h('td', { class: 'num' + (!a.strikes && !away ? ' t-zero' : ''), 'data-label': 'Strikes', title: a.awayMs ? `Away ${mmss(a.awayMs)} in all` : null },
     String(a.strikes), away ? [h('span', { class: 't-muted', text: ', ' }), away] : null);
@@ -181,7 +187,7 @@ function strikesCell(a) {
 // The bar: answered out of all, colored by what they're doing (green working, blue reading, gray idle,
 // plain on directions), which hovering (and a screen reader) says in words.
 function progressCell(a) {
-  if (!a || a.status === 'waiting') return h('td', { class: 'num', 'data-label': 'Progress' });
+  if (!a || a.never || a.status === 'waiting') return h('td', { class: 'num', 'data-label': 'Progress' });
   const pct = a.total ? Math.round((a.answered / a.total) * 100) : 0;
   // on a part's directions (a part starting, or opened again): no color, it's neither working nor idle
   const dirs = a.status === 'active' && a.on === 'directions';
@@ -213,13 +219,19 @@ function progressCell(a) {
 // doesn't redraw while one is open (menuOpen), so it stays put; onClose catches it up.
 dash.menuOpen = false;
 dash.quizFind = ''; // the Quizzes tab's search, kept while it redraws
-dash.liveSort = { by: 'Status', dir: 1 }; // the live table's column sort: { by, dir }. Status first: flagged, then waiting, then the rest
-const STATUS_RANK = { waiting: 1, admitted: 2, active: 3, submitted: 4 };
+dash.liveSort = { by: 'Status', dir: 1 }; // the live table's column sort: { by, dir }. Status first: flagged, then no signal, then waiting, then the rest
+const STATUS_RANK = { waiting: 4, admitted: 5, active: 6, submitted: 7 };
 const INTEGRITY_RANK = { invalidated: 0, restored: 1, clean: 2 };
 const LIVE_SORT = {
   Student: (s) => s.name,
-  // flagged first (invalidated, or left again after being let back in), then by where they are: waiting, admitted, taking it, turned in
-  Status: (s) => (s.attempt ? (s.attempt.integrity === 'invalidated' || s.attempt.leftAgain ? 0 : 10) + (STATUS_RANK[s.attempt.status] || 0) : null),
+  // flagged first (invalidated, or left again after being let back in), then no signal, then by where they are: a sign-in
+  // to check, reading the rules, ready, admitted, taking it, turned in
+  Status: (s) => {
+    const a = s.attempt;
+    if (!a || a.never) return null;
+    const at = noSignal(a) ? 1 : a.status !== 'waiting' ? STATUS_RANK[a.status] || 0 : a.checks && a.checks.length ? 2 : a.ready ? STATUS_RANK.waiting : 3;
+    return (a.integrity === 'invalidated' || a.leftAgain ? 0 : 10) + at;
+  },
   Integrity: (s) => (s.attempt ? INTEGRITY_RANK[s.attempt.integrity] ?? 3 : null),
   Strikes: (s) => (s.attempt ? s.attempt.strikes : null),
   Progress: (s) => (s.attempt && s.attempt.total ? s.attempt.answered / s.attempt.total : null),
@@ -240,7 +252,8 @@ function moreMenu(label, key, items, onClose, opts) {
       it.classList.add('t-menu-item');
       it.removeAttribute('style');
       it.setAttribute('role', 'menuitem');
-      if (!it.dataset.inMenu) { it.dataset.inMenu = '1'; it.addEventListener('click', () => close(false)); }
+      // closed before the item's own click (capture), as below: a dialog it opens gives focus back to the button
+      if (!it.dataset.inMenu) { it.dataset.inMenu = '1'; it.addEventListener('click', () => close(true), true); }
       if (it.dataset.tip) { if (it.tipHost) tip.text(it, it.dataset.tip); else it.tipHost = tipped(it, it.dataset.tip); } // made once: the element stays
       return it.tipHost || it;
     }
@@ -338,4 +351,4 @@ function drawTrail(canvas, pts) {
   ctx.globalAlpha = 1;
 }
 
-export { CHATS, KEY_PAGES, LIVE_SORT, CORR_TIP, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink };
+export { CHATS, KEY_PAGES, LIVE_SORT, CORR_TIP, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, noSignal, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink, whyInvalid };

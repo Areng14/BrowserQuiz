@@ -72,7 +72,7 @@
   // A message to them: it pops up on their screen at their next heartbeat, as from the live page's ⋯.
   const messageBtn = $('w-message');
   messageBtn.addEventListener('click', async () => {
-    const text = await window.BQAsk.ask({ title: `Message ${name}`, label: 'Message', max: 500, ok: 'Send' });
+    const text = await window.BQAsk.ask({ title: `Message ${name}`, label: 'Message', max: 500, lines: 4, ok: 'Send' });
     if (!text || !text.trim()) return;
     messageBtn.disabled = true;
     try {

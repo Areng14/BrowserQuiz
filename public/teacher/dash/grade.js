@@ -6,7 +6,7 @@ import { aiDialog } from './ai.js';
 import { bench } from './bench.js';
 import { typeIn } from './typein.js';
 import { moreMenu } from './cells.js';
-import { setHash, shell } from './home.js';
+import { runTab, setHash, shell } from './home.js';
 import { showRun } from './run.js';
 
 // ---------- grading by question ----------
@@ -22,15 +22,13 @@ const KEPT = { same: 'Same as in the quiz', why: 'No reason given' };
 const QTYPE = { single: 'Multiple choice', multi: 'Select-all', text: 'Short answer', math: 'Math', graph: 'Graph', output: 'Predict the output', trace: 'Trace table', fill: 'Fill in the blanks', essay: 'Written answer', code: 'Code' };
 // Names hidden (Settings, on unless turned off): Student 1, 2, ... instead
 const hidden = () => !(dash.who && dash.who.hideNames === false);
-// the sidebar as on the quiz's own page (run.js), so going to grade and back doesn't move it
-const tabOf = (runId) => (dash.openRuns && dash.openRuns.some((r) => r.id === runId) ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give');
 async function showGrade(runId, qid, opts) {
   const o = opts || {};
   const seq = ++dash.navSeq;
   let data;
   const which = qid ? `?q=${encodeURIComponent(qid)}` : o.attempt ? `?attempt=${encodeURIComponent(o.attempt)}` : '';
   try { data = await api(`/api/t/runs/${encodeURIComponent(runId)}/grade${which}`); } catch (e) {
-    if (e.message !== 'login') mount(shell(tabOf(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
+    if (e.message !== 'login') mount(shell(runTab(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
     return;
   }
   if (seq !== dash.navSeq) return;
@@ -122,7 +120,7 @@ async function showGrade(runId, qid, opts) {
   const where = `${runId}/${q.id}`;
   const old = dash.gradeAt === where && document.querySelector('.t-gq-list');
   const listAt = old ? old.scrollTop : 0;
-  mount(shell(tabOf(runId), h('section', { class: 't-section t-gq-page' },
+  mount(shell(runTab(runId), h('section', { class: 't-section t-gq-page' },
     back,
     h('div', { class: 't-gq-bar' }, h('h1', { text: 'Grade' }), aiBtn),
     h('div', { class: 't-gq-qnav' }, prevQ, h('span', { class: 't-gq-pick' }, pickQ), nextQ),

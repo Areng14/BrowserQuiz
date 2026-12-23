@@ -125,6 +125,7 @@ Once you close it, the quiz's page shows three steps along the top: **Quiz**, **
 | --- | --- |
 | The wifi drops | Nothing. Students keep working and answers save automatically once it's back. If time ran out meanwhile, what they typed before then still counts if the wifi is back within 15 minutes. |
 | A laptop dies | Row's ⋯, then **Let back in** and they sign in on another computer and keep going. |
+| Closed the quiz by mistake | ⋯, then **Reopen quiz**. **Let everyone back in** is then under ⋯ too, and everyone who was turned in continues with the time they had left. |
 | Fire drill | Click **Pause quiz** (‖ beside **Announce**). Everyone gets their exact time back when you click **Resume quiz**. |
 | The quiz started late | ⋯, then **Add time for everyone**. With an end time, it moves too. |
 | The bell moved | ⋯, then **Change end time** or **Remove end time**. Everyone still working gets their clock again from it and a note on their screen. |

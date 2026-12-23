@@ -135,8 +135,10 @@ async function showRoster(id, { rename = false } = {}) {
   const showIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'eye', 'Show PINs');
   showIds.addEventListener('click', async () => {
     const show = !allShown();
+    const had = document.activeElement === showIds;
     if (show && !(await loadIds(showIds))) return;
     showPins(show);
+    if (had && document.activeElement === document.body) showIds.focus({ preventScroll: true }); // off while they loaded, which drops the focus
   });
   const printIds = labeled(h('button', { class: 'btn small', type: 'button' }), 'printer', 'Print PINs');
   printIds.addEventListener('click', async () => {

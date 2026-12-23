@@ -17,7 +17,7 @@ function picker(id, labelText, items, start, onChange) {
   const list = h('ul', { class: 'pick-list', role: 'listbox', id: id + '-list', tabindex: '-1', 'aria-labelledby': id + '-label' });
   list.hidden = true;
   const opts = items.map((it, i) => {
-    const li = h('li', { class: 'pick-opt', role: 'option', id: `${id}-o${i}`, 'data-value': it.value }, row(it));
+    const li = h('li', { class: 'pick-opt', title: it.label, role: 'option', id: `${id}-o${i}`, 'data-value': it.value }, row(it));
     li.addEventListener('mousedown', (e) => e.preventDefault()); // keep focus in the list until the click
     li.addEventListener('click', () => { choose(i); close(); });
     li.addEventListener('mousemove', () => setActive(i, true));
@@ -28,6 +28,7 @@ function picker(id, labelText, items, start, onChange) {
   function paint() {
     const it = items.find((x) => x.value === value);
     face.replaceChildren(...(it ? row(it) : []));
+    if (it) face.title = it.label; // cut short when it's long
     opts.forEach((li, i) => li.setAttribute('aria-selected', String(items[i].value === value)));
   }
   function setActive(i, fromMouse) {

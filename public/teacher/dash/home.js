@@ -35,9 +35,11 @@ const TABS = [
 const OPEN = { id: 'open', label: 'Open quizzes', short: 'Open', icon: 'live' };
 dash.openRuns = null; // [{ id, title, code }], newest first; null until the overview says
 function noteRuns(runs) {
-  dash.openRuns = runs.filter((r) => r.status === 'open').map((r) => ({ id: r.id, title: r.quiz_title, code: r.code }));
+  dash.openRuns = runs.filter((r) => r.status === 'open').map((r) => ({ id: r.id, title: r.quiz, code: r.code }));
   dash.live = dash.openRuns.length;
 }
+// The tab a run's pages belong to (its own page, and Grade): Open quizzes while it's open, else where it's listed
+const runTab = (runId) => (dash.openRuns && dash.openRuns.some((r) => r.id === runId) ? 'open' : dash.tab === 'grades' ? 'grades' : 'recent');
 dash.tab = 'give';
 dash.live = 0; // open quizzes, shown on the Open tab when there's more than one
 dash.here = location.hash;
@@ -69,6 +71,8 @@ async function route() {
     return;
   }
   if (!dash.who) { try { const me = await api('/api/t/me'); dash.who = me.teacher; dash.version = me.version; } catch (e) { return; } } // signs in first if needed
+  // a class, quiz or Grade page opened first (a reload): Open quizzes in the sidebar all the same
+  if (dash.openRuns === null && /^#(class|quiz|grade)\//.test(location.hash)) { try { noteRuns((await api('/api/t/overview')).runs); } catch (e) { if (e.message === 'login') return; } }
   const [a, b, c, d] = location.hash.slice(1).split('/');
   const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } }; // a mangled link: not found, not a blank page
   const id = b ? dec(b) : null;
@@ -136,12 +140,12 @@ const keptCell = (r) => {
 const isOpen = (r) => r.status === 'open' || !!r.corrOpen;
 const runStatus = (r) => (r.corrOpen ? 'Open (corrections)'
   : `${r.status === 'open' ? 'Open' : r.released ? 'Released' : 'Closed'}${r.corrections ? (r.released ? '' : ' (corrections)') : r.practice ? ' (practice)' : r.seb ? ' (SEB)' : ''}`);
-const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: 't-table' },
+const runsTable = (runs, kept) => h('div', { class: 't-table-wrap' }, sortableTable(h('table', { class: kept ? 't-table t-runs t-kept' : 't-table t-runs' },
   h('thead', {}, h('tr', {}, heads(['Code', 'Quiz', 'Class', 'Status', 'Joined', 'Started', ...(kept ? ['Kept until'] : [])], ['Joined']), actionsHead())),
   h('tbody', {}, runs.map((r) => h('tr', {},
     h('td', {}, h('button', { class: 't-link t-mono', type: 'button', text: r.code, onclick: () => showRun(r.id) })),
     // the quiz's name opens its results too, as the code does (where a teacher looks for it)
-    h('td', { class: 't-wraps' }, h('button', { class: 't-link', type: 'button', text: r.quiz, onclick: () => showRun(r.id) })), h('td', { class: 't-wraps', text: r.roster }),
+    h('td', { class: 't-wraps' }, h('button', { class: 't-link t-cut', type: 'button', text: r.quiz, title: r.quiz, onclick: () => showRun(r.id) })), h('td', { class: 't-wraps' }, h('span', { class: 't-cut', title: r.roster, text: r.roster })),
     h('td', { class: isOpen(r) ? 'st-good' : 't-muted', text: runStatus(r) }),
     h('td', { class: 'num', 'data-label': 'Joined', text: String(r.joined) }), h('td', { 'data-label': 'Started', 'data-sort': String(r.createdAt), text: date(r.createdAt) }),
     kept ? keptCell(r) : null,
@@ -186,7 +190,10 @@ function giveTab(data, me) {
         r = await give(true);
       }
       showRun(r.id);
-    } catch (e) { startMsg.textContent = e.message; startBtn.disabled = false; }
+    } catch (e) {
+      startBtn.disabled = false;
+      if (e.code === 'bad_seb_key') lock.keyError(e.message); else startMsg.textContent = e.message;
+    }
   });
   const missing = [!data.quizzes.length && ['quiz', '#quizzes'], !data.rosters.length && ['class', '#classes']].filter(Boolean);
   if (given && quizSel.value === given) requestAnimationFrame(() => document.getElementById('run-roster').focus());
@@ -462,4 +469,4 @@ async function remove(path, title, text) {
 // A page with unsaved work (the quiz maker) asks before anyone leaves it.
 function guard(fn) { dash.leaveGuard = fn; }
 
-export { copyPromptBtn, copyText, guard, noteRuns, route, sebButtons, setHash, shell, showHome };
+export { copyPromptBtn, copyText, guard, noteRuns, route, runTab, sebButtons, setHash, shell, showHome };
