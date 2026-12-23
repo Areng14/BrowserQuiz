@@ -2,7 +2,7 @@
 // tests a card each, a row per step. Every edit writes the tests' text (q._ui.sample and hidden), which stays
 // what's saved and what "Edit as text" shows. What checking the solutions found sits in each row.
 
-import { ICONS, h, icon } from '../dash/core.js';
+import { ICONS, h, icon, tip } from '../dash/core.js';
 import { moreMenu } from '../dash/cells.js';
 import { BT, LANGS } from './formats.js';
 import { touch } from './core.js';
@@ -83,12 +83,13 @@ function verdict(per, typed) {
 }
 function showVerdict(cell, detail, input, v) {
   cell.className = `qe-tres${v.kind === 'pass' ? ' ok' : v.kind === 'fail' || v.kind === 'error' ? ' no' : ''}`;
-  cell.replaceChildren(...(v.kind === 'pass' ? [icon(ICONS.check, 16), v.text] : v.kind === 'fail' || v.kind === 'error' ? [icon(ICONS.x, 16), v.text] : []));
+  cell.replaceChildren(...(v.kind === 'pass' ? [icon(ICONS.check, 18), h('span', { class: 'qe-tword', text: v.text })] : v.kind === 'fail' || v.kind === 'error' ? [icon(ICONS.x, 18), h('span', { class: 'qe-tword', text: v.text })] : []));
+  cell.title = v.text || '';
   if (input) input.placeholder = v.kind === 'value' ? `${v.value} (from solution)` : input.dataset.ph || '';
   if (!detail) return;
   detail.hidden = !v.detail;
   if (!v.detail) return;
-  detail.replaceChildren(h('span', { text: v.detail }), v.use ? h('button', { class: 'btn small', type: 'button', text: `Use ${v.use}`, onclick: () => { input.value = v.use; input.dispatchEvent(new Event('input', { bubbles: true })); } }) : null);
+  detail.replaceChildren(h('span', { text: v.detail }), v.use ? h('button', { class: 'btn small', type: 'button', text: `Use ${v.use}`, onclick: () => { input.value = v.use; input.dispatchEvent(new Event('input', { bubbles: true })); } }) : '');
 }
 
 // How many tests fail across the languages: a value that doesn't match, an error, or solutions disagreeing
@@ -149,23 +150,31 @@ function testGrid(q, ctx) {
   const xBtn = (label, onclick) => h('button', { class: 'btn small qe-x', type: 'button', 'aria-label': label, title: 'Remove', onclick }, icon(ICONS.x, 16));
   const focusLast = (sel) => { const all = node.querySelectorAll(sel); if (all.length) all[all.length - 1].focus(); };
 
+  const sampleHead = () => { const s = h('span', { class: 'qe-term', tabindex: '0', text: 'Sample' }); return h('span', { role: 'columnheader' }, tip(s, s, 'Students see this test and can run their code on it. The other tests stay hidden.')); };
+
   function methodTable() {
     const params = ctx.params();
     const n = params ? params.length : -1; // -1: not known yet, so one column for all of them
-    const cols = `${n < 0 ? 'minmax(0, 1fr)' : n ? `repeat(${n}, minmax(0, 1fr))` : ''} minmax(120px, 200px) 128px 64px 34px`.trim();
-    const head = h('div', { class: 'qe-trow qe-thead', role: 'row', style: `grid-template-columns: ${cols}` },
+    // Each column is as wide as what's in it, up to a point, and they share the room that's left the same way
+    const wide = (texts, head) => {
+      const c = Math.max(4, ...texts.map((t) => String(t || '').length));
+      return `minmax(max(min(${Math.min(c, 24)} * var(--tch) + 26px, 40vw), ${head} * 8px + 20px), ${Math.max(6, Math.min(c, 48))}fr)`;
+    };
+    const argsOf = (r) => (r.raw != null ? [] : n < 0 ? [r.args.join(', ')] : Array.from({ length: n }, (_, j) => (j === n - 1 && r.args.length > n ? r.args.slice(j).join(', ') : r.args[j] || '')));
+    const cols = [...Array.from({ length: Math.max(1, n < 0 ? 1 : n) }, (_, j) => (n === 0 ? '' : wide(rows.map((r) => argsOf(r)[j]), n < 0 ? 9 : `${params[j].name} ${params[j].type}`.length))),
+      wide(rows.map((r) => r.exp), 8), '28px 60px 40px'].filter(Boolean).join(' ');
+    const head = h('div', { class: 'qe-trow qe-thead', role: 'row' },
       ...(n < 0 ? [h('span', { role: 'columnheader', text: 'Arguments' })]
         : params.map((p) => h('span', { role: 'columnheader' }, h('span', { class: 'qe-mono qe-tname', text: p.name }), ' ', h('span', { class: 'qe-mono', text: p.type })))),
-      h('span', { role: 'columnheader', text: 'Expected' }), h('span', { role: 'columnheader', text: 'Result' }),
-      h('span', { role: 'columnheader', title: 'Students can run it', text: 'Sample' }), h('span', { role: 'columnheader' }, h('span', { class: 'qe-sr', text: 'More' })));
+      h('span', { role: 'columnheader', text: 'Expected' }), h('span', { role: 'columnheader' }, h('span', { class: 'qe-sr', text: 'Result' })),
+      sampleHead(), h('span', { role: 'columnheader' }, h('span', { class: 'qe-sr', text: 'More' })));
     refs = [];
     const body = rows.map((r, i) => {
       const k = i + 1;
       const cells = [];
       if (r.raw != null) cells.push(cellInput(r.raw, `Test ${k}`, (v) => { r.raw = v; write(); }, { style: `grid-column: span ${Math.max(1, n) + 1}` }));
       else {
-        const args = n < 0 ? [r.args.join(', ')] : Array.from({ length: n }, (_, j) => (j === n - 1 && r.args.length > n ? r.args.slice(j).join(', ') : r.args[j] || ''));
-        args.forEach((a, j) => cells.push(cellInput(a, n < 0 ? `Arguments for test ${k}` : `${params[j].name} for test ${k}`, (v) => {
+        argsOf(r).forEach((a, j) => cells.push(cellInput(a, n < 0 ? `Arguments for test ${k}` : `${params[j].name} for test ${k}`, (v) => {
           if (n < 0) r.args = v.trim() ? topSplit(v, ',').map((x) => x.trim()) : [];
           else { while (r.args.length < n) r.args.push(''); if (j === n - 1 && r.args.length > n) r.args.splice(j); r.args[j] = v; }
           write();
@@ -186,14 +195,14 @@ function testGrid(q, ctx) {
         if (marks) exp.title = marks;
       }
       refs.push({ text: () => methodLine(r), res, detail, input: exp, typed: () => r.raw == null && !!r.exp.trim() });
-      const row = h('div', { class: 'qe-trow', role: 'row', style: `grid-template-columns: ${cols}` },
+      const row = h('div', { class: 'qe-trow', role: 'row' },
         ...cells.map((c) => h('span', { role: 'cell', class: 'qe-tcell' }, c)),
         exp ? h('span', { role: 'cell', class: 'qe-tcell' }, exp, marks ? h('span', { class: 'qe-tmark qe-mono', text: marks }) : null) : null,
         res, h('span', { role: 'cell', class: 'qe-tcheck' }, sample),
         h('span', { role: 'cell' }, moreMenu(`More for test ${k}`, `qe-test-${i}`, items)));
       return [row, detail];
     });
-    return h('div', { class: 'qe-ttable', role: 'table', 'aria-label': 'Tests' }, head, ...body.flat());
+    return h('div', { class: 'qe-ttable', role: 'table', 'aria-label': 'Tests', style: `grid-template-columns: ${cols}` }, head, ...body.flat());
   }
 
   function classCards() {

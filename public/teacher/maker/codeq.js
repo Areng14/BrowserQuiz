@@ -67,6 +67,12 @@ function sigLines(shape, lang) {
   return [find(C.name, '__init__', 'constructor', `New${C.name}`, 'new'), ...C.methods.map((m) => find(m.name))].filter(Boolean);
 }
 
+// The first language whose solution is a function on its own, where the runner makes a Solution to call it
+const NEEDS_CLASS = ['java', 'python', 'cpp', 'csharp'];
+const looseIn = (src, q) => (q.mode === 'class' ? null : src.langs().find((l) => NEEDS_CLASS.includes(l) && (src.refs()[l] || '').trim() && !/\b(?:class|struct)\s+Solution\b/.test(src.refs()[l])) || null);
+// There are tests, and all that's missing is what the function returns
+const untyped = (q, read) => !!`${q._ui.sample}${q._ui.hidden}`.trim() && !!read.shape.signature && !read.shape.signature.returns && read.shape.signature.params.every((p) => p.type);
+
 // Where the code comes from: a code question's solutions, or a fill question's code with its answers
 const fillLang = (q) => q.language || (ed.quiz.language === 'none' ? 'java' : ed.quiz.language);
 const firstAnswers = (q) => q._ui.blanks.map((b) => b.split('\n').map((x) => x.trim()).find(Boolean) || '');
@@ -108,11 +114,12 @@ function testsParts(q, src, compile, drawn) {
     const notes = [];
     const warn = (text, btn) => notes.push(h('span', { class: 'qe-sig-warn' }, text, btn || null));
     if (u.byHand && read && !sameShape(q, read.text)) warn(`${src.yours[0].toUpperCase()}${src.yours.slice(1)} says otherwise.`, h('button', { class: 'btn small', type: 'button', text: `Use ${src.yours.replace('your ', 'the ')}`, onclick: () => { u.byHand = false; apply(q, read); touch(q); renderPane(); } }));
-    else if (!u.byHand && read && read.open.length) warn('Add a test or type hints to set the types.');
+    else if (looseIn(src, q)) warn(`Put the function inside class Solution${src.langs().length > 1 ? ` (${LANGS[looseIn(src, q)]})` : ''}.`);
+    else if (!u.byHand && read && read.open.length) warn(untyped(q, read) ? 'Fill in Expected for one test to set what it returns.' : 'Add a test or type hints to set the types.');
     else if (r.shapeErrors.length && (u.sig || u.className)) warn(r.shapeErrors[0].replace(/^Signature: /, ''));
     else if (!u.byHand && read && read.fromTests) notes.push(h('span', { class: 't-muted', text: 'Types from the tests' }));
     if (read && read.differ.length) warn(`${names(read.differ)}'s solution doesn't match ${LANGS[read.from]}'s.`);
-    const edit = h('button', { class: 'btn small', type: 'button', 'aria-expanded': String(!!u.editShape), text: u.editShape ? 'Done' : 'Edit',
+    const edit = h('button', { class: 'btn small qe-quiet', type: 'button', 'aria-expanded': String(!!u.editShape), text: u.editShape ? 'Done' : 'Edit',
       onclick: () => { u.editShape = !u.editShape; drawSummary(); drawForm(); } });
     summary.replaceChildren(h('span', { class: 'qe-sig-label', text: src.label }), code, ...notes, h('span', { class: 'qe-grow' }), edit);
     colorIn(summary);
@@ -134,7 +141,7 @@ function testsParts(q, src, compile, drawn) {
     h('p', { class: 't-muted t-small', text: q.mode === 'class' ? `A blank line starts the next test. -> ? takes the value from ${src.yours}. A line with *2 counts double.`
       : `One test per line. Leave out -> to take the value from ${src.yours}. *2 at the end counts double.` }));
   const testsBody = h('div', {});
-  const textBtn = h('button', { class: 'btn small', type: 'button' });
+  const textBtn = h('button', { class: 'btn small qe-quiet', type: 'button' });
   const drawTests = () => {
     textBtn.textContent = u.testsAsText ? 'Edit as a table' : 'Edit as text';
     if (u.testsAsText) { testsBody.replaceChildren(textMode()); testsBody.querySelectorAll('textarea').forEach(grow); } // sized to the tests (once on the page: grow waits for that)
@@ -182,7 +189,7 @@ function solutionEditor(q) {
   const starterBtn = h('button', { class: 'btn small', type: 'button', text: 'Insert the starter code', hidden: true });
   const fmt = formatTool(() => panels[u.refTab] && panels[u.refTab].ta, () => u.refTab);
   for (const l of langs) {
-    const ta = area(q, q.reference[l], (v) => { q.reference[l] = v; parts.sync(); }, { rows: 8, class: 'input qe-area qe-mono qe-code', 'aria-label': `Solution (${LANGS[l]})` });
+    const ta = area(q, q.reference[l], (v) => { q.reference[l] = v; parts.sync(); }, { rows: 5, class: 'input qe-area qe-mono qe-code', 'aria-label': `Solution (${LANGS[l]})` });
     codeKeys(ta);
     fmt.bind(ta);
     panels[l] = { ta, el: h('div', { class: 'qe-ref', id: `qe-ref-${l}`, role: 'tabpanel', hidden: l !== u.refTab }, colored(ta, () => l)) };

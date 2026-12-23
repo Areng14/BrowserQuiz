@@ -36,8 +36,20 @@ function autoSections() {
   const starts = [0];
   for (let i = 1; i < first; i++) if (!sameRun(list[i - 1], list[i])) starts.push(i);
   if (!secs().length && starts.length < 2) return;
-  for (const at of starts) secs().push({ at, title: '', directions: '' });
+  for (const at of starts) secs().push({ at, title: '', directions: '', auto: true });
   sortSecs();
+}
+
+// After a question changes type: a section the app made (auto), still as it made it, goes back into the one
+// before when both are the same kind again
+function mergeAuto() {
+  const bare = (d) => d.auto && !d.title.trim() && !d.directions.trim() && !d.timeLimitMin && !d.calculator;
+  const types = (k) => new Set(qs().slice(secs()[k].at, endOf(k)).map((q) => q.type));
+  for (let k = secs().length - 1; k > 0; k--) {
+    const both = new Set([...types(k - 1), ...types(k)]);
+    if (bare(secs()[k]) && !secs()[k - 1].title.trim() && both.size === 1) secs().splice(k, 1);
+  }
+  if (secs().length === 1 && secs()[0].at === 0 && bare(secs()[0]) && types(0).size === 1) secs().pop();
 }
 
 // A section's name in the list, and in its title box when it has none
@@ -183,4 +195,4 @@ function sectionKeys(e, k) {
   return e.key === 'ArrowUp' ? k > 0 && moveSection(k, k - 1) : k + 1 < secs().length && moveSection(k, k + 2);
 }
 
-export { autoSections, moveHeader, moveSection, sectionKeys, sectionDrag, sectionName };
+export { autoSections, mergeAuto, moveHeader, moveSection, sectionKeys, sectionDrag, sectionName };

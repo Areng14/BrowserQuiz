@@ -82,8 +82,7 @@ function traceEditor(q) {
     return h('th', {}, h('div', { class: 'qe-cell' }, el,
       h('button', { class: 'qe-tool', type: 'button', title: 'Remove column', 'aria-label': `Remove column ${c + 1}`, disabled: u.cols.length <= 1,
         onclick: () => edit(() => { u.cols.splice(c, 1); u.cells.forEach((row) => row.splice(c, 1)); }) }, icon(ICONS.x, 14))));
-  }), h('td', { class: 'qe-grid-side' }, h('button', { class: 'btn small t-ib', type: 'button', disabled: wide,
-    onclick: () => edit(() => { u.cols.push(''); u.cells.forEach((row) => row.push({ v: '', given: false })); }, -1, u.cols.length) }, icon(ICONS.plus, 16), 'Add column')));
+  }), h('td', { class: 'qe-grid-side' }));
   const body = u.cells.map((row, r) => h('tr', {}, row.map((cl, c) => {
     const td = h('td', { class: cl.given ? 'given' : '' });
     const el = input(q, cl.v, (v) => { cl.v = v; }, { type: 'text', class: 'qe-gridcell', 'aria-label': `${u.cols[c] || `Column ${c + 1}`}, row ${r + 1}`, 'data-r': r, 'data-c': c, autocomplete: 'off', spellcheck: 'false' });
@@ -115,10 +114,12 @@ function traceEditor(q) {
   return [h('div', { class: 'field' }, codeHead(q, 'Code (optional)', () => renderPane(), fmt.btn), colored(code, langOf(q)), fmt.note),
     inputs.node,
     pseudo ? h('div', { class: 'qe-line qe-fields' }, tip(field('A row after line', line), line, 'The table gets a row each time this line has run. On a loop\'s line, a row at the end of each pass. Empty: each pass of the first loop.')) : null,
-    h('div', { class: 'field' }, h('span', { class: 'field-label', text: pseudo ? 'Table, with the correct values (saving fills in an empty one from the code)' : 'Table, with the correct values' }),
+    h('div', { class: 'field' }, h('span', { class: 'field-label', text: `Table, with the correct values${pseudo ? ' (saving fills in an empty one from the code)' : ''}. Tick the cells students are given.` }),
       h('div', { class: 'qe-grid-wrap' }, h('table', { class: 'qe-grid' }, h('thead', {}, head), h('tbody', {}, body))),
       h('div', { class: 'qe-line' },
-        h('button', { class: 'btn small t-ib', type: 'button', disabled: tall, onclick: () => addRow(u.cells.length, 0) }, icon(ICONS.plus, 16), 'Add row')))];
+        h('button', { class: 'btn small t-ib', type: 'button', disabled: tall, onclick: () => addRow(u.cells.length, 0) }, icon(ICONS.plus, 16), 'Add row'),
+        h('button', { class: 'btn small t-ib', type: 'button', disabled: wide,
+          onclick: () => edit(() => { u.cols.push(''); u.cells.forEach((row) => row.push({ v: '', given: false })); }, -1, u.cols.length) }, icon(ICONS.plus, 16), 'Add column')))];
 }
 
 // hooks.changed(): after the code or an answer changes (the tests, when it's graded by running)

@@ -3,6 +3,7 @@
 
 import { ICONS, h, icon, plural } from '../dash/core.js';
 import { ed } from './state.js';
+import { LANGS } from './formats.js';
 import { blank, readCode, readTrace } from './model.js';
 import { FORM_WORDS, M, answersOf, graphShapes, nextId, problemsOf, touch } from './core.js';
 import { assetSrc } from './choices.js';
@@ -63,7 +64,7 @@ function answerOf(q) {
   if (q.type === 'code') {
     let n = 0;
     try { n = readCode(q).hidden.tests.length; } catch (e) { /* a test that doesn't read yet: its problem says so */ }
-    return n ? ['Tests', [plural(n, 'hidden test')]] : null;
+    return n ? ['', [plural(n, 'hidden test')]] : null;
   }
   if (q.type === 'essay') {
     const items = (q.rubric || []).filter((x) => x.text.trim());
@@ -117,7 +118,7 @@ function rowBody(i) {
   const ans = answerOf(Array.isArray(q.vars) && q.vars[0] ? firstRow(q, q.vars[0]) : q); // random values: the first student's
   // What's left to do shows in place of the answer, as plain words: red once Save has asked for it
   const second = probs.length && (shout || !ans)
-    ? h('span', { class: `qe-row-sub ${shout ? 't-error' : 'qe-todo'}`, text: probs[0] })
+    ? h('span', { class: `qe-row-sub ${shout ? 't-error' : 'qe-todo'}`, text: probs[0].split('\n')[0] })
     : ans ? h('span', { class: 'qe-row-sub' }, h('span', { class: 'qe-row-k', text: ans[0] }), ' ', ...ans[1].flat().filter((x) => x != null)) : null;
   return [
     picking() ? tickBox() : h('span', { class: 'qe-grip', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
@@ -190,11 +191,18 @@ function renderOutline() {
     : `${plural(ed.quiz.questions.length, 'question')}, ${plural(pts, 'point')}`;
   drawNav();
   ed.settingsBtn.setAttribute('aria-expanded', String(settingsOpen()));
-  ed.undoRow.replaceChildren(...(ed.removed ? [`${ed.removed.text} `, h('button', { class: 't-link', type: 'button', text: 'Undo', onclick: () => {
-    const r = ed.removed;
-    ed.removed = null;
-    r.undo();
-  } })] : []));
+  if (ed.undoRow.shows === ed.removed) return; // said once, not on every key
+  ed.undoRow.shows = ed.removed;
+  ed.undoRow.replaceChildren(...(ed.removed ? [`${ed.removed.text} `, h('button', { class: 't-link', type: 'button', text: 'Undo', onclick: undoLast })] : []));
+}
+// Takes back the last delete, cut, paste or duplicate
+function undoLast() {
+  const r = ed.removed;
+  ed.removed = null;
+  r.undo();
+  if (document.activeElement !== document.body) return; // the page was redrawn: on to what came back
+  const el = ed.pane.querySelector('.qe-open .qe-type select') || ed.pane.querySelector(`li.qe-row[data-q="${ed.sel}"] .qe-row-btn`) || ed.pane.querySelector('.qe-row-btn');
+  if (el) el.focus({ preventScroll: true });
 }
 
 // The quiz at a glance, beside it on a wide screen: each section and its question numbers, like the students'
@@ -263,7 +271,7 @@ function headerFor(i) {
   const end = secs[k + 1] ? secs[k + 1].at : list.length;
   if (d.at === i || end !== i + 1 || d.title.trim()) return;
   const before = list.slice(d.at, i);
-  if (new Set(before.map((x) => x.type)).size === 1 && before[0].type !== list[i].type && !list[i].pool && !list[i].group) secs.splice(k + 1, 0, { at: i, title: '', directions: '' });
+  if (new Set(before.map((x) => x.type)).size === 1 && before[0].type !== list[i].type && !list[i].pool && !list[i].group) secs.splice(k + 1, 0, { at: i, title: '', directions: '', auto: true });
 }
 function insertAt(q, at) {
   for (const d of ed.quiz.sections) if (d.at >= at) d.at++; // a new question joins the section of the one before it
@@ -275,7 +283,10 @@ function addQuestion(type) {
   // with a group's question open, the new one goes at the end of that group, whatever its type
   const group = cur && cur.group ? groupOf(cur) : null;
   const at = group ? ed.quiz.questions.indexOf(group[group.length - 1]) + 1 : placeFor();
-  const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId() });
+  // code starts in the language of the last code question, or else the quiz's
+  const lastCode = [...ed.quiz.questions].reverse().find((x) => x.type === 'code' && !x.languagesAny && x.languages.length);
+  const start = lastCode ? lastCode.languages.slice() : LANGS[ed.quiz.language] && (!ed.runnerLangs || ed.runnerLangs.includes(ed.quiz.language)) ? [ed.quiz.language] : null;
+  const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId(), languages: type === 'code' ? start : null });
   if (like && like.shuffleChoices === false) q.shuffleChoices = false;
   if (group) Object.assign(q, { pool: cur.pool, group: cur.group }, cur.shared ? { shared: JSON.parse(JSON.stringify(cur.shared)) } : {});
   insertAt(q, at);
@@ -328,6 +339,8 @@ function remove(i) {
   ed.sel = ed.quiz.questions.length ? Math.min(i, ed.quiz.questions.length - 1) : -1;
   ed.closed = true;
   renderPane();
+  const row = ed.pane.querySelector(ed.sel >= 0 ? `li.qe-row[data-q="${ed.sel}"] .qe-row-btn` : '.qe-tile');
+  if (row) row.focus({ preventScroll: true });
 }
 // Moves a question one step (to: from ± 1), or, dragged (near: { at, after }), next to the row it was dropped
 // by, into that row's box. Dragging one of the selected questions moves them all, one after another.
@@ -389,4 +402,4 @@ function afterMove(moved, change) {
   }
 }
 
-export { addQuestion, closeOpen, dropOnBox, duplicate, headerFor, insertAt, insertQuestions, moveQuestion, putBack, remove, renderOutline, reveal, rowOf, select, settingsOpen, takeOut };
+export { addQuestion, closeOpen, dropOnBox, duplicate, headerFor, insertAt, insertQuestions, moveQuestion, putBack, remove, renderOutline, reveal, rowOf, select, settingsOpen, takeOut, undoLast };

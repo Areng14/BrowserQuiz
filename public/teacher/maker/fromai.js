@@ -10,9 +10,13 @@ import { field } from './core.js';
 import { insertQuestions } from './outline.js';
 
 // The JSON in what the AI wrote: its ```json block if it has one (chats wrap it in words), else all of it
-function jsonIn(text) {
+// The JSON in what a chat app copies: without the ``` lines around it
+function jsonText(text) {
   const fenced = /```(?:json)?[ \t]*\n([\s\S]*?)\n```/i.exec(text);
-  const src = (fenced ? fenced[1] : text).trim();
+  return (fenced ? fenced[1] : text).trim();
+}
+function jsonIn(text) {
+  const src = jsonText(text);
   try { return JSON.parse(src); } catch (e) { throw new Error("That isn't an answer from the AI. Paste the prompt into ChatGPT, Claude or Gemini first, then paste what it writes here."); }
 }
 // A question, a list of them, or a quiz.json with questions: what to add
@@ -57,4 +61,4 @@ function aiCard(close) {
     h('li', {}, field("Paste the AI's answer here", paste), h('div', { class: 'qe-line' }, addBtn), msg))];
 }
 
-export { aiCard };
+export { aiCard, jsonText };

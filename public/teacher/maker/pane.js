@@ -13,7 +13,7 @@ import { emptyMaterials, emptyPools, firstShared, hasGroups, menuItems, ownMater
 import { alongWith, pickBar, picking, selectBar, stopPicking } from './pick.js';
 import { emptyMaterialBox, emptyPoolBox, groupBox, materialBox, poolBox, poolEnd } from './boxes.js';
 import { assetSrc } from './choices.js';
-import { autoSections, sectionDrag, sectionKeys, sectionName } from './sections.js';
+import { autoSections, mergeAuto, sectionDrag, sectionKeys, sectionName } from './sections.js';
 
 // Done: what's open goes back to being a row
 const doneBtn = () => h('button', { class: 'btn small qe-done', type: 'button', text: 'Done', onclick: () => closeOpen() });
@@ -21,7 +21,7 @@ import { choicesEditor } from './choices.js';
 import { promptEditor, rubricEditor } from './prompt.js';
 import { fillEditor, outputEditor, traceEditor } from './code.js';
 import { fillTestsEditor, solutionEditor } from './codeq.js';
-import { aiCard } from './fromai.js';
+import { aiCard, jsonText } from './fromai.js';
 import { addQuestion, closeOpen, dropOnBox, duplicate, moveQuestion, remove, renderOutline, reveal, rowOf, select, settingsOpen } from './outline.js';
 import { showQuizEditor } from './main.js';
 
@@ -33,14 +33,18 @@ function questionPane(q, i) {
   type.addEventListener('change', () => {
     const to = type.value;
     const old = JSON.parse(JSON.stringify(q));
+    const secsWere = ed.quiz.sections.map((d) => Object.assign({}, d));
     if ((q.type === 'single' || q.type === 'multi') && (to === 'single' || to === 'multi')) { // choices stay
       q.answer = to === 'multi' ? (q.answer == null ? [] : [q.answer]) : q.answer.length === 1 ? q.answer[0] : null;
       q.type = to;
     } else ed.quiz.questions[i] = blank(to, Object.assign({}, q, { language: to === 'essay' || q.type === 'essay' ? null : q.language }));
-    ed.removed = { text: `Changed question ${i + 1} to ${TYPES[to].toLowerCase()}.`, undo: () => { ed.quiz.questions[i] = old; touch(old); select(i); } };
+    ed.removed = { text: `Changed question ${i + 1} to ${TYPES[to].toLowerCase()}.`, undo: () => { ed.quiz.questions[i] = old; ed.quiz.sections = secsWere; touch(old); select(i); } };
+    mergeAuto();
     touch(ed.quiz.questions[i]);
     renderPane();
     renderOutline();
+    const sel = ed.pane.querySelector('.qe-open .qe-type select');
+    if (sel) sel.focus({ preventScroll: true });
   });
   const head = h('div', { class: 'qe-head' },
     h('span', { class: 'qe-grip', title: 'Drag to move', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
@@ -153,7 +157,10 @@ function questionPane(q, i) {
   ed.paneTick = () => {
     if (answerTick) answerTick();
     const list = ed.tried || ed.fromServer.has(q) ? problemsOf(q) : [];
-    probs.replaceChildren(...list.map((p) => h('li', { text: p })));
+    probs.replaceChildren(...list.map((p) => { // a compiler's lines keep their columns, so its ^ points at something
+      const [first, ...rest] = p.split('\n');
+      return h('li', {}, first, rest.length ? h('pre', { class: 'qe-mono', text: rest.join('\n') }) : null);
+    }));
     probs.hidden = !list.length;
     if (code) code.tick();
   };
@@ -171,6 +178,9 @@ const PART_DIRECTIONS = {
   fill: 'Fill in each blank so the code works. Partial credit is possible.',
   essay: 'Your teacher grades these.',
 };
+// A time limit as it's saved: whole minutes, 0 to 600. The box shows that once it's left.
+const minutes = (v) => Math.max(0, Math.min(600, Math.round(Number(v) || 0)));
+const clamped = (el) => { el.addEventListener('change', () => { if (el.value.trim()) el.value = String(minutes(el.value)); }); return el; };
 function settingsPane() {
   const q = null;
   // Directions: one box for the whole quiz, and one for each kind of question the quiz has. Empty keeps the default.
@@ -183,9 +193,10 @@ function settingsPane() {
   const pasteBtn = h('button', { class: 'btn small', type: 'button', text: 'Load' });
   pasteBtn.addEventListener('click', async () => {
     pasteMsg.textContent = '';
+    if (!pasteArea.value.trim()) { pasteMsg.textContent = 'Paste a quiz.json first.'; return; }
     if (ed.dirty && ed.quiz.questions.length && !(await window.BQAsk.confirm({ title: "Replace what's here?", text: 'The pasted quiz takes its place. Changes you haven\'t saved are lost.', ok: 'Replace', danger: true }))) return;
     try {
-      const r = await post('/api/t/quizzes/normalize', { json: pasteArea.value });
+      const r = await post('/api/t/quizzes/normalize', { json: jsonText(pasteArea.value) });
       showQuizEditor(ed.currentId, { quiz: r.quiz, missing: r.missingImages });
     } catch (e) { if (e.message !== 'login') pasteMsg.textContent = e.message; }
   });
@@ -212,12 +223,12 @@ function settingsPane() {
       card('Quiz',
         h('div', { class: 'qe-settings-grid' },
           timedSum ? field('Time limit (minutes, the sections added up)', input(q, timedSum, () => {}, { type: 'number', disabled: true }))
-            : field('Time limit (minutes, 0 = none)', input(q, ed.quiz.timeLimitMin, (v) => { ed.quiz.timeLimitMin = Number(v) || 0; }, { type: 'number', min: '0', max: '600' })),
+            : field('Time limit (minutes, 0 = none)', clamped(input(q, ed.quiz.timeLimitMin, (v) => { ed.quiz.timeLimitMin = minutes(v); }, { type: 'number', min: '0', max: '600' }))),
           tipped(field('Code highlighting', langSel), "Sets how code in your questions is colored. Choose None for a quiz without code."),
           tipped(viewField, "With Text only or Blocks only, students see pseudocode one way, with no switch. A code block labeled pseudocode text-only or blocks-only picks for itself."),
           tipped(field('Calculator', calcSel), "Students can open this calculator during the quiz. Graphing adds a screen for drawing graphs. A section or a question can use a different one.")),
         h('div', { class: 'qe-line' },
-          tipped(check(q, ed.quiz.shuffleQuestions !== false, 'Shuffle question order', (v) => { ed.quiz.shuffleQuestions = v; }), "Each student gets the questions in a different order, shuffled within each part."),
+          tipped(check(q, ed.quiz.shuffleQuestions !== false, 'Shuffle question order', (v) => { ed.quiz.shuffleQuestions = v; }), "Each student gets the questions in a different order, shuffled within each section."),
           check(q, ed.quiz.shuffleChoices !== false, 'Shuffle choices', (v) => { ed.quiz.shuffleChoices = v; }),
           lockParts,
           tipped(check(q, ed.quiz.turnInEarly === true, 'Students can turn in before time is up', (v) => { if (v) ed.quiz.turnInEarly = true; else delete ed.quiz.turnInEarly; }),
@@ -225,7 +236,7 @@ function settingsPane() {
       card('Directions',
         field('For the whole quiz', area(q, dirs.quiz, (v) => setDir('quiz', v), Object.assign({ rows: 3, placeholder: 'Optional' }, prose))),
         used.length ? h('details', { class: 'qe-paste', open: used.some((t) => dirs[t]) },
-          h('summary', { text: 'For each part' }),
+          h('summary', { text: 'For each question type' }),
           used.map((t) => field(TYPES[t], area(q, dirs[t], (v) => setDir(t, v), Object.assign({ rows: 2, placeholder: PART_DIRECTIONS[t] }, prose))))) : null),
       h('details', { class: 'qe-card qe-paste qe-paste-json' }, h('summary', {}, h('span', { class: 'qe-card-title', text: 'Paste a quiz.json (from an AI)' })),
         h('label', { class: 'field', for: 'paste-json' }, h('span', { class: 'field-label', text: 'quiz.json' }), pasteArea),
@@ -245,6 +256,7 @@ function selectDivider(k) {
 function addDivider() {
   if (!ed.quiz.questions.length) return;
   const at = Math.max(0, ed.sel);
+  autoSections(); // the sections the list is about to get anyway: they'd shift the one that opens
   if (!ed.quiz.sections.some((d) => d.at === at)) {
     ed.quiz.sections.push({ at, title: '', directions: '' });
     ed.quiz.sections.sort((a, b) => a.at - b.at);
@@ -278,7 +290,7 @@ function dividerPane(k) {
   // timed parts (docs/quiz-format.md): every section gets its own minutes, or none does
   const timeMsg = h('p', { class: 't-error t-small', role: 'alert' });
   const showTime = () => { const p = sectionTimeProblem(); timeMsg.textContent = p && p.k === k ? p.text : ''; };
-  const mins = input(null, d.timeLimitMin || '', (v) => { d.timeLimitMin = Math.max(0, Math.round(Number(v) || 0)); showTime(); }, { type: 'number', min: '0', max: '600', placeholder: 'None' });
+  const mins = clamped(input(null, d.timeLimitMin || '', (v) => { d.timeLimitMin = minutes(v); showTime(); }, { type: 'number', min: '0', max: '600', placeholder: 'None' }));
   showTime();
   const del = h('button', { class: 'btn small', type: 'button', text: 'Remove section', onclick: () => { ed.quiz.sections.splice(k, 1); touch(); ed.selDiv = null; ed.closed = true; renderPane(); } });
   ed.paneTick = null;

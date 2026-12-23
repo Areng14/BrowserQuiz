@@ -1,8 +1,9 @@
-// The boxes in the question list (what they do is in groups.js). A pool's box says everything about it in its
-// heading (its name, how many picks each student gets, and what's unfair, in red), then holds its picks: its
-// questions and its groups' boxes, and a dashed New group at the end. A group's box has its name, its size and
-// points, its shared material if it has one, and its questions. Shared material in the main list is a box with
-// the questions that use it. Each box is a place to drop a dragged question (data-drop, pane.js).
+// The boxes in the question list (what they do is in groups.js). Only one of them is ever drawn as a box, so
+// they don't stack up inside each other: a pool of questions is a soft panel, and a pool of groups is its
+// sentence ("Each student gets 2 of these 4 groups") over a panel for each group. A group is headed by its
+// shared material's title, or by its own name when it has none, and its material reads as text above its
+// questions. Shared material in the main list is a panel the same way, with the questions that use it.
+// Each of them is a place to drop a dragged question (data-drop, pane.js).
 
 import { ICONS, h, icon, plural } from '../dash/core.js';
 import { moreMenu } from '../dash/cells.js';
@@ -13,11 +14,9 @@ import { addImage, addInlineImage, assetSrc, imageEditor } from './choices.js';
 import { colorIn } from './colors.js';
 import {
   NAME, addCase, addGroupMaterial, breakUp, caseOf, copyGroup, firstShared, groupPoints, hasGroups, materialOf, membersOf, membersOfGroup, ownMaterials,
-  emptyGroupsOf, newEmptyGroup, offPick, picksOf, poolNames, removeEmptyGroup, removeEmptyPool, removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, ungroup,
+  groupTitle, emptyGroupsOf, newEmptyGroup, offPick, picksOf, poolNames, removeEmptyGroup, removeEmptyPool, removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, ungroup,
 } from './groups.js';
 
-const KINDS = { pool: [ICONS.pool, 'Pool'], material: [ICONS.material, 'Shared material'], group: [ICONS.group, 'Group'] };
-const kindLabel = (kind) => h('span', { class: 'qe-group-kind' }, icon(KINDS[kind][0], 18), KINDS[kind][1]);
 const numBox = (value, label, attrs, on) => {
   const el = h('input', Object.assign({ class: 'input t-points qe-group-num', type: 'number', value: String(value), 'aria-label': label }, attrs));
   el.addEventListener('input', () => { on(el.value); touch(); });
@@ -37,6 +36,15 @@ function nameBox(kind, name, label) {
   });
   if (ed.focusName === `${kind}:${name}`) { ed.focusName = null; requestAnimationFrame(() => { box.focus(); box.select(); }); }
   return box;
+}
+
+// Rename, for a pool or a group whose name isn't on the page
+async function renameBox(kind, name) {
+  const to = await window.BQAsk.ask({ title: `Rename ${kind}`, label: 'Name', value: name, ok: 'Rename', max: 40 });
+  if (to == null) return;
+  const why = rename(kind, name, to.trim().replace(NAME, '-').replace(/^-+|-+$/g, ''));
+  if (why) await window.BQAsk.notice({ title: "Couldn't rename it", text: why });
+  ed.rerender();
 }
 
 // ---------- a pool ----------
@@ -59,14 +67,14 @@ function poolBox(name, list) {
     h('label', { class: 'qe-group-set' }, 'Each student gets', count, allGroups && mixed ? `of these ${plural(units, 'group')}` : `of these ${units}`),
     pts ? h('label', { class: 'qe-group-set' }, pts, 'pt each') : null,
     h('span', { class: 'qe-grow' }),
-    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'New group', onclick: () => newEmptyGroup(name) }, { text: 'Break up pool', onclick: () => breakUp(name) }]));
+    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'New group', onclick: () => newEmptyGroup(name) }, { text: 'Rename pool', onclick: () => renameBox('pool', name) }, { text: 'Break up pool', onclick: () => breakUp(name) }]));
   return h('li', { class: `qe-group qe-pool-box${mixed ? ' qe-cases' : ''}`, 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
     head, off ? h('p', { class: 'qe-group-warn', text: off }) : null, list);
 }
 // A new pool with no questions yet (New pool in the Add menu): a place to drop them, at the end of the list
 function emptyPoolBox(name) {
   const count = numBox(1, 'Questions each student gets', { min: '1', max: '1', step: '1', disabled: true }, () => {});
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
+  const head = h('div', { class: 'qe-group-head' }, icon(ICONS.pool, 18), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
     h('label', { class: 'qe-group-set' }, 'Each student gets', count, 'of 0'),
     moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Remove pool', danger: true, onclick: () => removeEmptyPool(name) }]));
   return h('li', { class: 'qe-group qe-pool-box qe-pool-empty', 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
@@ -91,17 +99,20 @@ function poolEnd(name, box) {
 function groupBox(pool, group, list) {
   const members = membersOfGroup(pool, group);
   const m = materialOf(firstShared(members[0]));
+  const { title, body } = m ? materialParts(m) : { title: nameBox('group', group, 'Group name'), body: null };
   const items = [
+    m ? { text: 'Rename group', onclick: () => renameBox('group', group) } : null,
     m ? { text: 'Remove shared material', danger: true, onclick: () => dropGroupMaterial(pool, group, m) } : { text: 'Add shared material', onclick: () => addGroupMaterial(pool, group) },
     { text: 'Copy group', onclick: () => copyGroup(pool, group) },
     { text: 'Ungroup', onclick: () => ungroup(pool, group) },
-    { text: `Take out of pool ${pool}`, onclick: () => takeOutGroup(pool, group) },
+    { text: 'Take out of the pool', onclick: () => takeOutGroup(pool, group) },
   ];
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
+  const name = groupTitle(pool, group);
+  const head = h('div', { class: 'qe-group-head' }, title, h('span', { class: 'qe-grow' }),
     h('span', { class: 'qe-group-count', text: `${plural(members.length, 'question')}, ${plural(groupPoints(members), 'point')}` }),
-    moreMenu(`More for group ${group}`, `qe-group-${pool}-${group}`, items));
-  return h('li', { class: 'qe-group qe-group-box', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${group}` },
-    head, m ? groupMaterial(m) : null, list);
+    moreMenu(`More for group ${name}`, `qe-group-${pool}-${group}`, items));
+  return h('li', Object.assign({ class: 'qe-group qe-group-box', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${name}` }, m ? { 'data-material': m.id } : {}),
+    head, body, list);
 }
 // Material written for the group goes with it; material other questions use too stays for them
 async function dropGroupMaterial(pool, group, m) {
@@ -109,13 +120,9 @@ async function dropGroupMaterial(pool, group, m) {
   if (!others && ((m.text || '').trim() || m.image) && !(await window.BQAsk.confirm({ title: `Remove ${titleOf(m)}?`, text: "The group's questions stay, without it.", ok: 'Remove', danger: true }))) return;
   removeGroupMaterial(pool, group);
 }
-function groupMaterial(m) {
-  const { title, body } = materialParts(m);
-  return h('div', { class: 'qe-group-mat', 'data-material': m.id }, h('div', { class: 'qe-group-head' }, kindLabel('material'), title), body);
-}
 // A group with no questions yet: a place to drop them
 function emptyGroupBox(pool, group) {
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('group'), nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
+  const head = h('div', { class: 'qe-group-head' }, nameBox('group', group, 'Group name'), h('span', { class: 'qe-grow' }),
     moreMenu(`More for group ${group}`, `qe-group-${pool}-${group}`, [{ text: 'Remove group', danger: true, onclick: () => removeEmptyGroup(group) }]));
   return h('li', { class: 'qe-group qe-group-box qe-group-empty', 'data-pool': pool, 'data-group': group, 'data-drop': 'group', 'aria-label': `Group ${group}` },
     head, emptyHint());
@@ -160,7 +167,7 @@ function materialBox(id, list, pool) {
   const { title, body } = materialParts(m);
   // its questions as a group of a pool
   const loose = !pool && caseOf(id).length;
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('material'), title, h('span', { class: 'qe-grow' }),
+  const head = h('div', { class: 'qe-group-head' }, title, h('span', { class: 'qe-grow' }),
     h('span', { class: 'qe-group-count', text: plural(count, 'question') }),
     moreMenu(`More for ${titleOf(m)}`, `qe-material-${id}`, [
       ...(loose ? poolNames().map((p) => ({ text: `Add as a group to pool ${p}`, onclick: () => addCase(id, p) })) : []),

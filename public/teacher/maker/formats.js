@@ -210,6 +210,7 @@ const sigText = (name, params, returns) => `${name || ''}(${(params || []).map((
 function fullSig(text, allowVoid) {
   const s = parseSig(text);
   if (!s.name || !s.returns) throw new Error(`write it like ${allowVoid ? 'deposit(amount: double): void' : 'countVowels(s: string): int'}`);
+  if (s.returns === '?') throw new Error('fill in Expected for one test, or say in the code what it returns');
   if (!BT.isValueType(s.returns, curD) && !(allowVoid && s.returns === 'void')) throw new Error(`${s.returns} isn't a type. Use ${BT.HELP}${allowVoid ? ', or void' : ''}`);
   return s;
 }

@@ -210,6 +210,12 @@ function valueButton(q, ta) {
       if (more) more.open = true;
       const add = ed.pane && ed.pane.querySelector('.qe-vadd-value');
       if (add) add.click();
+      // the new value goes in where the cursor was; naming it next renames it there too
+      const [n] = namesOf(q);
+      const el = document.activeElement;
+      const at = where || [ta.selectionStart, ta.selectionEnd];
+      where = null;
+      if (n && ta.isConnected) { ta.setRangeText(`{{${n}}}`, at[0], at[1], 'end'); ta.dispatchEvent(new Event('input', { bubbles: true })); if (el && el.isConnected) el.focus(); }
       return;
     }
     const sel = where || [ta.selectionStart, ta.selectionEnd];

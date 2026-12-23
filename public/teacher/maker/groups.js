@@ -65,7 +65,9 @@ function picksOf(pool) {
   }
   return out;
 }
-const pickName = (p) => (p.group ? `group ${p.group}` : `question ${qs().indexOf(p.list[0]) + 1}`);
+// What a group is called on the page: its shared material's title, which heads it, or its own name
+const groupTitle = (pool, group) => { const first = membersOfGroup(pool, group)[0]; const m = first && materialOf(firstShared(first)); return (m && (m.title || '').trim()) || group; };
+const pickName = (p) => (p.group ? groupTitle(p.list[0].pool, p.group) : `question ${qs().indexOf(p.list[0]) + 1}`);
 const upper = (s) => s[0].toUpperCase() + s.slice(1);
 // the value most picks have (the first's on a tie), and the first pick with it
 function usual(picks, of) {
@@ -461,12 +463,13 @@ async function removeMaterial(m) {
 function menuItems(q, then) {
   const go = (fn) => () => { fn(); then(); };
   const items = [];
-  if (q.pool) items.push({ text: `Take out of pool ${q.pool}`, onclick: go(() => toMain(q)) });
-  if (q.group) items.push({ text: `Take out of group ${q.group}`, onclick: go(() => outOfGroup(q)) });
+  const poolText = (p) => (poolNames().length > 1 ? `pool ${p}` : 'the pool'); // one pool needs no name
+  if (q.pool) items.push({ text: `Take out of ${poolText(q.pool)}`, onclick: go(() => toMain(q)) });
+  if (q.group) items.push({ text: `Take out of group ${groupTitle(q.pool, q.group)}`, onclick: go(() => outOfGroup(q)) });
   for (const p of poolNames()) {
-    if (q.pool !== p) items.push({ text: `Add to pool ${p}`, onclick: go(() => toPool(q, p)) });
-    for (const g of groupsOf(p)) if (q.group !== g) items.push({ text: `Add to group ${g}`, onclick: go(() => toGroup(q, p, g)) });
-    items.push({ text: `New group in pool ${p}`, onclick: go(() => toNewGroup(q, p)) });
+    if (q.pool !== p) items.push({ text: `Add to ${poolText(p)}`, onclick: go(() => toPool(q, p)) });
+    for (const g of groupsOf(p)) if (q.group !== g) items.push({ text: `Add to group ${groupTitle(p, g)}`, onclick: go(() => toGroup(q, p, g)) });
+    items.push({ text: `New group in ${poolText(p)}`, onclick: go(() => toNewGroup(q, p)) });
   }
   if (!q.pool) items.push({ text: 'New pool', onclick: go(() => newPool(q)) });
   const using = [].concat(q.shared || []);
@@ -499,7 +502,7 @@ function crossEdge(q, from, to) {
 }
 
 export {
-  NAME, addCase, addGroupMaterial, breakUp, caseOf, clampPool, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf, makePool,
+  NAME, addCase, groupTitle, addGroupMaterial, breakUp, caseOf, clampPool, copyGroup, crossEdge, dropNear, emptyGroupsOf, firstShared, groupOf, groupPoints, groupsOf, makePool,
   emptyMaterials, emptyPools, hasGroups, materialOf, ownMaterials, membersOf, membersOfGroup, menuItems, newEmptyGroup, newEmptyMaterial, newEmptyPool, offPick, picksOf, poolNames, poolProblem,
   removeEmptyGroup, removeEmptyPool,
   removeGroupMaterial, removeMaterial, rename, takeOutGroup, titleOf, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial, ungroup,

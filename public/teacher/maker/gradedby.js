@@ -1,6 +1,6 @@
 // Who grades a code question: the tests, the tests and the teacher, or the teacher. It isn't stored as
 // such: it's read from the rubric (items the teacher ticks, and how much of the question they're worth),
-// and picking one changes the rubric to match. A bar under it shows the points each side gets. Code that
+// and picking one changes the rubric to match. A bar under it shows the points each side gets, when there's more than one. Code that
 // doesn't compile, crashes on every test or fails an example goes to the teacher whatever this says
 // (server/src/grade.js brokenCode).
 
@@ -56,11 +56,12 @@ function gradedBy(q, langs) {
   const btns = MODES.map(([m, text]) => h('button', { type: 'button', text, 'aria-pressed': 'false', onclick: () => pick(m) }));
   const bar = h('div', { class: 'qe-split', 'aria-hidden': 'true' });
   const key = h('div', { class: 'qe-split-key t-small' });
-  const hint = h('p', { class: 't-small t-muted qe-split-hint', text: 'Tests grade it. Code that fails an example comes to you.' });
+  const hint = h('p', { class: 't-small t-muted qe-split-hint', text: 'Code that fails a sample test comes to you.' });
+  const box = h('div', { class: 'qe-stack qe-split-box' }, bar, key);
   const node = h('section', { class: 'qe-card qe-graded' },
     h('div', { class: 'qe-line' }, h('h2', { class: 'qe-card-title', id: 'qe-graded-t', text: 'Graded by' }),
       h('div', { class: 'qe-seg', role: 'group', 'aria-labelledby': 'qe-graded-t' }, btns)),
-    h('div', { class: 'qe-stack qe-split-box' }, bar, key),
+    box,
     rubric.node, hint);
 
   const tick = () => {
@@ -69,7 +70,8 @@ function gradedBy(q, langs) {
     const parts = [['tests', 'Tests', s.tests], ['auto', 'Code checks', s.auto], ['you', 'You', s.hand]];
     const whole = Math.max(s.P, s.tests + s.auto + s.hand) || 1;
     bar.replaceChildren(...parts.filter((p) => p[2] > 0).map(([c, , n]) => h('i', { class: c, style: `flex-grow: ${n / whole}` })));
-    key.replaceChildren(...parts.filter(([c, , n]) => n > 0 || c !== 'auto').map(([c, t, n]) => h('span', { class: c, text: `${t} ${plural(n, 'point')}` })));
+    key.replaceChildren(...parts.filter(([, , n]) => n > 0).map(([c, t, n]) => h('span', { class: c, text: `${t} ${plural(n, 'point')}` })));
+    box.hidden = parts.filter((p) => p[2] > 0).length < 2; // one side has all of it: the buttons say so
     rubric.node.hidden = s.mode === 'tests' && !q.rubric.length;
     hint.hidden = s.mode !== 'tests';
   };

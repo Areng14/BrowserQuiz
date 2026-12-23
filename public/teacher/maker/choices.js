@@ -102,11 +102,12 @@ function choicesEditor(q) {
       if (g) g.focus();
     });
     return h('div', { class: 'qe-choice qe-choice-row' }, grip, h('label', { class: 'qe-mark', title: 'Correct' }, mark, h('span', { class: 'qe-mark-text', text: 'Correct' })), reads(text, VAR_TYPES.has(q.type) ? withValues(text, q) : text),
-      xBtn('Remove choice', () => {
+      xBtn('Remove choice', (e) => {
         const old = JSON.parse(JSON.stringify({ choices: q.choices, answer: q.answer }));
         ed.removed = { text: `Removed choice ${k + 1}.`, undo: () => { Object.assign(q, old); touch(q); select(ed.quiz.questions.indexOf(q)); } };
         editChoices(q, (r) => r.splice(k, 1));
         renderOutline();
+        if (!e.detail) focusChoice(Math.min(k, q.choices.length - 1)); // from the keyboard: on to the next choice
       }, q.choices.length <= 2));
   });
   const paint = () => rows.forEach((row, k) => row.classList.toggle('right', multi ? q.answer.includes(k) : q.answer === k));

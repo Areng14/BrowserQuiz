@@ -104,13 +104,13 @@ function rubricEditor(q, placeholder, langs) {
   const rows = q.rubric.map((r, k) => {
     const text = input(q, r.text, (v) => { r.text = v; }, { type: 'text', placeholder });
     text.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey) { e.preventDefault(); add(); } });
-    const line = h('div', { class: 'qe-choice' }, text,
+    const line = (by) => h('div', { class: 'qe-choice' }, text, by,
       input(q, r.points, (v) => { r.points = v; }, { type: 'number', min: '0', step: '0.5', class: 'input t-points', 'aria-label': 'Points' }),
       xBtn('Remove rubric item', () => { q.rubric.splice(k, 1); touch(q); renderPane(); }));
-    if (!langs) return line;
+    if (!langs) return line(null);
     if (r.require || r.forbid) r._auto = true;
     const by = h('select', { class: 'input qe-narrow', 'aria-label': 'Who grades it' },
-      [['', 'You grade it'], ['auto', 'Auto']].map(([v, t]) => h('option', { value: v, text: t, selected: (r._auto ? 'auto' : '') === v })));
+      [['', 'You grade it'], ['auto', 'Checked for you']].map(([v, t]) => h('option', { value: v, text: t, selected: (r._auto ? 'auto' : '') === v })));
     by.addEventListener('change', () => {
       r._auto = by.value === 'auto';
       if (!r._auto) { delete r.require; delete r.forbid; }
@@ -128,8 +128,8 @@ function rubricEditor(q, placeholder, langs) {
       }, { type: 'text', class: 'input qe-mono', spellcheck: 'false', autocomplete: 'off', placeholder: PATTERN_HINT[key][l], 'aria-label': `${label} (${LANGS[l]} regex)` });
       return h('label', { class: 'qe-pattern' }, langs.length > 1 ? h('span', { class: 't-small', text: LANGS[l] }) : null, el);
     }));
-    return h('div', { class: 'qe-rubric-item' }, line, h('div', { class: 'qe-rubric-auto' }, by),
-      r._auto ? patternRow('require', 'Code has') : null, r._auto ? patternRow('forbid', "Code doesn't have") : null);
+    return h('div', { class: 'qe-rubric-item' }, line(by),
+      r._auto ? h('div', { class: 'qe-patterns' }, patternRow('require', 'Code has'), patternRow('forbid', "Code doesn't have")) : null);
   });
   return { worth, node: h('div', { class: 'field qe-rubric' }, h('span', { class: 'field-label', text: 'Rubric' }), rows,
     h('div', { class: 'qe-line' }, h('button', { class: 'btn small t-ib', type: 'button', onclick: add }, icon(ICONS.plus, 16), 'Add rubric item'), worth)) };

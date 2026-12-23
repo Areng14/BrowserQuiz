@@ -140,7 +140,7 @@ function readCode(q) {
   const cap = (s) => s[0].toUpperCase() + s.slice(1);
   r.problems.push(...r.shapeErrors,
     ...r.sample.errors.map((e) => `Sample tests, ${e}`), ...r.hidden.errors.map((e) => `Hidden tests, ${e}`));
-  if (!r.hidden.tests.length && !r.hidden.errors.length) r.problems.push('Add a hidden test.');
+  if (!r.hidden.tests.length && !r.hidden.errors.length) r.problems.push('Add a test with Sample unticked.');
   if (r.sample.tests.length > 10) r.problems.push('At most 10 sample tests.');
   if (r.hidden.tests.length > 100) r.problems.push('At most 100 hidden tests.');
   const rubric = (q.rubric || []).filter((x) => x.text.trim()).reduce((s, x) => s + (Number(x.points) || 0), 0);

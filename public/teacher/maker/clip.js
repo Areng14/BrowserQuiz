@@ -9,7 +9,7 @@ import { TYPES } from './formats.js';
 import { IMAGE_MIME, extOf } from './editing.js';
 import { markdownImages, nextId, setStatus, touch } from './core.js';
 import { clampPool, copyGroup, dropNear, firstShared, membersOfGroup } from './groups.js';
-import { headerFor, insertAt, putBack, takeOut } from './outline.js';
+import { headerFor, insertAt, putBack, takeOut, undoLast } from './outline.js';
 import { picking, selected } from './pick.js';
 
 const KIND = 'application/x-browserquiz-questions';
@@ -204,7 +204,7 @@ function clipKey(e) {
   const k = e.key.toLowerCase();
   if (k === 'd' && ed.multi) { duplicateSelected(); return true; }
   if (k === 'z' && !ed.removed) return true; // nothing of ours to undo: the browser would undo typing in some other box
-  if (k === 'z') { const r = ed.removed; ed.removed = null; r.undo(); return true; }
+  if (k === 'z') { undoLast(); return true; }
   return false;
 }
 

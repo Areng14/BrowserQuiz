@@ -70,7 +70,7 @@ async function showQuizEditor(id, preset) {
   ed.globalMsg = h('pre', { class: 't-error t-problems', role: 'alert' });
   ed.total = h('span', { class: 't-small t-muted qe-total' });
   ed.outline = h('ol', { class: 'qe-outline', 'aria-label': 'Questions' });
-  ed.undoRow = h('span', { class: 't-small qe-undo' });
+  ed.undoRow = h('span', { class: 't-small qe-undo', role: 'status' });
   ed.pane = h('main', { class: 'qe-list tk-scope' });
   ed.wantSettings = false; // Settings asked for, on a quiz with no questions yet
   ed.settingsBtn = labeled(h('button', { class: 'btn qe-word', type: 'button', 'aria-expanded': 'false', onclick: () => {
@@ -89,7 +89,14 @@ async function showQuizEditor(id, preset) {
   });
 
   ed.title = h('input', { class: 'input qe-title', value: ed.quiz.title || '', placeholder: 'Quiz title', 'aria-label': 'Title', maxlength: '120' });
-  ed.title.addEventListener('input', () => { ed.quiz.title = ed.title.value; touch(); });
+  // the page's heading and the browser tab's title, as every other teacher page has
+  const heading = h('h1', { class: 'qe-sr', text: ed.quiz.title || 'New quiz' });
+  ed.title.addEventListener('input', () => {
+    ed.quiz.title = ed.title.value;
+    heading.textContent = ed.quiz.title.trim() || 'New quiz';
+    document.title = `${heading.textContent} - BrowserQuiz`;
+    touch();
+  });
   ed.keys = [[`${MOD}Enter`, 'New question'], [`${ALT}↑ ↓`, 'Previous, next question'], [`${ALT}Shift+↑ ↓`, 'Move question or section'], ['Enter', 'Next choice'], [`${MOD}click, Shift+click`, 'Select questions to move together'], [`${MOD}C, X, V, D`, 'Copy, cut, paste, duplicate selected questions'], [`${MOD}Z`, 'Undo a cut, paste or delete'], ['Esc, then Tab', 'Leave a code box'], [`${ALT}Shift+F`, 'Format code'], [`${MOD}S`, 'Save']];
   // Adding: a split button, the kind added last and a menu of the rest (addmenu.js)
   ed.addWrap = addControl();
@@ -97,7 +104,7 @@ async function showQuizEditor(id, preset) {
     h('dl', {}, ed.keys.map(([k, what]) => [h('dt', { text: k }), h('dd', { text: what })])));
   ed.bar = h('header', { class: 'qe-bar' }, h('button', { class: 'btn qe-back', type: 'button', 'aria-label': 'Back to Quizzes', title: 'Quizzes', onclick: leave }, icon(ICONS.back, 18)), ed.title, ed.total, h('span', { class: 'qe-grow' }), ed.undoRow, ed.status, ed.settingsBtn, ed.previewBtn, ed.saveBtn);
   ed.nav = h('nav', { class: 'qe-nav', 'aria-label': 'Questions in this quiz' });
-  ed.root = h('div', { class: 'qe' }, ed.bar, ed.globalMsg, h('div', { class: 'qe-body' }, ed.nav, ed.pane));
+  ed.root = h('div', { class: 'qe' }, heading, ed.bar, ed.globalMsg, h('div', { class: 'qe-body' }, ed.nav, ed.pane));
   document.addEventListener('keydown', onKey);
   document.addEventListener('click', clickAway);
   // a click on the empty page closes what's open, like Done

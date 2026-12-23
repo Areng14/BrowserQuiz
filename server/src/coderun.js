@@ -428,6 +428,16 @@ async function runJob(q, lang, code, tests, timeMs, stale) {
 
 // "Predict the output": run each snippet. A missing answer is filled in from what it prints; an answer the
 // teacher typed has to match it.
+// "Main.java:3" in what a compiler or a crash says, as the line of the code the teacher wrote: a snippet can
+// be put inside a main (jobs/build.js), a line or more down
+function theirLines(text, job, code) {
+  for (const [name, body] of Object.entries(job.files)) {
+    const at = body.indexOf(code);
+    const above = at > 0 ? body.slice(0, at).split('\n').length - 1 : 0;
+    if (above) text = text.replace(new RegExp(`\\b${name.replace(/\W/g, '\\$&')}:(\\d+)`, 'g'), (m, n) => `${name}:${Math.max(1, Number(n) - above)}`);
+  }
+  return text;
+}
 async function checkOutputs(quiz) {
   const problems = [];
   for (const [i, q] of quiz.questions.entries()) {
@@ -437,9 +447,10 @@ async function checkOutputs(quiz) {
       const v = row ? putVars(q, row) : q;
       const label = row ? `Question ${i + 1}, random values row ${r + 1}` : `Question ${i + 1}`;
       if (row && q.answer == null) { problems.push(`Question ${i + 1}: with random values, give the answer as {{name}} and put each row's in the row.`); break; }
-      const res = await callRunner(H.buildSnippetJob(v.language, v.code), 5000, 256);
+      const job = H.buildSnippetJob(v.language, v.code);
+      const res = await callRunner(job, 5000, 256);
       if (res.status === 'unavailable') { problems.push(`${label}: this server's code runner doesn't have ${T.LANG_NAMES[v.language]}.`); break; }
-      const err = String(res.stderr || res.stdout || '').replace(/\/jobs\/(?:\d+\/)?[^/\s]+\//g, '').trim().slice(0, 400);
+      const err = theirLines(String(res.stderr || res.stdout || '').replace(/\/jobs\/(?:\d+\/)?[^/\s]+\//g, ''), job, v.code).trim().slice(0, 400);
       if (res.status === 'compile_error') { problems.push(`${label}: the code doesn't compile: ${err}`); continue; }
       if (res.status === 'timeout') { problems.push(`${label}: the code ran out of time.`); continue; }
       if (res.status !== 'ok' || res.exitCode) { problems.push(`${label}: the code crashed: ${err}`); continue; }

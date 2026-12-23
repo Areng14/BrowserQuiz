@@ -48,7 +48,7 @@ async function save() {
   if (unfair) {
     const box = ed.pane.querySelector(`.qe-pool-box[data-pool="${CSS.escape(unfair.pool)}"]`);
     if (box) box.scrollIntoView({ block: 'start' });
-    setStatus(`Not saved. Fix pool ${unfair.pool}`, true);
+    setStatus('Not saved. Fix the pool', true);
     return null;
   }
   // shared material written but not used by a question: saving would leave it out
@@ -113,6 +113,7 @@ async function save() {
     return r.id;
   } catch (e) {
     if (e.message === 'login') return null;
+    if (e instanceof TypeError) { setStatus('Not saved. No connection, try again', true); return null; } // the request itself failed
     ed.globalMsg.textContent = placeServerError(e.message);
     renderOutline();
     showFirstProblem();
