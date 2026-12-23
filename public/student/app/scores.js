@@ -64,7 +64,7 @@ function scoreFrame(title, body, foot) {
         who ? h('span', { class: 'qbar-who', title: 'Signed in as', text: who }) : null)),
       h('span'),
       h('div', { class: 'qbar-side qbar-end' }, themeButton())),
-    h('main', { class: 'qmain' }, body),
+    h('main', { class: 'qmain' }, h('p', { class: 'eyebrow sc-title', text: title || '' }), body),
     foot ? h('footer', { class: 'qnav' }, h('span'), h('span'), foot) : null);
 }
 

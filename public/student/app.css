@@ -335,7 +335,7 @@ select.input:not([multiple]), select.select {
 /* mark for review */
 .q-name { margin-right: 10px; color: var(--ink); }
 /* start screen: what's on the quiz, a line per type that opens to its questions */
-.overview { display: grid; gap: 6px; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; } /* long part names wrap on a phone */
 .ov-group { margin: 0; }
 .ov-group > summary { display: flex; align-items: center; gap: 8px; list-style: none; cursor: pointer; width: max-content; max-width: 100%; }
 .ov-group > summary::-webkit-details-marker { display: none; }
@@ -348,7 +348,7 @@ select.input:not([multiple]), select.select {
 .quiz-directions .prompt { font-size: inherit; }
 /* the first page after Start: the quiz, then its first part */
 .qview.intro h1 { margin: 0; }
-.intro-ov { display: grid; gap: 8px; }
+.intro-ov { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .intro-ov h2 { margin: 0; font-size: 15px; }
 .intro-rule { width: 100%; margin: 4px 0; border: 0; border-top: 1px solid var(--line); }
 .qview.intro .part-title { margin: 0; }
