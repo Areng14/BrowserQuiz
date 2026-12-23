@@ -76,7 +76,7 @@ const FLOW_SORT = {
 // Someone with no attempt: after the quiz, they didn't take it; in corrections, nothing to fix or not joined yet.
 function absentCell(s, table) {
   const c = table === 'corr' ? corrOf(s) : null;
-  return h('td', { class: 't-muted', text: table === 'corr' && c ? (c.of ? 'Not joined' : 'Nothing to fix') : "Didn't take the quiz" });
+  return h('td', { class: 't-muted', text: table === 'corr' && c ? (c.of ? 'Not joined' : c.toGrade ? 'Nothing to fix yet' : 'Nothing to fix') : "Didn't take the quiz" });
 }
 function toGradeCell(a) {
   const n = toGrade(a);
@@ -94,7 +94,8 @@ function corrCells(s) {
     h('td', { class: 'num', 'data-label': 'Fixed' }, fixed, wait ? h('span', { class: 'st-waiting', text: ` (${wait} to grade)` })
       : a && a.status === 'submitted' && a.pending ? h('span', { class: 't-muted', text: ' (grading)' }) : null),
     h('td', { class: 'num st-good', 'data-label': 'Earned back', text: c.bonus ? `+${pts(c.bonus)}` : '' }),
-    h('td', { class: 'num t-total', 'data-label': 'Total', text: scoreText(pts(c.final), c.max) }),
+    // the quiz's own answers, or fixes, still to grade: the total so far
+    h('td', { class: 'num t-total' + (c.toGrade || wait ? ' st-waiting' : ''), 'data-label': 'Total', text: scoreText(pts(c.final), c.max) + (c.toGrade || wait ? ' so far' : '') }),
   ];
 }
 

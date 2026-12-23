@@ -122,6 +122,7 @@ function fixedCount(quiz, corr) {
 
 // The teacher's view of a corrections attempt: the exam score, what corrections add, and the total, and how
 // many questions they had to fix (of) and fixed (fixed: once turned in). An invalidated exam counts as 0.
+// toGrade: the exam's answers still waiting for the teacher, so its score is the one so far.
 function standing(quiz, run, corr) {
   const exam = corr && corr.layout && corr.layout.exam ? store.getAttempt(corr.layout.exam) : null;
   const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
@@ -130,7 +131,7 @@ function standing(quiz, run, corr) {
   const base = invalid ? 0 : t.score;
   const bonus = invalid || corr.status !== 'submitted' ? 0 : earned(quiz, corr, run.earn_back);
   return { exam: base, bonus, final: Math.min(t.max, Math.round((base + bonus) * 100) / 100), max: t.max,
-    of: corr.layout.fix ? Object.keys(corr.layout.fix).length : 0, fixed: corr.status === 'submitted' ? fixedCount(quiz, corr) : null };
+    of: corr.layout.fix ? Object.keys(corr.layout.fix).length : 0, fixed: corr.status === 'submitted' ? fixedCount(quiz, corr) : null, toGrade: invalid ? 0 : t.review };
 }
 
 // The same for a student who hasn't started corrections: their exam score and how much there is to fix.
@@ -139,9 +140,10 @@ function standingBefore(quiz, run, studentId) {
   const exam = examAttemptFor(run, studentId);
   const t = exam ? totals(exam.result, quiz, exam.answers, exam.layout) : null;
   if (!t) return null;
-  const base = exam.integrity === 'invalidated' ? 0 : t.score;
+  const invalid = exam.integrity === 'invalidated';
+  const base = invalid ? 0 : t.score;
   const p = plan(quiz, exam, false);
-  return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null };
+  return { exam: base, bonus: 0, final: base, max: t.max, of: p ? p.layout.order.length : 0, fixed: null, toGrade: invalid ? 0 : t.review };
 }
 
 module.exports = { examAttemptFor, plan, preview, markKept, earned, fixedIds, standing, standingBefore };
