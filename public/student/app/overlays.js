@@ -33,6 +33,7 @@ function showNotice(text) {
 }
 
 function holdFocus(layer, onEscape) {
+  if (S.el.hlBar) S.el.hlBar.close(); // it would show over the dialog
   const back = document.activeElement;
   const others = [...S.el.wrap.children].filter((el) => el !== layer && !el.inert);
   others.forEach((el) => { el.inert = true; });
@@ -146,6 +147,7 @@ async function exitQuiz() {
 function quizKeys(e) {
   if (S.done || !S.el || !S.quiz || S.pausedAt || e.ctrlKey || e.metaKey || e.altKey) return;
   if (S.el.wrap.querySelector('.modal-backdrop, .fs-overlay')) return;
+  if (e.key === 'Escape' && S.el.hlBar && !S.el.hlBar.bar.hidden) { e.preventDefault(); S.el.hlBar.close(); return; }
   const t = e.target;
   const typing = t && t.closest && t.closest('textarea, .monaco-editor, select, input[type="text"], input:not([type])');
   const q = S.quiz.questions[S.idx];

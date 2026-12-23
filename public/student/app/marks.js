@@ -110,6 +110,11 @@ function highlightBar() {
   const bar = h('div', { class: 'hl-bar', role: 'toolbar', 'aria-label': 'Highlight', hidden: true }, ...swatches, ul, un);
   bar.addEventListener('mousedown', (e) => e.preventDefault()); // keep the selection while clicking
   function hide() { bar.hidden = true; range = null; }
+  // Put away without using it: the selection goes too
+  function close() {
+    if (rootOf(window.getSelection().anchorNode)) window.getSelection().removeAllRanges();
+    hide();
+  }
   const rootOf = (n) => { const el = n && (n.nodeType === 1 ? n : n.parentElement); return el && el.closest('.hl-root'); };
   function update() {
     const sel = window.getSelection();
@@ -133,8 +138,14 @@ function highlightBar() {
     bar.style.top = `${below + bar.offsetHeight <= room || above < 4 ? below + y : above + y}px`;
     bar.style.left = `${Math.max(8, Math.min(box.width - bar.offsetWidth - 8, at.left - box.left + at.width / 2 - bar.offsetWidth / 2))}px`;
   }
-  return { bar, update, hide };
+  return { bar, update, hide, close };
 }
+// A press outside question text lets go of what's selected in it. A finger's press can be the start of a
+// scroll, and a tap clears the selection by itself.
+document.addEventListener('pointerdown', (e) => {
+  if (e.pointerType === 'touch' || !S.el || !S.el.hlBar || S.el.hlBar.bar.hidden) return;
+  if (!e.target.closest('.hl-root, .hl-bar')) S.el.hlBar.close();
+}, true);
 const coarse = () => matchMedia('(pointer: coarse)').matches;
 // A touch selection never sends mouseup or keyup: follow the selection itself.
 let selTimer = 0;
@@ -195,13 +206,14 @@ function rangeAt(el, a, b) {
   }(el));
   return r;
 }
-// st: y (yellow), g, b, p (green, blue, pink) or u (underline). Already highlighted text takes the new style.
+// st: y (yellow), g, b, p (green, blue, pink) or u (underline). Already highlighted text takes the new style:
+// only the part that's selected.
 const HL_STYLES = ['y', 'g', 'b', 'p', 'u'];
 function addHighlight(range, keepSelection, st) {
   st = HL_STYLES.includes(st) ? st : 'y';
   for (let node of textNodesIn(range)) {
     const old = node.parentElement.closest('mark.hl');
-    if (old) { if (st === 'y') delete old.dataset.c; else old.dataset.c = st; continue; }
+    if (old && (old.dataset.c || 'y') === st) continue;
     const start = node === range.startContainer ? range.startOffset : 0;
     const end = node === range.endContainer ? range.endOffset : node.length;
     if (start >= end) continue;
@@ -209,6 +221,15 @@ function addHighlight(range, keepSelection, st) {
     if (start > 0) node = node.splitText(start);
     if (!node.nodeValue.trim() && node.nodeValue.includes('\n')) continue; // the gap between two paragraphs
     const mark = h('mark', { class: 'hl', 'data-c': st === 'y' ? null : st });
+    if (old) { // the rest of the old one stays as it was, on both sides
+      const rest = old.cloneNode(false);
+      while (node.nextSibling) rest.append(node.nextSibling);
+      old.after(mark);
+      if (rest.firstChild) mark.after(rest);
+      mark.append(node);
+      if (!old.firstChild) old.remove();
+      continue;
+    }
     node.replaceWith(mark);
     mark.append(node);
   }
