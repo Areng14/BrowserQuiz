@@ -50,7 +50,8 @@ function track(f, where) {
     const cls = held ? 'held' : d ? 'done' : c ? 'cur' : '';
     return h('li', { class: cls, 'aria-current': i === cur ? 'step' : null, title: held ? 'Done before the quiz was reopened.' : null },
       h('span', { class: 't-step-l' }, h('span', { class: 't-step-dot', 'aria-hidden': 'true' }, d ? icon(ICONS.check, 12, { 'stroke-width': 3 }) : String(i + 1)), label),
-      h('span', { class: 't-step-s' + (todo[i] ? ' todo' : ''), text: says[i] }));
+      // on a phone a long address breaks after a dot
+      h('span', { class: 't-step-s' + (todo[i] ? ' todo' : '') }, says[i].split(/(?<=\.)/).flatMap((t, n) => (n ? [h('wbr'), t] : [t]))));
   }));
 }
 
