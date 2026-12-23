@@ -5,7 +5,6 @@ import { h } from './dom.js';
 import { icon, isDark } from './theme.js';
 import { overview, quizDirections, summaryLine } from './entry.js';
 import { lockIcon, rangeOf } from './answers.js';
-import { closeDirections } from './quiz.js';
 import { mdOpts } from './marks.js';
 
 // ---------- scratchpad ----------
@@ -404,8 +403,7 @@ function directionsView(part) {
       : part.list ? h('div', { class: 'directions' }, h('strong', { text: 'Directions' }), h('ul', {}, part.list.map(([t, text]) => h('li', {}, h('b', { text: `${t}: ` }), text))))
         : h('p', { class: 'directions' }, h('strong', { text: 'Directions: ' }), part.text),
     // shown once, before the first part; after that only when they open Directions again
-    intro || !seen ? null : quizDirections(S.quiz.directions && S.quiz.directions.quiz, 'For the whole quiz'),
-    h('div', {}, h('button', { class: 'btn primary', type: 'button', text: seen ? 'Back to the question' : 'Start this part', onclick: closeDirections })));
+    intro || !seen ? null : quizDirections(S.quiz.directions && S.quiz.directions.quiz, 'For the whole quiz'));
 }
 
 export { clearScratch, directionsView, loadScratch, renderScratch, scratchGrip, toggleScratch };
