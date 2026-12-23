@@ -276,7 +276,7 @@ function examScores(run, studentId) {
 }
 function runInfoBase(run, quiz) {
   return {
-    runId: run.id, title: quiz.title, timeLimitMin: quiz.timeLimitMin,
+    runId: run.id, joinCode: run.code, title: quiz.title, timeLimitMin: quiz.timeLimitMin,
     ends: !!run.end_at || undefined, // an end time (endat.js): how long they get depends on when they start
     // Totals only, for the start screen. What's on the quiz (types, names, sections, directions) comes with
     // the questions once the quiz starts.
@@ -491,7 +491,7 @@ module.exports = function studentRoutes(r) {
           if (existing.status === 'active' && run.mode !== 'practice') { existing.pinIp = trustedIp(req); existing.flagged.delete('pin'); store.save(existing); }
         } else checkPin(existing, run, trustedIp(req));
         if (run.seb_key) SebTab.link(body.sebTab, existing.id);
-        return json(res, 200, { ok: true, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
+        return json(res, 200, { ok: true, submitted: existing.status === 'submitted' || undefined, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
       }
       // A student who lost their cookie before starting can sign in again. After that, only if the teacher
       // pressed "Let back in" (crashed PC, new seat): they pick up the same attempt, answers and clock.
@@ -529,7 +529,8 @@ module.exports = function studentRoutes(r) {
       if (run.seb_key) SebTab.link(body.sebTab, id);
     }
     setCookie(req, res, ATT, token, 12 * 3600);
-    json(res, 200, { ok: true, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
+    // submitted: turned in already, so the page says that instead of the rules or Start (never why, or how it went)
+    json(res, 200, { ok: true, submitted: (existing && existing.status === 'submitted') || undefined, run: run.corrects ? runInfo(run, store.getQuiz(run.quiz_id), student.id) : undefined, timeLimitMin: run.corrects ? undefined : myLimit(store.getQuiz(run.quiz_id), student.id) });
   });
 
   // The browser tab a lockdown quiz was opened from: is the attempt it started turned in yet? (sebtab.js)
@@ -635,7 +636,10 @@ module.exports = function studentRoutes(r) {
     }
     // Saved answers go back in the student's own positional order.
     const pq = publicQuiz(quiz, a.layout, openFor(quiz, a));
-    if (pq.timeLimitMin && !run.corrects) pq.timeLimitMin = myLimit(quiz, a.studentId); // their own, with extra time
+    if (run.corrects) { // no clock, so no minutes to show either
+      pq.timeLimitMin = 0;
+      pq.sections = pq.sections.map((sec) => Object.assign({}, sec, { timeLimitMin: undefined }));
+    } else if (pq.timeLimitMin) pq.timeLimitMin = myLimit(quiz, a.studentId); // their own, with extra time
     // tag: tells this attempt from an earlier one (a reset, practice again), for what the browser keeps
     if (Parts.timed(quiz, a.layout)) keepLocked(quiz, a, {}, Pause.clock(a, a.pausedAt, now)); // parts whose time ran out while they were away
     json(res, 200, { quiz: pq, deadline: a.deadline, turnInAt: turnInAt(a) || null, partEnds: partEndsOut(quiz, a), savedAt: seenAt, now, paused: Pause.since(a, a.pausedAt) || undefined, saved: a.answers || {}, locked: locks(quiz, a.layout) ? a.layout.locked || 0 : 0, tag: sha256(a.id).slice(0, 12), mark: a.mark || undefined });

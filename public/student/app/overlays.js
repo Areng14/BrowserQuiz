@@ -1,9 +1,9 @@
 // What covers the quiz: notices, the fullscreen and left-the-quiz screens, exit, turning in, the keys.
 
 import { ERRORS, IN_SEB, S, api, resetState } from './state.js';
-import { enterFullscreen, exitFullscreen, h, mount } from './dom.js';
+import { enterFullscreen, exitFullscreen, h, mount, toast } from './dom.js';
 import { loadMonaco } from './monaco.js';
-import { beginQuiz, entry, screenJoin } from './entry.js';
+import { beginQuiz, entry, otherCode, screenJoin } from './entry.js';
 import { changesOut, clearUnsent, forgetKept, isAnswered, partNow, serializeAnswers, serverNow, setPaused, timedNav } from './answers.js';
 import { closeDirections, disposeEditor, lockOn, lockedAt, partToFinish } from './quiz.js';
 import { clearScratch } from './scratch.js';
@@ -109,8 +109,10 @@ function openExit() {
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'exit-title' },
       h('h2', { id: 'exit-title', text: 'Exit the quiz?' }),
-      h('p', { text: "Exiting counts as leaving the quiz unless your teacher told you to. Your answers are saved." }),
-      h('div', { class: 'modal-actions' }, keep, timedExam() ? null : turnIn, exit)));
+      // practice and corrections aren't monitored: leaving is fine, only a clock goes on
+      h('p', { text: !S.run.practice ? 'Exiting counts as leaving the quiz unless your teacher told you to. Your answers are saved.'
+        : S.deadline && !S.pausedAt ? 'Your answers are saved. The timer keeps running.' : 'Your answers are saved.' }),
+      h('div', { class: 'modal-actions' }, keep, timedExam() || S.pausedAt ? null : turnIn, exit))); // paused: the server doesn't take it
   S.el.wrap.append(backdrop);
   release = holdFocus(backdrop, close);
   keep.focus();
@@ -139,7 +141,7 @@ async function exitQuiz() {
   mount(entry(h('div', { class: 'panel' },
     h('p', { class: 'eyebrow', text: run.title }),
     h('div', { class: 'heading' }, h('h1', { text: 'You left the quiz' }), h('p', { text: 'Your answers are saved.' })),
-    btn, msg)));
+    h('div', { class: 'seb-launch' }, btn, run.practice ? otherCode() : null), msg)));
 }
 
 // Keyboard: 1–9 pick a choice, Enter goes to the next question (or opens Submit on the last one).
@@ -232,9 +234,10 @@ async function submitNow(reason) {
         const at = S.pausedAt || serverNow();
         S.pausedAt = 0;
         setPaused(at);
+        if (reason !== 'time') toast('Not turned in. Your teacher paused the quiz.', 6000);
         return;
       }
-      if (tries === 1) ov.failed();
+      if (tries >= 1) ov.failed(); // again after Try again, which says it's trying
       const delay = Math.min(2000 * 2 ** tries, 15000);
       // The connection coming back is tried at once, not at the next try: when time is up, the server
       // takes the answers only for a few seconds (ANSWER_GRACE_MS).
@@ -318,7 +321,7 @@ function screenContinue(paused) {
     h('div', { class: 'heading' },
       h('h1', { text: 'Your quiz is still open' }),
       h('p', { text: `Signed in as ${S.me.name}.${paused ? ' Your teacher has paused the quiz.' : S.run.timeLimitMin ? ' The timer is still running.' : ''}` })),
-    btn, msg)));
+    h('div', { class: 'seb-launch' }, btn, S.run.practice ? otherCode() : null), msg)));
   btn.focus();
 }
 
