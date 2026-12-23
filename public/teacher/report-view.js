@@ -110,7 +110,7 @@
   function status(q) {
     if (q.points == null || (q.review && q.type === 'essay')) return ['pending', 'Not graded yet'];
     const st = q.points >= q.max ? 'full' : q.points > 0 ? 'partial' : 'zero';
-    if (q.review) return [st, 'Rubric not graded'];
+    if (q.review) return [st, q.rubric && q.rubric.length ? 'Rubric not graded' : 'Not graded yet'];
     return [st, st === 'full' ? 'Correct' : st === 'partial' ? 'Partly right' : answered(q) ? 'Incorrect' : 'No answer'];
   }
 
@@ -434,8 +434,8 @@
     const done = s.score != null;
     const sharedSeen = new Set();
     const scoreBox = h('div', { class: 'r-score' },
-      h('div', { class: 'r-score-big' }, done ? fmtPts(s.score) : '–', h('span', { text: ` / ${fmtPts(s.max)}` })),
-      h('div', { class: 'r-score-pct', text: done ? `${pct(s.score, s.max)}%${s.unfinished ? ' so far' : ''}` : 'Not graded' }));
+      h('div', { class: 'r-score-big' }, done ? fmtPts(s.score) : '–', h('span', { text: ` / ${fmtPts(s.max)}${done && s.unfinished ? ' so far' : ''}` })),
+      h('div', { class: 'r-score-pct', text: done ? `${pct(s.score, s.max)}%` : 'Not graded' }));
     return h('article', { class: 'r-student', id: key },
       h('header', { class: 'r-head' },
         h('div', { class: 'r-head-main' },
@@ -463,16 +463,22 @@
     const avgPct = pcts.length ? Math.round(pcts.reduce((a, b) => a + b, 0) / pcts.length) : 0;
     const stat = (label, value) => h('div', { class: 'r-stat' }, h('div', { class: 'r-stat-v', text: value }), h('div', { class: 'r-stat-l', text: label }));
     const bar = (p) => h('span', { class: 'r-bar-track' }, h('span', { class: 'r-bar-fill' + (p < 50 ? ' low' : ''), style: `width:${Math.max(0, Math.min(100, p))}%` }));
+    // answers still to grade: the scores, and what's worked out from them, are so far
+    const toGrade = students.reduce((n, s) => n + s.questions.filter((q) => q.review).length, 0);
+    const soFar = graded.some((s) => s.unfinished) ? ' so far' : '';
+    // in a table: after the score, keeping its room on the rows without it, so the numbers stay in line
+    const sofar = (on, any) => (any ? h('span', { class: on ? null : 'r-done', 'aria-hidden': on ? null : 'true', text: ' so far' }) : null);
     // By question, over everyone who got it: with question pools, students have different questions.
     const byId = new Map();
     for (const s of students) {
       s.questions.forEach((q, i) => {
         let e = byId.get(q.id || i);
         if (!e) {
-          e = { n: q.qn || i + 1, kind: q.type === 'code' ? KIND[q.mode] || KIND.method : KIND[q.type], prompt: q.prompt, max: q.max, pool: q.pool || null, given: 0, pts: [] };
+          e = { n: q.qn || i + 1, kind: q.type === 'code' ? KIND[q.mode] || KIND.method : KIND[q.type], prompt: q.prompt, max: q.max, pool: q.pool || null, given: 0, waiting: 0, pts: [] };
           byId.set(q.id || i, e);
         }
         e.given++;
+        if (q.points == null || q.review) e.waiting++;
         if (q.points != null && !(q.review && q.type === 'essay')) e.pts.push(q.points);
       });
     }
@@ -491,9 +497,10 @@
       h('h1', { text: quiz.title }),
       h('div', { class: 'r-stats' },
         stat('Students', String(students.length)),
-        stat('Average', !scores.length ? '–' : mixed ? `${avgPct}%` : `${fmtPts(avg)} / ${fmtPts(max)} (${pct(avg, max)}%)`),
-        stat('Highest', !scores.length ? '–' : mixed ? `${Math.max(...pcts)}%` : fmtPts(Math.max(...scores))),
-        stat('Lowest', !scores.length ? '–' : mixed ? `${Math.min(...pcts)}%` : fmtPts(Math.min(...scores)))),
+        toGrade ? stat('Answers to grade', String(toGrade)) : null,
+        stat(`Average${soFar}`, !scores.length ? '–' : mixed ? `${avgPct}%` : `${fmtPts(avg)} / ${fmtPts(max)} (${pct(avg, max)}%)`),
+        stat(`Highest${soFar}`, !scores.length ? '–' : mixed ? `${Math.max(...pcts)}%` : fmtPts(Math.max(...scores))),
+        stat(`Lowest${soFar}`, !scores.length ? '–' : mixed ? `${Math.min(...pcts)}%` : fmtPts(Math.min(...scores)))),
       h('h2', { text: 'Students' }),
       sortable(h('table', { class: 'r-table' },
         h('thead', {}, h('tr', {}, h('th', { text: 'Name' }), h('th', { class: 'num', text: 'Score' }), h('th', { text: '' }))),
@@ -501,7 +508,7 @@
           const p = s.score == null ? 0 : pct(s.score, s.max);
           return h('tr', {},
             h('td', {}, h('a', { href: `#s${si}`, text: s.name })),
-            h('td', { class: 'num', 'data-sort': s.score == null || !s.max ? '' : String(s.score / s.max), text: s.score == null ? '–' : `${fmtPts(s.score)} / ${fmtPts(s.max)}` }),
+            h('td', { class: 'num', 'data-sort': s.score == null || !s.max ? '' : String(s.score / s.max), }, s.score == null ? '–' : [`${fmtPts(s.score)} / ${fmtPts(s.max)}`, sofar(!!s.unfinished, soFar)]),
             h('td', { class: 'r-bar-cell' }, bar(p), h('span', { class: 'r-bar-pct', text: s.score == null ? '' : `${p}%` })));
         }))), { i: 0, dir: 1 }),
       h('h2', { text: 'Questions' }),
@@ -513,7 +520,7 @@
             h('td', { class: 'num', text: String(q.n) }),
             h('td', {}, h('span', { class: 'r-qkind', text: q.kind }), ' ', snippet(q.prompt),
               q.pool ? h('span', { class: 'r-qpool', text: ` ${q.given} of ${students.length} students` }) : null),
-            h('td', { class: 'num', 'data-sort': q.avg == null || !q.max ? '' : String(q.avg / q.max), text: q.avg == null ? 'Not graded' : `${fmtPts(q.avg)} / ${fmtPts(q.max)}` }),
+            h('td', { class: 'num', 'data-sort': q.avg == null || !q.max ? '' : String(q.avg / q.max), }, q.avg == null ? 'Not graded' : [`${fmtPts(q.avg)} / ${fmtPts(q.max)}`, sofar(!!q.waiting, questions.some((x) => x.waiting && x.avg != null))]),
             h('td', { class: 'r-bar-cell' }, bar(p), h('span', { class: 'r-bar-pct', text: q.avg == null ? '' : `${p}%` })));
         }))), { i: 0, dir: 1 }));
   }

@@ -90,6 +90,8 @@
 .r-view .md-table, .r-view .r-trace-wrap, .r-view .r-tests-wrap { position: relative; } /* what's placed inside stays inside */
 .r-view .md-table table { border-collapse: collapse; font-size: 14px; }
 .r-view .md-table th, .r-view .md-table td { padding: 5px 10px; border: 1px solid var(--line); text-align: left; vertical-align: top; }
+/* the box scrolls, so words stay whole; paper can't scroll */
+@media screen { .r-view .md-table :is(th, td) { overflow-wrap: normal; } }
 .r-view .md-table th { font-weight: 600; background: var(--soft); }
 .r-view .math.display { display: block; margin: 6px 0; overflow-x: auto; overflow-y: hidden; text-align: center; }
 .r-view .r-img { display: block; max-width: 100%; max-height: 320px; margin: 8px 0; border-radius: 6px; }
@@ -173,6 +175,7 @@
 .r-view .r-class h2 { margin: 28px 0 8px; font-size: 17px; }
 .r-view .r-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 16px; }
 .r-view .r-stat { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; }
+@media (min-width: 601px) { .r-view .r-stats { display: flex; flex-wrap: wrap; } .r-view .r-stat { flex: 1 1 120px; } .r-view .r-stat-v { white-space: nowrap; } } /* the average takes the room it needs, on one line */
 .r-view .r-stat-v { font-size: 20px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .r-view .r-stat-l { font-size: 13px; color: var(--ink-2); }
 .r-view .r-table { width: 100%; border-collapse: collapse; font-size: 14px; }
@@ -190,6 +193,7 @@
 .r-view .r-table a, .r-view .r-sim-row a { color: var(--accent); text-decoration: none; }
 .r-view .r-sim-row a:hover { text-decoration: underline; }
 .r-view .r-qkind { font-size: 12px; font-weight: 600; color: var(--ink-2); }
+.r-view .r-table .r-done { visibility: hidden; }
 .r-view .r-bar-cell { width: 34%; white-space: nowrap; }
 .r-view .r-bar-track { display: inline-block; width: calc(100% - 48px); height: 8px; vertical-align: middle; background: var(--soft); border-radius: 4px; overflow: hidden; }
 .r-view .r-bar-fill { display: block; height: 100%; background: var(--good); border-radius: 4px; }

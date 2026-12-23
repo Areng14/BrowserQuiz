@@ -141,7 +141,10 @@ module.exports = function liveRoutes(r) {
       }
       if (total && (handGraded(qq) || toGrade)) questions.push({ id: qq.id, n: i + 1, type: qq.type, title: qq.name || '', toGrade, toAi, total });
     });
-    const pick = questions.find((x) => x.id === url.searchParams.get('q')) || questions.find((x) => x.toGrade) || questions[0];
+    // one student's answers (Needs grading on Grades): the first of theirs to grade
+    const who = attempts.find((a) => a.id === url.searchParams.get('attempt') && a.result);
+    const theirs = who && questions.find((x) => given.get(who).has(x.id) && questionScore(quiz.questions[x.n - 1], who.result, who.answers).review);
+    const pick = questions.find((x) => x.id === url.searchParams.get('q')) || theirs || questions.find((x) => x.toGrade) || questions[0];
     const students = [];
     if (pick) {
       rows.forEach((row, k) => {

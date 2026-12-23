@@ -224,7 +224,7 @@ function sortableTable(table, nums = [], first = null) {
   return table;
 }
 // A score with its percentage: "7 / 9 · 78%"
-const scoreText = (score, max) => `${score} / ${max}${max ? ` · ${Math.round((score / max) * 100)}%` : ''}`;
+const scoreText = (score, max) => `${score} / ${max}${max ? ` (${Math.round((score / max) * 100)}%)` : ''}`;
 
 
 // Line icons (Lucide, from /icons.js), so buttons look the same everywhere instead of as each phone's emoji.

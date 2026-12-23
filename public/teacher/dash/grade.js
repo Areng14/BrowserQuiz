@@ -13,7 +13,7 @@ import { showRun } from './run.js';
 // One question at a time, across the class: everyone who got it down the left (their points for it, or
 // Not graded), the one picked on the right with the rubric, points and feedback. Save and next goes on to
 // the next one still to grade. AI grades count as graded: the teacher chose AI, and can still change one.
-// #grade/<run id>/<question id>
+// #grade/<run id>/<question id>, or #grade/<run id>//<attempt id> for one student's first answer to grade
 // Code that didn't run, or failed an example, comes to the teacher instead of the tests' score (grade.js brokenCode)
 const BROKE = { compile: "Didn't compile", crash: 'Crashed', sample: 'Failed an example', none: 'Failed every test' };
 const SENT = { compile: "Sent to you: it didn't compile", crash: 'Sent to you: it crashed on every test', sample: 'Sent to you: it failed an example test', none: 'Sent to you: it failed every test' };
@@ -28,7 +28,8 @@ async function showGrade(runId, qid, opts) {
   const o = opts || {};
   const seq = ++dash.navSeq;
   let data;
-  try { data = await api(`/api/t/runs/${encodeURIComponent(runId)}/grade${qid ? `?q=${encodeURIComponent(qid)}` : ''}`); } catch (e) {
+  const which = qid ? `?q=${encodeURIComponent(qid)}` : o.attempt ? `?attempt=${encodeURIComponent(o.attempt)}` : '';
+  try { data = await api(`/api/t/runs/${encodeURIComponent(runId)}/grade${which}`); } catch (e) {
     if (e.message !== 'login') mount(shell(tabOf(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
     return;
   }
@@ -46,7 +47,7 @@ async function showGrade(runId, qid, opts) {
   const students = data.students;
   const graded = (s) => s.x.state === 'done' && !s.x.review;
   // who's on the right: the one asked for, the next one still to grade after the one just saved, or the first not graded
-  let cur = students.find((s) => s.attemptId === o.pick);
+  let cur = students.find((s) => s.attemptId === o.pick || (s.attemptId === o.attempt && !graded(s)));
   if (o.after) {
     const i = students.findIndex((s) => s.attemptId === o.after);
     cur = [...students.slice(i + 1), ...students.slice(0, i + 1)].find((s) => !graded(s)) || students[i];
@@ -110,13 +111,17 @@ async function showGrade(runId, qid, opts) {
     const st = drafts.has(draftKey(runId, q, s)) ? 'Not saved' : s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? BROKE[s.x.broken] || 'Not graded'
       : s.x.kept && KEPT[s.x.kept] ? KEPT[s.x.kept] : `${s.x.points} / ${s.x.max}${s.x.ai && !s.x.ai.changed ? ' (AI)' : ''}`;
     return h('li', {}, h('button', { class: 't-gq-who' + (s === cur ? ' on' : ''), type: 'button', 'aria-current': s === cur ? 'true' : null,
-      onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : !sg && s.x.broken ? ' warn' : ''), text: st })));
+      onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', title: hidden() ? null : s.name, text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : !sg && s.x.broken ? ' warn' : ''), text: st })));
   }));
   // somewhere for Save and next to go: another answer on this question, or on another, still to grade
   const next = !!cur && (students.some((s) => s !== cur && !graded(s)) || qs.some((x) => x !== q && x.toGrade));
   const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz, { next, todo: !graded(cur) }) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
   // the question, once, above everyone's answers (with random values, the one this student got)
   const ask = cur && window.BQReport ? h('div', { class: 't-answers r-view t-gq-ask' }, window.BQReport.question(data.quiz, cur.rq, q.n - 1, { teacher: true, part: 'prompt' })) : null;
+  // the list stays where it was scrolled to
+  const where = `${runId}/${q.id}`;
+  const old = dash.gradeAt === where && document.querySelector('.t-gq-list');
+  const listAt = old ? old.scrollTop : 0;
   mount(shell(tabOf(runId), h('section', { class: 't-section t-gq-page' },
     back,
     h('div', { class: 't-gq-bar' }, h('h1', { text: 'Grade' }), aiBtn),
@@ -127,10 +132,26 @@ async function showGrade(runId, qid, opts) {
       h('div', { class: 't-gq-side' }, h('p', { class: 't-gq-count', id: 'gq-count', text: `${done} of ${students.length} graded` }), list),
       pane))));
   if (cur && window.BQReport) { window.BQReport.highlight(ask); window.BQReport.highlight(pane); }
+  list.scrollTop = listAt;
   // on another question, from the top
-  const where = `${runId}/${q.id}`;
   if (dash.gradeAt !== where) { dash.gradeAt = where; window.scrollTo(0, 0); }
+  showPicked(list);
   if (o.after || o.pick || o.moved) { const first = pane.querySelector('.t-gq-grade input, .t-gq-grade textarea'); if (first) first.focus({ preventScroll: true }); }
+}
+// The list moves only when the one picked is out of sight: to the middle of the part that shows
+function showPicked(list) {
+  const row = list.querySelector('.on');
+  if (!row) return;
+  const box = list.getBoundingClientRect();
+  const r = row.getBoundingClientRect();
+  let top = Math.max(box.top, 0);
+  let bottom = Math.min(box.bottom, innerHeight);
+  if (bottom - top < r.height) ({ top, bottom } = box); // a phone scrolled down to the grading: the list alone
+  if (r.top >= top && r.bottom <= bottom) return;
+  list.scrollTop += ((r.top + r.bottom - top - bottom) / 2) * (list.offsetHeight / box.height || 1); // big screens zoom the page
+  // beside the answers, the end of a long list can be below the screen: the page goes down just enough
+  const under = row.getBoundingClientRect().bottom + 16 - innerHeight;
+  if (under > 0 && matchMedia('(min-width: 821px)').matches) window.scrollBy(0, under);
 }
 // One student's answer to the question, with the rubric, points and feedback
 function gradePane(runId, q, s, name, quiz, o) {
@@ -152,6 +173,13 @@ function livePoints(input, boxes, x) {
   const paint = () => { input.placeholder = base == null ? 'auto' : String(Math.round((Math.max(0, base) + ticked()) * 100) / 100); };
   for (const b of boxes) b.cb.addEventListener('change', paint);
   paint();
+}
+// Points that can't be saved: the field says so, read with it beside its tip, and has the focus to fix it.
+// on false: it's fine again
+function badPoints(input, msg, on) {
+  const ids = (input.getAttribute('aria-describedby') || '').split(' ').filter((id) => id && id !== msg.id);
+  input.setAttribute('aria-describedby', (on ? [msg.id, ...ids] : ids).join(' '));
+  if (on) { input.setAttribute('aria-invalid', 'true'); input.focus(); } else input.removeAttribute('aria-invalid');
 }
 const POINTS_TIP = "If this is empty, the score is the total of the ticked items plus any automatic score. A number entered here replaces it.";
 // Ticks, points and feedback not saved yet, by answer, so looking at someone else doesn't lose them
@@ -179,21 +207,25 @@ function gradeBox(runId, q, s, o) {
   const fb = h('textarea', { class: 'input t-gq-feedback', id: 'gq-feedback', rows: '3', maxlength: '2000', text: s.feedback || '' }); // what the server keeps
   fb.value = kept ? kept.fb : s.feedback || '';
   const need = h('span', { class: 't-small t-error', id: 'gq-need', role: 'alert' });
-  const msg = h('span', { class: 't-small t-muted', role: 'status' });
+  const msg = h('span', { class: 't-small t-error', role: 'status' });
   const save = h('button', { class: o.next || o.todo ? 'btn primary' : 'btn', type: 'button', text: o.next ? 'Save and next' : 'Save' });
   const send = async () => {
     if (save.disabled) return;
     // nothing to go on: no rubric, and no score from the tests to keep
-    if (pts.value === '' && !boxes.length && !pts.placeholder) { need.textContent = 'Enter the points.'; pts.setAttribute('aria-invalid', 'true'); pts.setAttribute('aria-describedby', 'gq-need'); pts.focus(); return; }
+    if (pts.value === '' && !boxes.length && !pts.placeholder) { need.textContent = 'Enter the points.'; badPoints(pts, need, true); return; }
     save.disabled = true; msg.textContent = '';
     const rubric = Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked]));
     try {
       await post(`/api/t/attempts/${encodeURIComponent(s.attemptId)}/grade`, { questionId: q.id, rubric, override: pts.value === '' ? null : Number(pts.value), feedback: fb.value });
       drafts.delete(key);
       showGrade(runId, q.id, { after: s.attemptId });
-    } catch (e) { if (e.message !== 'login') { msg.textContent = e.message; save.disabled = false; } }
+    } catch (e) {
+      if (e.message === 'login') return;
+      save.disabled = false;
+      if (e.code === 'bad_points') { need.textContent = e.message; badPoints(pts, need, true); } else msg.textContent = e.message;
+    }
   };
-  const note = () => { drafts.set(key, { rubric: Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked])), pts: pts.value, fb: fb.value }); need.textContent = ''; pts.removeAttribute('aria-invalid'); };
+  const note = () => { drafts.set(key, { rubric: Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked])), pts: pts.value, fb: fb.value }); need.textContent = ''; badPoints(pts, need, false); };
   for (const el of [pts, fb, ...boxes.map((b) => b.cb)]) el.addEventListener('input', note);
   save.addEventListener('click', send);
   pts.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
@@ -212,4 +244,4 @@ function gradeBox(runId, q, s, o) {
     h('div', { class: 't-row' }, save, msg));
 }
 
-export { POINTS_TIP, livePoints, showGrade };
+export { POINTS_TIP, badPoints, livePoints, showGrade };

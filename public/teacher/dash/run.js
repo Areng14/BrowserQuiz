@@ -6,7 +6,7 @@ import { copyText, noteRuns, sebButtons, setHash, shell } from './home.js';
 import { CORR_TIP, LIVE_SORT, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
 import { aiDialog, checkWhy } from './ai.js';
 import { askEnd, endClock } from './endtime.js';
-import { POINTS_TIP, livePoints, showGrade } from './grade.js';
+import { POINTS_TIP, badPoints, livePoints, showGrade } from './grade.js';
 import { CLOSED_COLS, CORR_COLS, FLOW_NUMS, FLOW_SORT, absentCell, corrCells, pageFor, phase, tableFor, toGradeCell, track } from './flow.js';
 
 // replace: in place of the page in the browser's history (an exam's page that's now its corrections')
@@ -260,8 +260,8 @@ async function showRun(runId, replace) {
     // Grade: shown while there's something waiting for the teacher
     aiWaiting = data.students.reduce((n, x) => n + (x.attempt && x.attempt.status === 'submitted' ? x.attempt.review || 0 : 0), 0);
     turnedIn = data.students.some((x) => x.attempt && x.attempt.status === 'submitted');
-    // corrections closed with the quiz's own answers still to grade: those come first, as the steps say (flow.js)
-    const quizLeft = run.corrections && run.flow && [4, 5].includes(ph) ? run.flow.toGrade : 0;
+    // corrections with the quiz's own answers still to grade: those come first, as the steps say (flow.js)
+    const quizLeft = run.corrections && run.flow && [3, 4, 5].includes(ph) ? run.flow.toGrade : 0;
     const fixes = `Grade ${aiWaiting} ${aiWaiting === 1 ? 'fix' : 'fixes'}`;
     gradeTarget = quizLeft ? run.flow.exam : runId;
     gradeBtn.hidden = !aiWaiting && !quizLeft;
@@ -383,7 +383,7 @@ async function showRun(runId, replace) {
         score = scoreText(a.score, a.max);
         if (a.pending) score += ' (grading)';
         else if (a.failed) score += ' (grading failed)';
-        else if (a.review) score += ' (needs grading)';
+        else if (a.review) score += ' so far'; // answers still to grade
         if (a.corrections && table !== 'corr') score += `, total ${a.corrections.final} / ${a.corrections.max}`; // exam, plus what corrections earned back
       }
       const open = () => { dash.selected = a.id; lastDetail = ''; showDetail(a.id); refresh(); };
@@ -447,8 +447,7 @@ async function showRun(runId, replace) {
       else if (x.ai && !x.ai.changed) notes.push('Graded by AI');
       else if (x.ai) notes.push('Graded by AI, then changed by you');
       else if (x.override) notes.push('Points set by you');
-      if (x.review && !sg) notes.push('Needs grading');
-      if (notes.length) sec.append(h('p', { class: 't-small t-muted', text: notes.join('. ') + '.' }));
+      if (notes.length) sec.append(h('p', { class: 't-small t-muted t-q-note', text: notes.join('. ') + '.' }));
       // The AI's reasons, to check before trusting the grade.
       // With a rubric, its reasons sit on each item below; the box only holds a note, if there is one.
       if (x.ai && (!x.ai.items || x.ai.note)) {
@@ -499,7 +498,7 @@ async function showRun(runId, replace) {
           h('ul', { class: 't-events' }, d.events.map((e) => h('li', { class: e.severity }, h('time', { text: clock(e.t) }), h('span', {}, eventName(e), e.detail ? h('span', { class: 't-muted', text: ` ${e.detail}` }) : null))))),
         h('div', { class: 't-section' }, h('h3', { text: 'Mouse trail' }), canvas,
           d.userAgent ? h('p', { class: 't-muted t-small', title: d.userAgent, text: browserName(d.userAgent) }) : null)),
-      h('div', { class: 't-section' }, h('h3', { text: d.sealed ? 'Answers' : d.totals ? `Answers (${scoreText(d.totals.score, d.totals.max)}${d.totals.pending ? ', code still grading' : d.totals.failed ? ', grading failed' : d.totals.review ? ', needs grading' : ''})` : 'Answers so far' }), answers)));
+      h('div', { class: 't-section' }, h('h3', { text: d.sealed ? 'Answers' : d.totals ? `Answers: ${scoreText(d.totals.score, d.totals.max)}${d.totals.pending ? ', code still grading' : d.totals.failed ? ', grading failed' : d.totals.review ? ' so far' : ''}` : 'Answers so far' }), answers)));
     drawTrail(canvas, d.mouse);
     if (!d.sealed) window.BQReport.highlight(answers);
     if (keep) { const again = detail.querySelector(`[data-key="${CSS.escape(keep)}"]`); if (again) again.focus({ preventScroll: true }); }
@@ -531,10 +530,12 @@ async function showRun(runId, replace) {
     });
     const over = h('input', { class: 'input t-points', type: 'number', min: '0', max: String(x.max), step: '0.5', id: `ov-${x.id}`, value: x.overridePoints != null ? String(x.overridePoints) : sg && sg.override != null ? String(sg.override) : '' });
     if (boxes.length) livePoints(over, boxes, x); else over.placeholder = 'auto';
-    const msg = h('span', { class: 't-small t-muted', role: 'status' });
+    const msg = h('span', { class: 't-small t-muted', role: 'status', id: `msg-${x.id}` });
     const save = h('button', { class: 'btn small', type: 'button', text: 'Save' });
+    const wrong = (text) => { msg.className = `t-small ${text ? 't-error' : 't-muted'}`; msg.textContent = text; };
+    over.addEventListener('input', () => { if (over.hasAttribute('aria-invalid')) { badPoints(over, msg, false); wrong(''); } });
     save.addEventListener('click', async () => {
-      save.disabled = true; msg.textContent = '';
+      save.disabled = true; wrong('');
       const rubric = Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked]));
       try {
         await post(`/api/t/attempts/${id}/grade`, { questionId: x.id, rubric, override: over.value === '' ? null : Number(over.value) });
@@ -542,7 +543,11 @@ async function showRun(runId, replace) {
         lastDetail = '';
         save.blur();
         refresh();
-      } catch (e) { msg.textContent = e.message; save.disabled = false; }
+      } catch (e) {
+        wrong(e.message);
+        save.disabled = false;
+        if (e.code === 'bad_points') badPoints(over, msg, true);
+      }
     });
     const pointsRow = h('div', { class: 't-row' },
       h('label', { class: 't-small', for: over.id, text: `Points (0–${x.max})` }), over, save, msg);

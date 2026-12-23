@@ -395,7 +395,7 @@ function studentReport(fullQuiz, a, name, opts = {}) {
     submittedAt: a.submittedAt,
     score: t ? t.score : null,
     max: quiz.questions.reduce((sum, qq) => sum + qq.points, 0),
-    unfinished: t ? t.pending + t.failed : quiz.questions.length,
+    unfinished: t ? t.pending + t.failed + t.review : quiz.questions.length, // still being graded, or waiting for the teacher: the score is so far
     questions: quiz.questions.map((qq) => {
       const ans = a.answers ? a.answers[qq.id] : undefined;
       const sc = a.result ? questionScore(qq, res, a.answers) : null;
@@ -403,6 +403,8 @@ function studentReport(fullQuiz, a, name, opts = {}) {
         id: qq.id, type: qq.type, mode: qq.mode || null, prompt: qq.prompt, image: qq.image || null, imageAlt: qq.imageAlt || '', shared: qq.shared || null,
         points: sc && sc.state === 'done' ? sc.points : null, max: qq.points, review: !!(sc && sc.review),
       };
+      // nothing left to grade (a blank answer needs no teacher): its rubric is settled too, met or not
+      const settled = !!sc && sc.state === 'done' && !sc.review;
       // Why the answer is right: teachers' reports, and a student's own practice review once it's turned in
       if (qq.explanation) row.explanation = qq.explanation;
       // Corrections: how it went on the exam, and what the student says went wrong
@@ -457,7 +459,7 @@ function studentReport(fullQuiz, a, name, opts = {}) {
         const m = (res.manual || {})[qq.id] || {};
         Object.assign(row, {
           answer: typeof ans === 'string' && ans.trim() ? ans : null, codeLang: qq.language,
-          rubric: (qq.rubric || []).map((r) => ({ text: r.text, points: r.points, met: rubricMet(r, m, {}), graded: rubricGraded(r, m, {}) })),
+          rubric: (qq.rubric || []).map((r) => ({ text: r.text, points: r.points, met: rubricMet(r, m, {}), graded: settled || rubricGraded(r, m, {}) })),
         });
       } else {
         const lang = ans && qq.languages.includes(ans.language) ? ans.language : qq.languages[0];
@@ -472,7 +474,7 @@ function studentReport(fullQuiz, a, name, opts = {}) {
         row.referenceLanguage = refs[lang] ? lang : Object.keys(refs)[0] || null;
         row.reference = row.referenceLanguage ? refs[row.referenceLanguage] : null;
         const auto = autoMarks(qq, res);
-        row.rubric = (qq.rubric || []).map((r) => ({ text: r.text, points: r.points, met: rubricMet(r, m, auto), graded: rubricGraded(r, m, auto) }));
+        row.rubric = (qq.rubric || []).map((r) => ({ text: r.text, points: r.points, met: rubricMet(r, m, auto), graded: settled || rubricGraded(r, m, auto) }));
       }
       if (opts.forStudent && row.rubric) row.rubric = [];
       // the teacher's feedback on this answer (grading by question): on the student's report too
