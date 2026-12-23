@@ -5,7 +5,7 @@ import { dash } from './state.js';
 import { ICONS, accountMenu, actionsHead, api, ask, date, day, forgetCode, h, heads, icon, iconButton, mount, pendingCode, plural, post, labeled, siteFoot, sortableTable, themeButton, tip } from './core.js';
 import { showRecoveryCode, teachersSection } from './account.js';
 import { settingsTab } from './settings.js';
-import { showRoster } from './roster.js';
+import { saveClass, showRoster } from './roster.js';
 import { moreMenu } from './cells.js';
 import { quizDrop } from './dropquiz.js';
 import { showRun } from './run.js';
@@ -349,7 +349,8 @@ function classesTab(data) {
     if (!f) return;
     rosterBtn.disabled = true; rosterWords.nodeValue = 'Uploading…'; rosterMsg.textContent = '';
     try {
-      const made = await post('/api/t/rosters', { name: f.name.replace(/\.[^.]*$/, '').trim(), csv: await csvText(f) });
+      const made = await saveClass('/api/t/rosters', { name: f.name.replace(/\.[^.]*$/, '').trim(), csv: await csvText(f) });
+      if (!made) { rosterBtn.disabled = false; rosterWords.nodeValue = 'Upload class'; return; }
       if (rosterBtn.isConnected) showRoster(made.id, { rename: true });
     } catch (e) { if (e.message !== 'login') rosterMsg.textContent = e.message; rosterBtn.disabled = false; rosterWords.nodeValue = 'Upload class'; }
   });

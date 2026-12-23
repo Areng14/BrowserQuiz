@@ -23,6 +23,15 @@ function printSlips(className, students, ids) {
   window.print();
 }
 
+// Saves a class. Two students with one name: asks first (null: they went back to fix it).
+async function saveClass(path, body) {
+  try { return await post(path, body); } catch (e) {
+    if (e.code !== 'same_names') throw e;
+    if (!(await ask.confirm({ title: 'Save two students with the same name?', text: e.message, ok: 'Save anyway', no: 'Go back' }))) return null;
+    return post(path, Object.assign({ anyway: true }, body));
+  }
+}
+
 // ---------- roster maker ----------
 // rename: a class just made from a CSV, named after the file: its name starts selected, to keep or type over
 async function showRoster(id, { rename = false } = {}) {
@@ -145,8 +154,9 @@ async function showRoster(id, { rename = false } = {}) {
     save.disabled = true;
     msg.textContent = '';
     try {
-      const r = id ? await post(`/api/t/rosters/${encodeURIComponent(id)}/edit`, { name: name.value, add: add.value, remove: [...removing], time: timeChanges })
-        : await post('/api/t/rosters', { name: name.value, text: add.value });
+      const r = id ? await saveClass(`/api/t/rosters/${encodeURIComponent(id)}/edit`, { name: name.value, add: add.value, remove: [...removing], time: timeChanges })
+        : await saveClass('/api/t/rosters', { name: name.value, text: add.value });
+      if (!r) { save.disabled = false; add.focus(); return; }
       // PINs were made for names given without one: back to the class, where they can be shown and printed
       if (r && r.made) { add.value = ''; removing.clear(); showRoster(id || r.id); } else showHome('classes');
     } catch (e) { if (e.message !== 'login') msg.textContent = e.message; save.disabled = false; }
@@ -178,4 +188,4 @@ async function showRoster(id, { rename = false } = {}) {
   if (rename) name.select();
 }
 
-export { showRoster };
+export { saveClass, showRoster };
