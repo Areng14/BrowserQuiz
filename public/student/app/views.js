@@ -5,7 +5,7 @@ import { KIND, S, api } from './state.js';
 import { errorText, h } from './dom.js';
 import { setAnswer } from './answers.js';
 import { choiceText, isCrossed, kept, metaRow, prompt, setCrossed } from './marks.js';
-import { ranInto, renderResults, runSpot } from './code.js';
+import { answerChanged, answerNow, canRun, ranInto, renderResults, runSpot, runWaits } from './code.js';
 
 function basicView(q) {
   const view = h('div', { class: 'qview' }, metaRow(q, KIND[q.type] || 'Question'), prompt(q));
@@ -131,7 +131,21 @@ function growArea(attrs, value, onChange, codeLike) {
   // Phones would capitalize or curl quotes in code-like answers, which changes what gets graded.
   const ta = h('textarea', Object.assign({ class: 'input long-answer' + (codeLike ? ' mono' : ''), spellcheck: codeLike ? 'false' : 'true', autocomplete: 'off' }, codeLike ? { autocapitalize: 'off', autocorrect: 'off' } : {}, attrs));
   ta.value = value || '';
-  const grow = () => { ta.style.height = 'auto'; ta.style.height = Math.max(ta.scrollHeight + 2, 96) + 'px'; };
+  // Measuring makes the box short for a moment, and the page would scroll to fit that: put it back after.
+  // Typing at the end keeps the last line in view.
+  const grow = () => {
+    const at = [];
+    for (let p = ta.parentElement; p; p = p.parentElement) if (p.scrollTop) at.push([p, p.scrollTop]);
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(ta.scrollHeight + 2, 96) + 'px';
+    for (const [p, y] of at) p.scrollTop = y;
+    if (document.activeElement !== ta || ta.selectionEnd < ta.value.length) return;
+    let pane = ta.parentElement;
+    while (pane && !/auto|scroll/.test(getComputedStyle(pane).overflowY)) pane = pane.parentElement;
+    if (!pane) return;
+    const over = ta.getBoundingClientRect().bottom + 16 - pane.getBoundingClientRect().bottom;
+    if (over > 0) pane.scrollTop += over;
+  };
   ta.addEventListener('input', () => { grow(); onChange(ta.value); });
   if (codeLike) {
     ta.addEventListener('keydown', (e) => {
@@ -170,11 +184,12 @@ function traceView(q) {
         v[r][c] = input.value;
         setAnswer(q.id, v.some((rr) => rr.some((x) => x.trim())) ? v : undefined);
       });
-      // Enter goes down the column, like a spreadsheet.
+      // Enter goes to the next box down the column, then to the first one of the next, like a spreadsheet.
       input.addEventListener('keydown', (e) => {
         if (e.key !== 'Enter') return;
         e.preventDefault();
-        const next = table.querySelector(`input[data-r="${r + 1}"][data-c="${c}"]`) || table.querySelector(`input[data-r="0"][data-c="${c + 1}"]`);
+        const boxes = [...table.querySelectorAll('.trace-cell')].sort((a, b) => a.dataset.c - b.dataset.c || a.dataset.r - b.dataset.r);
+        const next = boxes[boxes.indexOf(input) + 1];
         if (next) next.focus();
       });
       return h('td', {}, input);
@@ -199,6 +214,7 @@ function fillView(q) {
       size();
       const v = inputs.map((x) => x.value);
       setAnswer(q.id, v.some((x) => x.trim()) ? v : undefined);
+      if (q.run) answerChanged(q);
     });
     input.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return;
@@ -221,11 +237,11 @@ function fillView(q) {
   return view;
 }
 async function runFill(q, btn, results) {
-  if (S.runBusy) return;
+  if (!canRun()) return;
   S.runBusy = true;
-  btn.disabled = true;
-  btn.textContent = 'Running…';
+  runWaits(btn, 'Running…');
   const key = q.id + ':' + q.codeLang;
+  S.ran[key] = answerNow(q);
   try {
     S.results[key] = await api.run({ questionId: q.id, language: q.codeLang, blanks: S.answers[q.id] || [] });
   } catch (ex) {
