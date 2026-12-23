@@ -40,8 +40,8 @@ function screenJoin(err, code) {
   const form = h('form', { class: 'panel', novalidate: true },
     h('p', { class: 'eyebrow', text: 'BrowserQuiz' }),
     h('div', { class: 'heading' }, h('h1', { text: 'Join with a code' })),
-    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Code' }), input),
-    btn, msg,
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'join-code', text: 'Code' }), input, msg),
+    btn,
     demoHint('Demo code: ', h('b', { text: 'KTQXHM' })));
   // Where the project lives; only here, before any quiz.
   const ghIcon = svgEl('svg', { width: 15, height: 15, viewBox: '0 0 16 16', fill: 'currentColor', 'aria-hidden': 'true' });
@@ -248,11 +248,12 @@ function screenWho(err) {
     h('p', { class: 'eyebrow', text: run.title }),
     h('div', { class: 'heading' }, h('h1', { text: 'Who are you?' })),
     h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-name', text: 'Your name' }), name, list, hint, said),
-    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-id', text: 'PIN' }), sid),
-    btn, msg,
+    h('div', { class: 'field' }, h('label', { class: 'field-label', for: 'student-id', text: 'PIN' }), sid, msg),
+    btn,
     demoHint('Demo: type ', h('b', { text: 'Av' }), ', pick Ava Martinez, PIN ', h('b', { text: '204511' })));
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
+    (picked ? sid : name).parentNode.append(msg); // under the field it's about
     if (!picked) { msg.textContent = 'Pick your name from the list.'; name.focus(); return; }
     if (!sid.value.trim()) { msg.textContent = 'Type your PIN.'; sid.focus(); return; }
     btn.disabled = true; btn.textContent = 'Checking…'; msg.textContent = '';

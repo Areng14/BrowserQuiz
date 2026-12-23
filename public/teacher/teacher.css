@@ -167,6 +167,7 @@ html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--in
 input[type="file"].input { padding: 6px 10px; }
 .t-app .input::placeholder { color: var(--ink-2); opacity: 1; }
 .t-login { max-width: 360px; margin: 96px auto 0; padding: 0 16px; display: grid; gap: 14px; }
+.t-login > .t-error:empty { position: absolute; } /* no room, not even a gap, till there's something to say */
 .t-gh { justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); text-decoration: none; }
 .t-gh svg { flex: none; margin-top: -1.5px; } /* the cat's middle on the letters' middle */
 .t-gh:hover { color: var(--accent); text-decoration: underline; }
@@ -234,6 +235,7 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 .t-pin-dots { color: var(--ink-2); letter-spacing: 0.1em; }
 /* adding a teacher: apart from the list above it */
 .t-section > .t-add { margin-top: 28px; }
+#teacher-msg { scroll-margin-bottom: 96px; } /* clear of a phone's tab bar */
 /* an empty message takes no room, not even the grid's gap (it stays in the page for screen readers to announce) */
 .t-section > .t-error:empty { position: absolute; }
 .t-section > .t-paste { margin-top: 16px; }

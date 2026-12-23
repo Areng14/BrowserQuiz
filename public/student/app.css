@@ -136,6 +136,9 @@ select.input:not([multiple]), select.select {
 .field { display: grid; gap: 6px; }
 .field-label { font-weight: 600; font-size: 14px; }
 .error { color: var(--bad); font-size: 14px; min-height: 1.5em; }
+.field > .error { min-height: 0; } /* under its field, and no room till there's one */
+.field > .error:empty { position: absolute; }
+.input.picked ~ .error { display: none; } /* the name's picked: what was wrong with it no longer is */
 .demo-hint { font-size: 14px; color: var(--ink-2); }
 .demo-hint b { color: var(--ink); font-family: var(--mono); font-weight: 600; }
 
