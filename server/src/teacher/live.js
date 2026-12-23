@@ -7,7 +7,7 @@ const P = require('../people');
 const { json, send } = require('../http');
 const { totals, questionScore, studentReport, answerReport, reportQuiz } = require('../grade');
 const C = require('../corrections');
-const { aiJobs, aiKeyOf, getRun, joinOrigin, liveRow, notWhileOpen, requireTeacher } = require('./common');
+const { aiJobs, aiKeyOf, getRoster, getRun, joinOrigin, liveRow, notWhileOpen, requireTeacher } = require('./common');
 const { handGraded, rosterStudentsForRun } = require('./library');
 const { isSuggested } = require('../aigrade');
 
@@ -94,7 +94,7 @@ module.exports = function liveRoutes(r) {
       }
     }
     json(res, 200, {
-      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, endAt: run.end_at || null, turnInEarly: !!quiz.turnInEarly,
+      run: { id: run.id, code: run.code, status: run.status, pausedMs: run.paused_at ? Math.max(0, Date.now() - run.paused_at) : null, ipLock: !!run.ip_lock, released: run.released > 1 /* a time; an old version stored 1, which doesn't count */, practice: run.mode === 'practice', seb: !!run.seb_key, sebFile: !!run.seb_config, sebQuit: run.seb_quit || null, title: quiz.title, roster: getRoster(me, run.roster_id, true).name, questions: store.perStudent(quiz).count, timeLimitMin: quiz.timeLimitMin, endAt: run.end_at || null, turnInEarly: !!quiz.turnInEarly,
         timedParts: quiz.timedParts && !run.corrects ? quiz.sections.length : undefined, // how many timed parts
         byHand: quiz.questions.filter(handGraded).length, // questions graded by hand (grading by question)
         editQuiz: headQuiz(me, run.quiz_id), // the quiz as it is now in Quizzes, to fix its answer key

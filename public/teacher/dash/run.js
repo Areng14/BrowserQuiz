@@ -2,8 +2,8 @@
 
 import { dash } from './state.js';
 import { actionsHead, api, ask, clock, EVENT_TIP, glyph, h, icon, iconButton, ICONS, LABEL, labeled, mmss, mount, plural, post, root, scoreText, sortHeads, sortRows, timeZone, tip } from './core.js';
-import { copyText, noteRuns, sebButtons, setHash, shell } from './home.js';
-import { CORR_TIP, LIVE_SORT, beforeAdmit, browserName, drawTrail, gone, grading, integrityCell, moreMenu, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink } from './cells.js';
+import { copyText, noteRuns, runTab, sebButtons, setHash, shell } from './home.js';
+import { CORR_TIP, LIVE_SORT, beforeAdmit, browserName, drawTrail, grading, integrityCell, moreMenu, noSignal, phone, progressCell, projector, scoresDialog, statusCell, strikesCell, tick, ticks, watchLink, whyInvalid } from './cells.js';
 import { aiDialog, checkWhy } from './ai.js';
 import { askEnd, endClock } from './endtime.js';
 import { POINTS_TIP, livePoints, showGrade } from './grade.js';
@@ -50,6 +50,9 @@ async function showRun(runId, replace) {
   let sebParts = null; // Download .seb and Copy SEB link, made once the run says it has a file
   const failedBox = h('div');
   let lastDetail = '';
+  let working = 0; // still working, as of the last refresh (the Close quiz dialog says how many)
+  let cutOff = []; // attempts Close quiz turned in, now the quiz is open again (Let everyone back in)
+  let backTo = 0; // where the list was scrolled when a student was opened below it
   let lastRun = null; // the run as of the last refresh (for Corrections)
   let waitingIds = [];
   let waitingFlagged = []; // waiting students whose sign-in needs a look (beforeAdmit)
@@ -76,8 +79,9 @@ async function showRun(runId, replace) {
   let aiWaiting = 0;
   let turnedIn = false; // anyone has turned in: something to grade by question
   const aiDone = (text) => { if (text) { aiMsg.hidden = false; aiMsg.className = 't-small t-muted'; aiMsg.textContent = text; } lastDetail = ''; refresh(); };
-  // Read out when the counts change, not on every 2-second refresh.
-  const summary = h('p', { class: 'sr-only', 'aria-live': 'polite' });
+  // How many are ready, working and so on, over the table while it's open. Read out when the counts change, not
+  // on every 2-second refresh.
+  const summary = h('p', { class: 't-muted t-run-count', 'aria-live': 'polite' });
   // a spreadsheet of the grades, its times in this computer's time zone
   const tz = timeZone() || (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) { return ''; } })(); // Settings' time zone, or this browser's
   const exportLink = h('a', { class: 'btn', href: `/api/t/runs/${runId}/export.csv${tz ? '?tz=' + encodeURIComponent(tz) : ''}`, download: true, text: 'Download grades' });
@@ -129,8 +133,8 @@ async function showRun(runId, replace) {
   const LIVE_NUMS = ['Strikes', 'Progress', 'Time left', 'Score'];
   const liveHead = h('tr', {});
   const LIVE_TIPS = {
-    Status: "Ready means the student agreed to the rules and is waiting for you to start them. Check first means something about their sign-in looks off, written under it, so look before you start them. No signal means their computer stopped checking in.",
-    Integrity: "Invalidated means the student left the quiz or you invalidated it, and Restored means you un-invalidated it. Otherwise it's Clean. Students aren't told.",
+    Status: "Ready means the student agreed to the rules and is waiting for you to start them. Check first means something about their sign-in looks off, written under it, so look before you start them. No signal means their computer stopped checking in. Idle means they haven't done anything for 2 minutes.",
+    Integrity: "Invalidated means the student left the quiz or you invalidated it. Students aren't told.",
     Strikes: "The number of times the student left the quiz for another tab, window or app, and their total time away.",
     'To grade': "Answers graded by hand, and AI suggestions you haven't saved yet.",
     Fixed: "Questions they got more points on than in the quiz, out of the ones they lost points on.",
@@ -185,9 +189,10 @@ async function showRun(runId, replace) {
   }
   // A message to one student: it pops up on their screen at their next heartbeat.
   async function messageStudent(id, name) {
-    const text = await ask.ask({ title: `Message ${name}`, label: 'Message', max: 500, ok: 'Send' });
+    const text = await ask.ask({ title: `Message ${name}`, label: 'Message', max: 500, lines: 4, ok: 'Send' });
     if (text == null || !text.trim()) return;
-    act(`/api/t/attempts/${id}/message`, { text });
+    try { await post(`/api/t/attempts/${id}/message`, { text }); } catch (e) { alertBox(e.message); return; }
+    showToast(id, 'sent', `Sent to ${name}`, text.trim());
   }
   // One student's PIN, for a student who forgot theirs; only once the teacher asks (a projector).
   async function showPin(s) {
@@ -200,6 +205,23 @@ async function showRun(runId, replace) {
     if (!(await ask.confirm({ title: `Kick ${name}?`, text: 'Whoever is signed in as them is signed out and their answers are deleted, so the right student can sign in. Crashed computer? Use Let back in instead.', ok: 'Kick', danger: true }))) return;
     if (before) before();
     act(`/api/t/attempts/${id}/reset`);
+  }
+  // What closing does to whoever is still going
+  const closing = (corr) => (!working ? 'Nobody is working right now.'
+    : `${plural(working, 'student')} still ${corr ? 'fixing answers' : 'working'} ${working === 1 ? 'gets' : 'get'} turned in.`);
+  // Closed by mistake, then reopened: everyone Close quiz turned in goes on, as each row's Let back in does
+  async function letAllIn() {
+    const ids = cutOff.slice();
+    if (!(await ask.confirm({ title: `Let ${plural(ids.length, 'student')} back in?`, text: 'Closing the quiz turned them in. They continue with the time they had left.', ok: 'Let back in' }))) return;
+    try { for (const id of ids) await post(`/api/t/attempts/${id}/let-in`); } catch (e) { alertBox(e.message); }
+    refresh();
+  }
+  // Why it was invalidated: what they did, or the reason the teacher typed (in their activity)
+  function invalidLine(d) {
+    const by = d.reason === 'teacher';
+    const typed = by ? (d.events.filter((e) => e.type === 'invalidate').sort((x, y) => y.t - x.t)[0] || {}).detail : '';
+    const why = by ? typed : whyInvalid(d.reason).toLowerCase();
+    return `Invalidated${by ? ' by you' : ''} at ${endClock(d.invalidatedAt)}${why ? `: ${why}` : ''}`;
   }
   async function endQuiz(id, name) {
     if (!(await ask.confirm({ title: `End ${name}'s quiz?`, text: "Their answers are turned in and they can't continue.", ok: 'End quiz', danger: true }))) return;
@@ -236,16 +258,24 @@ async function showRun(runId, replace) {
     }
     if (paused) { pausedFor.dataset.tick = 'since'; pausedFor.dataset.at = String(Date.now() - run.pausedMs); pausedFor.textContent = mmss(run.pausedMs); } else delete pausedFor.dataset.tick;
     for (const x of data.students) if (x.attempt && x.attempt.status === 'active') x.attempt.paused = paused;
+    // closed before they started: they didn't take it, like a classmate who never joined
+    if (run.status !== 'open') for (const x of data.students) if (x.attempt && ['waiting', 'admitted'].includes(x.attempt.status)) x.attempt.never = true;
     notice(data.students);
     // on the row: Announce while it's open
     msgBtn.hidden = run.status !== 'open';
     code.textContent = run.code;
     document.title = `${run.code} - ${run.title} - BrowserQuiz`;
     const count = (f) => data.students.filter((x) => x.attempt && f(x.attempt)).length;
-    const said = [[count((a) => a.status === 'waiting' && a.ready && !gone(a)), 'ready'], [count((a) => a.status === 'waiting' && !a.ready && !gone(a)), 'reading the rules'], [count((a) => a.status === 'admitted' && !gone(a)), 'starting'], [count(gone), 'no signal'], [count((a) => a.status === 'active'), paused ? 'paused' : 'working'],
-      [count((a) => a.status === 'submitted'), 'turned in'], [count((a) => a.integrity === 'invalidated'), 'invalidated']]
-      .filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', ') || 'Nobody has joined yet';
+    const here = (st, f = () => true) => count((a) => a.status === st && !a.never && !noSignal(a) && f(a));
+    working = count((a) => a.status === 'active');
+    cutOff = data.students.filter((x) => x.attempt && x.attempt.cutOff).map((x) => x.attempt.id);
+    // in corrections, only those with something to fix are expected
+    const missing = run.status !== 'open' ? 0 : data.students.filter((x) => !x.attempt && (!run.corrections || (x.corrections && x.corrections.of))).length;
+    const counts = [[here('waiting', (a) => a.ready), 'ready'], [here('waiting', (a) => !a.ready), 'reading the rules'], [here('admitted'), 'starting'], [here('active'), paused ? 'paused' : 'working'], [count(noSignal), 'no signal'],
+      [here('submitted'), 'turned in'], [count((a) => a.integrity === 'invalidated'), 'invalidated']].filter(([n]) => n);
+    const said = counts.length ? [...counts, ...(missing ? [[missing, 'not joined']] : [])].map(([n, w]) => `${n} ${w}`.replace(/ /g, '\u00a0')).join(', ') : run.status === 'open' ? 'Nobody has joined yet' : '';
     if (summary.textContent !== said) summary.textContent = said;
+    summary.classList.toggle('sr-only', run.status !== 'open');
     waitingIds = data.students.filter((x) => x.attempt && x.attempt.status === 'waiting').map((x) => x.attempt.id);
     waitingFlagged = data.students.filter((x) => x.attempt && x.attempt.status === 'waiting' && x.attempt.checks).map((x) => ({ name: x.name, checks: x.attempt.checks }));
     waitingReading = data.students.filter((x) => x.attempt && x.attempt.status === 'waiting' && !x.attempt.ready).length;
@@ -279,8 +309,7 @@ async function showRun(runId, replace) {
       api('/api/t/overview').then((o) => {
         noteRuns(o.runs);
         const nav = root.querySelector('.t-side');
-        const cur = dash.openRuns.some((r) => r.id === runId);
-        if (nav && root.contains(tbody)) nav.replaceWith(shell(cur ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give').querySelector('.t-side'));
+        if (nav && root.contains(tbody)) nav.replaceWith(shell(runTab(runId)).querySelector('.t-side'));
       }).catch(() => {});
     }
     title.textContent = run.title;
@@ -288,10 +317,10 @@ async function showRun(runId, replace) {
     // with steps (flow.js), open or closed is theirs to say
     const says = [run.flow ? '' : run.status === 'open' ? 'Open' : 'Closed', run.practice && !run.corrections ? 'practice' : '', run.status === 'open' && run.ipLock ? 'only your network' : '', run.status === 'open' && run.seb ? 'Safe Exam Browser only' : ''].filter(Boolean); // the lock and SEB are for taking it, not for released scores
     const how = says.length ? ` ${says[0][0].toUpperCase()}${says.join(', ').slice(1)}.` : '';
-    meta.textContent = run.corrections
+    meta.textContent = `${run.roster}. ` + (run.corrections
       // each student has their own questions and no clock, so just what it's worth
       ? `Fixed answers earn back ${Math.round(run.corrections.earnBack * 100)}%.${run.flow ? '' : ` Corrections, ${run.status === 'open' ? 'open' : 'closed'}.`}`
-      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin && !(run.status === 'open' && run.endAt && !run.timedParts) ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}.${how}`;
+      : `${plural(run.questions, 'question')}${run.timedParts ? ` in ${run.timedParts} parts` : ''}${run.timeLimitMin && !(run.status === 'open' && run.endAt && !run.timedParts) ? `, ${plural(run.timeLimitMin, 'minute')}` : ''}${run.status === 'open' && run.endAt ? `, ${Date.now() >= run.endAt ? 'ended' : 'ends'} at ${endClock(run.endAt)}` : ''}.${how}`);
     const released = run.flow ? run.flow.released : run.released;
     // where students go: on localhost, this computer's network address (server: joinOrigin)
     const joinAt = run.joinUrl || "this computer's network address, not localhost";
@@ -312,7 +341,7 @@ async function showRun(runId, replace) {
     toggle.hidden = run.status !== 'open' && !!run.flow; // with steps, Reopen is under ⋯: the next step is what's on the row
     pauseBtn.hidden = run.status !== 'open' || run.pausedMs != null;
     toggle.onclick = async () => {
-      if (run.status === 'open' && !(await ask.confirm({ title: `Close the ${what}?`, text: run.corrections ? 'Anyone still fixing answers gets turned in.' : 'Anyone still working gets turned in.', ok: `Close ${what}`, danger: true }))) return;
+      if (run.status === 'open' && !(await ask.confirm({ title: `Close the ${what}?`, text: closing(!!run.corrections), ok: `Close ${what}`, danger: true }))) return;
       act(`/api/t/runs/${runId}/${run.status === 'open' ? 'close' : 'open'}`);
     };
     // Release scores: the exam's, also from its corrections' page (a student's score then counts what they earned
@@ -336,7 +365,7 @@ async function showRun(runId, replace) {
     const failed = data.students.filter((x) => (x.attempt && x.attempt.failed) || examFailed.has(x.rosterId)).length;
     failedBox.replaceChildren(failed ? h('p', { class: 't-error' }, `Code grading failed for ${plural(failed, 'student')}. `,
       h('button', { class: 'btn small', type: 'button', text: 'Retry now', onclick: () => act(`/api/t/runs/${run.flow ? run.flow.exam : runId}/regrade-failed`) })) : '');
-    const order = (s) => (s.attempt ? (s.attempt.integrity === 'invalidated' || s.attempt.leftAgain ? 0 : s.attempt.status === 'waiting' ? 1 : 2) : 3);
+    const order = (s) => (s.attempt && !s.attempt.never ? (s.attempt.integrity === 'invalidated' || s.attempt.leftAgain ? 0 : s.attempt.status === 'waiting' ? 1 : 2) : 3);
     // the teacher's sort (a column header); it opens on Status: flagged first, then waiting, then everyone else
     const rows = sortRows(data.students.slice().sort((x, y) => order(x) - order(y) || x.name.localeCompare(y.name)), dash.liveSort, Object.assign({}, LIVE_SORT, FLOW_SORT), (s) => s.name);
     const focusKey = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.key : null;
@@ -386,8 +415,8 @@ async function showRun(runId, replace) {
         else if (a.review) score += ' (needs grading)';
         if (a.corrections && table !== 'corr') score += `, total ${a.corrections.final} / ${a.corrections.max}`; // exam, plus what corrections earned back
       }
-      const open = () => { dash.selected = a.id; lastDetail = ''; showDetail(a.id); refresh(); };
-      return h('tr', { class: dash.selected === (a && a.id) ? 'sel' : null, onclick: a ? (e) => { if (!e.target.closest('a, button, input') && phone()) open(); } : null },
+      const open = () => { backTo = window.scrollY; dash.selected = a.id; lastDetail = ''; showDetail(a.id); refresh(); };
+      return h('tr', { class: a && dash.selected === a.id ? 'sel' : null, onclick: a ? (e) => { if (!e.target.closest('a, button, input') && phone()) open(); } : null },
         h('td', { role: 'rowheader', class: 't-rowhead t-name' }, a ? h('button', { class: 't-link', type: 'button', text: s.name, title: s.name, 'data-key': `${a.id}:name`, 'aria-expanded': String(dash.selected === a.id), onclick: open }) : h('span', { title: s.name, text: s.name })),
         a || table === 'live' ? statusCell(s) : absentCell(s, table),
         ...(table === 'corr' ? corrCells(s) : [integrityCell(a), strikesCell(a)]),
@@ -467,7 +496,13 @@ async function showRun(runId, replace) {
       document.documentElement.classList.remove('t-sheet-open');
       detail.removeAttribute('role');
       detail.removeAttribute('aria-modal');
-      refresh().then(() => { const n = tbody.querySelector(`[data-key="${CSS.escape(id)}:name"]`); if (n) n.focus({ preventScroll: true }); });
+      refresh().then(() => {
+        const n = tbody.querySelector(`[data-key="${CSS.escape(id)}:name"]`);
+        if (n) n.focus({ preventScroll: true });
+        // the student opened below the list: back to where the teacher was in it
+        if (!phone() && !grading()) window.scrollTo(0, backTo);
+        if (n) n.scrollIntoView({ block: 'nearest' }); // their row may have moved meanwhile
+      });
     };
     detail.onkeydown = (e) => { if (e.key === 'Escape' && document.documentElement.classList.contains('t-sheet-open')) closeDetail(); };
     detail.replaceChildren(h('section', { class: d.status === 'submitted' ? 't-detail t-done' : 't-detail' },
@@ -492,7 +527,7 @@ async function showRun(runId, replace) {
           (d.status === 'active' || d.status === 'admitted' || d.cutOff) && !(lastRun && lastRun.practice) ? { text: 'Let back in', tip: LET_IN, onclick: () => act(`/api/t/attempts/${id}/let-in`) } : null,
           { text: 'Kick', danger: true, onclick: () => resetAttempt(id, d.name, closeDetail) },
         ], () => refresh())),
-      d.integrity === 'invalidated' ? h('p', { class: 'st-bad', text: `Invalidated at ${clock(d.invalidatedAt)}: ${(LABEL[d.reason] || d.reason || '').toLowerCase()}` }) : null,
+      d.integrity === 'invalidated' ? h('p', { class: 'st-bad', text: invalidLine(d) }) : null,
       d.strikes ? h('p', { class: 't-small t-away', text: `Left ${d.strikes === 1 ? 'once' : d.strikes + ' times'}. Away ${mmss(d.awayMs)} in all${d.strikes > 1 ? `, ${mmss(d.awayMax)} at the longest` : ''}.` }) : null,
       h('div', { class: 't-detail-grid' },
         h('div', { class: 't-section' }, h('h3', { text: 'Activity' }),
@@ -561,7 +596,7 @@ async function showRun(runId, replace) {
   // (a toast; clicking it opens the student). As the computer's own notification too, and a buzz on a
   // phone, once the teacher turns them on (⋯ menu), for when this tab isn't in front.
   const toasts = h('div', { class: 't-toasts', 'aria-live': 'polite' });
-  const openStudent = (id) => { dash.selected = id; lastDetail = ''; showDetail(id); refresh(); };
+  const openStudent = (id) => { if (!dash.selected) backTo = window.scrollY; dash.selected = id; lastDetail = ''; showDetail(id); refresh(); };
   const notifyKey = 'bq-notify';
   // On unless the teacher turned them off. The browser asks first, and only after a click on the page.
   const notifyWanted = () => { try { return localStorage.getItem(notifyKey) !== '0'; } catch (e) { return true; } };
@@ -588,14 +623,17 @@ async function showRun(runId, replace) {
     paintNotify();
   });
   paintNotify();
-  function toast(id, kind, title, text) {
+  function showToast(id, kind, title, text) {
     const card = h('div', { class: `t-toast ${kind}` });
     const go = h('button', { class: 't-toast-main', type: 'button', onclick: () => { card.remove(); openStudent(id); } }, h('b', { text: title }), h('span', { text }));
     const x = h('button', { class: 'btn small ghost t-toast-x', type: 'button', 'aria-label': 'Dismiss', onclick: () => card.remove() }, icon(ICONS.x, 16));
     card.append(go, x);
     toasts.append(card);
     while (toasts.childElementCount > 4) toasts.firstChild.remove();
-    setTimeout(() => card.remove(), 12000);
+    setTimeout(() => card.remove(), kind === 'sent' ? 4000 : 12000);
+  }
+  function toast(id, kind, title, text) {
+    showToast(id, kind, title, text);
     if (!notifyOn()) return;
     if (navigator.vibrate) navigator.vibrate(200);
     if (!document.hidden && document.hasFocus()) return; // in front: the toast is enough
@@ -615,7 +653,7 @@ async function showRun(runId, replace) {
       now.stillAway = was ? was.stillAway : a.awayIdle && a.awayNow > 10000 && now.idle; // told about this idle leave's absence
       seen.set(a.id, now);
       if (firstLook) continue; // what was already there when the page opened isn't news
-      if (now.bad && !(was && was.bad)) toast(a.id, 'bad', `${s.name} was invalidated`, LABEL[a.reason] || a.reason || '');
+      if (now.bad && !(was && was.bad)) toast(a.id, 'bad', `${s.name} was invalidated`, whyInvalid(a.reason));
       else if (was && now.strikes > was.strikes) toast(a.id, 'bad', `${s.name}: ${LABEL[a.lastStrike] || 'Left the quiz'}`, `Strike ${now.strikes}`);
       if (now.idle > (was ? was.idle : 0)) toast(a.id, 'check', `${s.name}: ${LABEL['idle-away']}`, a.idle.detail || '');
       // still gone after sitting idle, past the 10 seconds that would invalidate anyone else: once per time
@@ -633,10 +671,15 @@ async function showRun(runId, replace) {
   // Start, Announce, Pause, Corrections and Close quiz stay out; the rest is under ⋯.
   // A message to everyone taking the quiz: it pops up on their screens at the next heartbeat.
   const msgBtn = labeled(h('button', { class: 'btn', type: 'button' }), 'megaphone', 'Announce');
+  let sentReset = 0;
   msgBtn.addEventListener('click', async () => {
-    const text = await ask.ask({ title: 'Announce', label: 'Announcement', max: 500, ok: 'Send' }); // what students are shown at most (teacher/runs.js)
+    const text = await ask.ask({ title: 'Announce', label: 'Announcement', max: 500, lines: 4, ok: 'Send' }); // what students are shown at most (teacher/runs.js)
     if (text == null || !text.trim()) return;
-    try { await post(`/api/t/runs/${runId}/message`, { text }); } catch (e) { alertBox(e.message); }
+    try { await post(`/api/t/runs/${runId}/message`, { text }); } catch (e) { alertBox(e.message); return; }
+    msgBtn.style.minWidth = `${msgBtn.offsetWidth}px`; // the buttons after it stay put
+    labeled(msgBtn, 'check', 'Sent');
+    clearTimeout(sentReset);
+    sentReset = setTimeout(() => labeled(msgBtn, 'megaphone', 'Announce'), 2000);
   });
   // Add time for one student, with the same choice as for everyone: turn in once the original time is up, or not
   // until the new end. A quiz they can turn in any time has nothing to keep them in for.
@@ -665,6 +708,8 @@ async function showRun(runId, replace) {
       const at = await askEnd(lastRun);
       if (at) act(`/api/t/runs/${lastRun.id}/end`, { at });
     } } : null,
+    // closed by mistake and open again: each row's Let back in, for all of them
+    lastRun && lastRun.status === 'open' && !lastRun.practice && cutOff.length > 1 ? { text: 'Let everyone back in', onclick: letAllIn } : null,
     lastRun && lastRun.status === 'open' && lastRun.endAt ? { text: 'Remove end time', onclick: () => act(`/api/t/runs/${lastRun.id}/end`, { at: null }) } : null,
     // grading by question, once something's turned in (not when the row's Grade button goes there already);
     // on a corrections page, the quiz's own answers too, named apart
@@ -691,14 +736,14 @@ async function showRun(runId, replace) {
         f.quiz === 'closed' ? { text: 'Regrade everyone', tip: REGRADE, onclick: () => regradeAll(f) } : null,
       ];
     })(),
-    lockBtn, notifyBtn,
+    // the lock also while it's closed: set before a make-up opens
+    lockBtn, lastRun && lastRun.status === 'open' ? notifyBtn : null,
     ...(lastRun && lastRun.sebFile && lastRun.status === 'open' && sebParts ? sebParts : []),
     // results (export, class report) once an exam is closed: while it's open it's proctoring only
     ...(lastRun && !lastRun.practice && lastRun.status === 'open' ? [] : [exportLink, classReport])], () => refresh());
   detail.className = 't-detail-host';
   detail.setAttribute('aria-labelledby', 't-detail-name');
   if (dash.openRuns === null) { try { noteRuns((await api('/api/t/overview')).runs); } catch (e) { /* the tab can wait */ } }
-  const isOpen = dash.openRuns && dash.openRuns.some((r) => r.id === runId);
   // shown once the first data is in, not as an empty frame before it
   const top = h('section', { class: 't-section', style: 'visibility: hidden' },
     h('div', { class: 't-code' }, code, h('div', {}, title, meta)),
@@ -709,7 +754,7 @@ async function showRun(runId, replace) {
     h('thead', {}, liveHead),
     tbody)),
   detail);
-  mount(shell(isOpen ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give',
+  mount(shell(runTab(runId),
       pausedBar,
       top,
       grid));
