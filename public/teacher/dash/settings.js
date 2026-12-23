@@ -13,6 +13,8 @@ const note = (text) => h('p', { class: 't-set-note', text });
 // A section's message after its button: green when saved, red when not.
 const status = () => h('p', { class: 't-small t-set-msg', role: 'status' });
 const say = (el, text, bad) => { el.className = `t-small t-set-msg ${bad ? 't-error' : 'st-good'}`; el.textContent = text; };
+// A change after a save: what was said about the last one goes, so "Saved." never sits by something that isn't.
+const freshen = (form, msg) => form.addEventListener('input', () => { msg.textContent = ''; });
 const field = (id, label, input) => h('label', { class: 'field', for: id }, h('span', { class: 'field-label', text: label }), input);
 // The sidebar's name and theme button, after either changes here.
 function repaintSide() {
@@ -47,10 +49,11 @@ function youCard(s) {
   const msg = status();
   const save = h('button', { class: 'btn primary', type: 'submit', text: 'Save' });
   const form = h('form', { class: 't-set-card', 'aria-labelledby': 'set-you' }, h('h2', { id: 'set-you', text: 'You' }),
-    h('div', { class: 't-set-grid' }, field('set-name', 'Name', name),
-      tip(field('set-tz', 'Time zone', tz), tz, 'Times on your quizzes, results and downloaded grades are shown in this time zone.'),
-      tip(field('set-theme', 'Theme', theme), theme, 'Light or dark, on this computer only.')),
+    h('div', { class: 't-set-grid t-set-you' }, field('set-name', 'Name', name),
+      tip(field('set-theme', 'Theme', theme), theme, 'Light or dark, on this computer only.'),
+      tip(field('set-tz', 'Time zone', tz), tz, 'Times on your quizzes, results and downloaded grades are shown in this time zone.')),
     h('div', { class: 't-row t-set-foot' }, save, msg));
+  freshen(form, msg);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     save.disabled = true; msg.textContent = '';
@@ -79,6 +82,7 @@ function passwordCard(onSignedOut) {
   const form = h('form', { class: 't-set-card', 'aria-labelledby': 'set-pw' }, account, h('h2', { id: 'set-pw', text: 'Password' }),
     h('div', { class: 't-set-grid' }, field('set-pw-cur', 'Current password', cur), field('set-pw-new', 'New password (10+ characters)', next), field('set-pw-again', 'New password again', again)),
     h('div', { class: 't-row t-set-foot' }, save, msg));
+  freshen(form, msg);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     msg.textContent = '';
@@ -131,6 +135,7 @@ function defaultsCard(s) {
   const save = h('button', { class: 'btn primary', type: 'submit', text: 'Save defaults' });
   const form = h('form', { class: 't-set-card', 'aria-labelledby': 'set-qd' }, h('h2', { id: 'set-qd', text: 'Quiz defaults' }),
     lock.nodes, h('div', { class: 't-row t-set-foot' }, save, msg));
+  freshen(form, msg);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     save.disabled = true; msg.textContent = '';
@@ -153,6 +158,7 @@ function gradingCard(s) {
     tip(h('label', { class: 't-check t-switch-row', for: 'set-hide' }, hide, h('span', { text: 'Hide names when grading' })), hide,
       'Grade by question shows Student 1, Student 2 and so on, so you grade the answer, not the student.'),
     h('div', { class: 't-row t-set-foot' }, save, msg));
+  freshen(form, msg);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
     save.disabled = true; msg.textContent = '';
