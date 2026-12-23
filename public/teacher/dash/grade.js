@@ -239,7 +239,12 @@ function gradeBox(runId, q, s, o) {
     // the AI's overall reason, when it graded without a rubric (with one, its reasons sit on each item)
     x.ai && !x.ai.items && x.ai.why ? h('p', { class: 't-ai' }, h('b', { text: 'AI: ' }), x.ai.why) : null,
     boxes.length ? h('div', { class: 't-rubric' }, h('p', { class: 't-small', text: 'Rubric' }), boxes.map((b) => b.el)) : null,
-    (() => { const row = h('div', { class: 't-gq-points' }, h('label', { for: pts.id, text: 'Points' }), pts, h('span', { class: 't-muted', text: `of ${x.max}` }), need); return boxes.length ? tip(row, pts, POINTS_TIP) : row; })(),
+    (() => {
+      // the tip is on the word: on the box, which has the cursor after every save, it would cover Feedback
+      const word = h('span', { class: boxes.length ? 't-term' : null, tabindex: boxes.length ? '0' : null, text: 'Points' });
+      if (boxes.length) { tip(word, word, POINTS_TIP); pts.setAttribute('aria-describedby', word.getAttribute('aria-describedby')); }
+      return h('div', { class: 't-gq-points' }, h('label', { for: pts.id }, word), pts, h('span', { class: 't-muted', text: `of ${x.max}` }), need);
+    })(),
     h('div', { class: 't-gq-fb' }, h('label', { for: fb.id, text: 'Feedback' }), fb),
     h('div', { class: 't-row' }, save, msg));
 }
