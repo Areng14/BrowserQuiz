@@ -260,6 +260,7 @@ function addDivider() {
   if (!ed.quiz.sections.some((d) => d.at === at)) {
     ed.quiz.sections.push({ at, title: '', directions: '' });
     ed.quiz.sections.sort((a, b) => a.at - b.at);
+    autoSections(); // and the one before it, for the questions that had none
     touch();
   }
   selectDivider(ed.quiz.sections.findIndex((d) => d.at === at));

@@ -283,10 +283,13 @@ function addQuestion(type) {
   // with a group's question open, the new one goes at the end of that group, whatever its type
   const group = cur && cur.group ? groupOf(cur) : null;
   const at = group ? ed.quiz.questions.indexOf(group[group.length - 1]) + 1 : placeFor();
-  // code starts in the language of the last code question, or else the quiz's
-  const lastCode = [...ed.quiz.questions].reverse().find((x) => x.type === 'code' && !x.languagesAny && x.languages.length);
-  const start = lastCode ? lastCode.languages.slice() : LANGS[ed.quiz.language] && (!ed.runnerLangs || ed.runnerLangs.includes(ed.quiz.language)) ? [ed.quiz.language] : null;
-  const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId(), languages: type === 'code' ? start : null });
+  // code starts in the language of the last question with code, or else the quiz's
+  const reads = (x) => x.type === 'output' || x.type === 'trace' || x.type === 'fill';
+  const last = [...ed.quiz.questions].reverse().find((x) => reads(x) || (x.type === 'code' && !x.languagesAny && x.languages.length));
+  const lang = !last ? null : last.type === 'code' ? last.languages[0] : last.language;
+  const lastCode = last && last.type === 'code' ? last.languages.slice() : null;
+  const start = lastCode || [lang, ed.quiz.language].filter((l) => LANGS[l] && (!ed.runnerLangs || ed.runnerLangs.includes(l))).slice(0, 1);
+  const q = blank(type, like ? { id: nextId(), points: like.points, mode: type === 'code' ? like.mode : null, languages: like.languagesAny ? 'any' : like.languages && like.languages.slice(), language: like.language } : { id: nextId(), languages: type === 'code' && start.length ? start : null, language: lang && lang !== ed.quiz.language ? lang : null });
   if (like && like.shuffleChoices === false) q.shuffleChoices = false;
   if (group) Object.assign(q, { pool: cur.pool, group: cur.group }, cur.shared ? { shared: JSON.parse(JSON.stringify(cur.shared)) } : {});
   insertAt(q, at);
