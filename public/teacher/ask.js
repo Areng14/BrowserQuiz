@@ -1,7 +1,8 @@
 // The teacher pages' own dialogs, in place of the browser's alert(), confirm() and prompt().
 //   BQAsk.confirm({ title, text, ok, no, danger })    -> Promise<boolean> (no: the Cancel button's words)
 //   BQAsk.notice({ title, text, big })                 -> Promise<void> (big: a short value shown large, like a PIN)
-//   BQAsk.ask({ title, text, label, value, ok, danger, copy, password, max }) -> Promise<string | null> (null: cancelled; max: most characters)
+//   BQAsk.ask({ title, text, label, value, ok, danger, copy, password, max, lines }) -> Promise<string | null> (null: cancelled; max: most characters;
+//     lines: a box this many lines tall, for a message: Enter still sends it, Shift+Enter starts a new line)
 //     with check: { label, checked }, a checkbox under the field, and it resolves to { value, checked } instead;
 //     type: the field's type ('time'); hint(value): a line under the field, kept up to date as they type
 //   BQAsk.confirm({ ..., check: { label, checked } })  -> Promise<{ checked } | null>: a checkbox and no field
@@ -37,7 +38,7 @@
         el('footer', { class: 't-dialog-foot' }, noBtn, okBtn));
       okBtn.addEventListener('click', () => { answer = field ? field.value() : true; dlg.close(); });
       if (noBtn) noBtn.addEventListener('click', () => dlg.close());
-      if (field && field.input) field.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); okBtn.click(); } });
+      if (field && field.input) field.input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); okBtn.click(); } });
       const loose = !!(field && field.password);
       const shade = loose ? el('div', { class: 't-ask-back' }) : null;
       const keys = (e) => {
@@ -51,7 +52,9 @@
       dlg.addEventListener('close', () => {
         if (shade) { shade.remove(); dlg.removeEventListener('keydown', keys); }
         dlg.remove();
-        if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });
+        // the live page redraws its rows: the same button, drawn again
+        const again = back && !back.isConnected && back.dataset.key ? document.querySelector(`[data-key="${CSS.escape(back.dataset.key)}"]`) : back;
+        if (again && again.isConnected && again.focus) again.focus({ preventScroll: true });
         resolve(answer);
       });
       const host = document.querySelector('.t-app') || document.body;
@@ -71,7 +74,7 @@
 
   function inputField(label, value, readOnly, password, max, check, more = {}) {
     const fid = `bq-ask-in-${++seq}`;
-    const input = el('input', { class: 'input', id: fid, type: password ? 'password' : more.type || 'text', value: value || '', readonly: readOnly, maxlength: max ? String(max) : null, autocomplete: password ? 'current-password' : 'off', spellcheck: 'false', autocorrect: 'off' }); // typed as typed: no autocorrect (Safari) or autofill
+    const input = el(more.lines ? 'textarea' : 'input', { class: 'input', id: fid, rows: more.lines, type: more.lines ? null : password ? 'password' : more.type || 'text', value: more.lines ? null : value || '', readonly: readOnly, maxlength: max ? String(max) : null, autocomplete: password ? 'current-password' : 'off', spellcheck: more.lines ? null : 'false', autocorrect: more.lines ? null : 'off' }); // typed as typed: no autocorrect (Safari) or autofill
     input.value = value || '';
     const hint = more.hint ? el('p', { class: 't-ask-hint', id: `${fid}-h`, 'aria-live': 'polite' }) : null;
     if (hint) {

@@ -85,8 +85,8 @@ const timeZone = () => (dash.who && dash.who.tz) || undefined;
 function when(t, how, opts) {
   try { return new Date(t)[how]([], Object.assign({ timeZone: timeZone() }, opts)); } catch (e) { return new Date(t)[how]([], opts); } // a zone this browser doesn't know
 }
-const clock = (t) => (t ? when(t, 'toLocaleTimeString', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: false }) : '');
-const date = (t) => when(t, 'toLocaleString', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+const clock = (t) => (t ? when(t, 'toLocaleTimeString', { hour: 'numeric', minute: '2-digit', second: '2-digit' }) : '');
+const date = (t) => when(t, 'toLocaleString', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
 const day = (t) => when(t, 'toLocaleDateString', { month: 'short', day: 'numeric', year: 'numeric' });
 const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const mmss = (ms) => `${Math.floor(ms / 60000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
