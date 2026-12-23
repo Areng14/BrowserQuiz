@@ -23,7 +23,7 @@
 .calc-head.dragging, .calc-head.dragging * { cursor: grabbing; }
 .calc-head h2 { margin: 0; padding-left: 8px; font-size: 15px; }
 .calc-head-gap { flex: 1; align-self: stretch; }
-.calc-close { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 50%; cursor: pointer; }
+.calc-close { flex: none; display: grid; place-items: center; width: 34px; height: 34px; padding: 0; color: var(--ink-2); background: none; border: 0; border-radius: 50%; cursor: pointer; }
 .calc-close:hover { color: var(--ink); background: var(--soft); }
 .calc-seg { display: inline-flex; gap: 2px; padding: 2px; background: var(--soft); border: 1px solid var(--line); border-radius: 8px; } /* like the graph's (graph.css) */
 .calc-seg button { min-height: 28px; padding: 0 12px; font: 600 13px var(--font); color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; }
@@ -68,10 +68,9 @@
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
 }
 .calc-clear:hover { color: var(--ink); background: var(--soft); }
-.calc-readout > output, .calc-readout > .calc-empty { align-self: flex-end; }
+.calc-readout > output { align-self: flex-end; }
 .calc-single { font-size: 24px; }
 .calc-eq { color: var(--accent); }
-.calc-empty { font-size: 24px; color: var(--ink-2); }
 .calc-error { font-size: 14px; color: var(--bad); }
 .calc-matrix { display: flex; align-items: stretch; gap: 6px; }
 .calc-matrix table { border-collapse: collapse; font-size: 14px; }
@@ -115,7 +114,7 @@
 .calc-plot .trace .snapped { fill: currentColor; stroke: var(--editor); }
 .calc-plot .trace rect { fill: var(--bg); stroke: currentColor; stroke-width: 0.8; }
 .calc-plot .trace text { fill: var(--ink); font-size: 9px; text-anchor: middle; font-variant-numeric: tabular-nums; }
-.calc-area { display: flex; align-items: center; gap: 8px; }
+.calc-area { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .calc-area label { display: flex; flex: none; align-items: center; gap: 6px; font-size: 13px; color: var(--ink-2); white-space: nowrap; }
 .calc-area input { width: 72px; }
 .calc-area .btn { flex: none; margin-left: auto; border-radius: 10px; }
@@ -125,4 +124,10 @@
   .calc-head { cursor: default; touch-action: auto; }
   .calc-keys button { min-height: 44px; }
 }
-
+/* Touch screens: finger-sized, and 16px fields so iPhones don't zoom in on them (as in app.css) */
+@media (pointer: coarse) {
+  .calc-seg button, .calc-clear { min-height: 40px; }
+  .calc-close { width: 40px; height: 40px; }
+  .calc-text, .calc-area input { height: 40px; font-size: 16px; }
+}
+@media (max-width: 360px) { .calc-head { gap: 4px; } .calc-seg button { padding: 0 6px; } }

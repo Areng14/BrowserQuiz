@@ -2,7 +2,7 @@
 // (mathexpr.js), and the grid students draw on (graph.js).
 
 import { BQ, KIND, S, cfg } from './state.js';
-import { h } from './dom.js';
+import { announce, h } from './dom.js';
 import { setAnswer } from './answers.js';
 import { metaRow, prompt } from './marks.js';
 
@@ -31,6 +31,7 @@ function mathView(q) {
     const why = window.BQMath ? window.BQMath.problem(v) : null;
     note.hidden = !why;
     note.textContent = why || '';
+    if (why) announce(why);
   };
   const plain = () => { // no MathLive: a plain box, read the same way
     const input = h('input', { class: 'input text-answer', id, autocomplete: 'off', spellcheck: 'false', autocapitalize: 'off', autocorrect: 'off', maxlength: '500', 'aria-labelledby': id + '-label', 'aria-describedby': id + '-note' });
@@ -47,6 +48,7 @@ function mathView(q) {
     mf.setAttribute('aria-labelledby', id + '-label');
     mf.setAttribute('aria-describedby', id + '-note');
     box.replaceChildren(mf);
+    window.BQCalculator.nameField(mf, 'Your answer');
     mf.inlineShortcuts = Object.assign({}, mf.inlineShortcuts, { log: '\\log' }); // log(8) is a plain log, like ln and sin
     if (saved) mf.setValue(saved, { silenceNotifications: true });
     let last = saved;
