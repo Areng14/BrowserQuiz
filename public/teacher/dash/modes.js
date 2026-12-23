@@ -16,17 +16,24 @@ const MODES = [
 const START = { mode: 'exam', ipLock: false, sebMute: true, sebKey: '' };
 
 // d: what it starts with ({ mode, ipLock, sebMute, sebKey }). pre: put before every id, so two of these
-// can't clash. Returns { nodes, read() }: read() is what's picked, with sebKey only when it's used.
+// can't clash. Returns { nodes, keyError(text), read() }: read() is what's picked, with sebKey only when it's used.
 function lockdownFields(d, pre = '') {
   d = Object.assign({}, START, d || {});
   let mode = MODES.some((m) => m.id === d.mode) ? d.mode : 'exam';
   // Safe Exam Browser: BrowserQuiz makes the settings, unless the teacher has their own .seb file
   // (then its Config Key, from SEB Config Tool's Exam tab).
   const sebKey = h('input', { class: 'input t-mono', id: pre + 'seb-key', autocomplete: 'off', spellcheck: 'false', maxlength: '64', placeholder: '64 letters and digits', value: d.sebKey || null });
+  // a wrong key is said here, at its field
+  const sebErr = h('p', { class: 't-error t-small', id: pre + 'seb-key-err', role: 'alert' });
+  const keyError = (text) => {
+    sebErr.textContent = text;
+    if (text) { sebKey.setAttribute('aria-invalid', 'true'); sebKey.setAttribute('aria-describedby', sebErr.id); sebKey.focus(); } else { sebKey.removeAttribute('aria-invalid'); sebKey.removeAttribute('aria-describedby'); }
+  };
+  sebKey.addEventListener('input', () => { if (sebErr.textContent) keyError(''); });
   const sebSummary = h('summary', { text: 'Use my own .seb file' });
   tip(sebSummary, sebSummary, "Use this if you made your own settings in SEB Config Tool. You give students your .seb file, and only Safe Exam Browser with those settings can join.");
   const sebOwn = h('details', { class: 't-seb', open: !!d.sebKey }, sebSummary,
-    h('label', { class: 'field', for: pre + 'seb-key' }, h('span', { class: 'field-label', text: 'Config Key (SEB Config Tool, Exam tab)' }), sebKey));
+    h('label', { class: 'field', for: pre + 'seb-key' }, h('span', { class: 'field-label', text: 'Config Key (SEB Config Tool, Exam tab)' }), sebKey), sebErr);
   // SEB only: mute the computer's sound (other apps and tabs included) while the quiz is open
   const sebMute = h('input', { type: 'checkbox', id: pre + 'seb-mute', class: 't-switch', role: 'switch', checked: d.sebMute !== false });
   const muteRow = tip(h('label', { class: 't-check t-switch-row', for: pre + 'seb-mute' }, sebMute, h('span', { text: "Mute the computer's sound" })), sebMute,
@@ -48,6 +55,7 @@ function lockdownFields(d, pre = '') {
   paint();
   return {
     nodes: [h('fieldset', { class: 't-modes' }, h('legend', { class: 'field-label', text: 'Mode' }), cards), muteRow, sebOwn, ipRow],
+    keyError,
     // keepKey: the Config Key as typed whatever the mode (Settings), instead of only when it's used now
     read: (keepKey) => ({
       mode, ipLock: ipLock.checked, sebMute: sebMute.checked,

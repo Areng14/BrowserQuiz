@@ -6,7 +6,7 @@ import { aiDialog } from './ai.js';
 import { bench } from './bench.js';
 import { typeIn } from './typein.js';
 import { moreMenu } from './cells.js';
-import { setHash, shell } from './home.js';
+import { runTab, setHash, shell } from './home.js';
 import { showRun } from './run.js';
 
 // ---------- grading by question ----------
@@ -22,14 +22,12 @@ const KEPT = { same: 'Same as in the quiz', why: 'No reason given' };
 const QTYPE = { single: 'Multiple choice', multi: 'Select-all', text: 'Short answer', math: 'Math', graph: 'Graph', output: 'Predict the output', trace: 'Trace table', fill: 'Fill in the blanks', essay: 'Written answer', code: 'Code' };
 // Names hidden (Settings, on unless turned off): Student 1, 2, ... instead
 const hidden = () => !(dash.who && dash.who.hideNames === false);
-// the sidebar as on the quiz's own page (run.js), so going to grade and back doesn't move it
-const tabOf = (runId) => (dash.openRuns && dash.openRuns.some((r) => r.id === runId) ? 'open' : ['grades', 'recent'].includes(dash.tab) ? dash.tab : 'give');
 async function showGrade(runId, qid, opts) {
   const o = opts || {};
   const seq = ++dash.navSeq;
   let data;
   try { data = await api(`/api/t/runs/${encodeURIComponent(runId)}/grade${qid ? `?q=${encodeURIComponent(qid)}` : ''}`); } catch (e) {
-    if (e.message !== 'login') mount(shell(tabOf(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
+    if (e.message !== 'login') mount(shell(runTab(runId), h('section', { class: 't-section' }, h('p', { class: 't-error', text: e.message }))));
     return;
   }
   if (seq !== dash.navSeq) return;
@@ -117,7 +115,7 @@ async function showGrade(runId, qid, opts) {
   const pane = cur ? gradePane(runId, q, cur, nameOf(cur), data.quiz, { next, todo: !graded(cur) }) : h('p', { class: 't-muted', text: 'Nobody got this question.' });
   // the question, once, above everyone's answers (with random values, the one this student got)
   const ask = cur && window.BQReport ? h('div', { class: 't-answers r-view t-gq-ask' }, window.BQReport.question(data.quiz, cur.rq, q.n - 1, { teacher: true, part: 'prompt' })) : null;
-  mount(shell(tabOf(runId), h('section', { class: 't-section t-gq-page' },
+  mount(shell(runTab(runId), h('section', { class: 't-section t-gq-page' },
     back,
     h('div', { class: 't-gq-bar' }, h('h1', { text: 'Grade' }), aiBtn),
     h('div', { class: 't-gq-qnav' }, prevQ, h('span', { class: 't-gq-pick' }, pickQ), nextQ),
