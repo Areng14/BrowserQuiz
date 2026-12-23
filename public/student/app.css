@@ -62,9 +62,10 @@
   color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; cursor: pointer;
 }
 .btn:hover:not(:disabled) { background: var(--soft); }
-.btn:disabled { opacity: 0.45; cursor: not-allowed; }
+.btn:is(:disabled, [aria-disabled="true"]) { opacity: 0.45; cursor: not-allowed; }
 .btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
 .btn.primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.08); }
+.btn.primary[aria-disabled="true"]:hover { filter: none; }
 /* Button roles, so the color says what kind of action it is (the rest are plain):
    primary: the main action, and starting or going on. success: finishing (submit, turn in). warning: hold (pause).
    danger: ends, removes, invalidates. Solid for the one main action of a bar or dialog; outline beside others. */
@@ -258,8 +259,8 @@ select.input:not([multiple]), select.select {
 .scratch-tool:hover { color: var(--ink); background: var(--soft); }
 .scratch-tool[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent); }
 .scratch-tool:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.scratch-close { margin-left: 2px; }
-.scratch-q { flex: 1; font-size: 13px; color: var(--ink-2); text-align: right; white-space: nowrap; }
+.scratch-close { flex: none; margin-left: 2px; }
+.scratch-q { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 13px; color: var(--ink-2); text-align: right; white-space: nowrap; }
 .scratch-board { position: relative; flex: 1; min-height: 0; overflow: hidden; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; touch-action: none; cursor: crosshair; }
 .scratch-board[data-tool="text"] { cursor: text; }
 .scratch-board[data-tool="eraser"] { cursor: cell; }
@@ -284,7 +285,7 @@ select.input:not([multiple]), select.select {
 .bq-app .qmain:focus, .bq-app .qmain:focus-visible { outline: none; } /* focus lands here between questions */
 .qview { max-width: 720px; margin: 0 auto; display: grid; grid-template-columns: minmax(0, 1fr); gap: 18px; }
 .qview.wide { max-width: 2400px; }
-.meta-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 12px; font-size: 14px; color: var(--ink-2); }
+.meta-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 14px; color: var(--ink-2); }
 .prompt { display: grid; gap: 10px; font-size: 17px; }
 .directions { font-size: 17px; max-width: 640px; }
 .directions ul { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 6px; }
@@ -447,6 +448,9 @@ select.input:not([multiple]), select.select {
 .res-head { font-weight: 600; }
 .res-head.good { color: var(--good); }
 .res-head.bad { color: var(--bad); }
+/* the code was edited after this run */
+.res-old { color: var(--ink-2); }
+.results:has(> .res-old:not([hidden])) :is(.res-head, .res-mark) { color: var(--ink-2); }
 /* One row per example, split by thin lines; the check or cross carries the color. */
 .res-tests { margin: 0; padding: 0; list-style: none; display: grid; }
 .res-tests li { display: flex; gap: 10px; align-items: flex-start; padding: 8px 2px; border-top: 1px solid var(--line); }
@@ -523,6 +527,7 @@ select.input:not([multiple]), select.select {
   border: 1px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); font-size: 14px;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.14); /* like the dashboard's toasts: the theme's own colors */
 }
+.quiz:has(> .nav-pop) > .toast { top: 64px; bottom: auto; } /* clear of the question list, which opens from the bottom */
 .toast-text { padding: 4px 0; }
 .toast-x { flex: none; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; opacity: 0.75; cursor: pointer; }
 .toast-x:hover { opacity: 1; background: var(--soft); }
@@ -557,6 +562,7 @@ select.input:not([multiple]), select.select {
   .quiz > .qmain { overflow: visible; }
   /* the quiz scrolls here, so dialogs pin to the screen instead of to the top of the quiz */
   .modal-backdrop, .fs-overlay, .toast { position: fixed; }
+  .quiz:has(> .nav-pop) > .toast { top: 36px; } /* the list takes the whole height: beside its heading */
   .screen { padding-top: 24px; }
 }
 /* No room for a side panel: the scratchpad covers the screen while it's open. */
@@ -565,18 +571,24 @@ select.input:not([multiple]), select.select {
   .scratch-grip { display: none; }
   .quiz > .scratch { position: fixed; inset: 0; z-index: 15; border-left: 0; padding: max(10px, env(safe-area-inset-top, 0px)) var(--gut-r) calc(10px + env(safe-area-inset-bottom, 0px)) var(--gut-l); }
   .scratch-tool { width: 40px; height: 40px; }
-  .scratch-q { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+}
+@media (max-width: 340px) { /* the whole row of tools, Close included */
+  .quiz > .scratch { padding-inline: 8px; }
+  .scratch-head { gap: 4px; }
+  .scratch-head .scratch-group { gap: 0; }
+  .scratch-q { display: none; }
+  .scratch-close { margin-left: auto; }
 }
 /* Touch screens: 16px fields (smaller ones make iPhones zoom in on focus) */
 @media (pointer: coarse) {
-  .long-answer.mono, .trace-cell, .blank, .select, .scratch-note, .code-fallback { font-size: 16px; }
+  .select, .scratch-note, .code-fallback { font-size: 16px; }
   /* finger-sized controls */
   .btn, .input { min-height: 44px; }
   .btn.small, .select, .name-opt { min-height: 40px; }
   .theme-btn, .icon-btn { width: 40px; height: 40px; }
   .sheet-dot { min-width: 40px; height: 40px; }
   .link-btn, .mark-btn, .trace-cell { min-height: 40px; }
-  .calc-panel .calc-area input { height: 40px; } /* beside Find, a small button */
+  .scratch-tool { width: 40px; height: 40px; }
 }
 /* Headings take focus on a new screen for screen readers; they don't need a ring for it. */
 h1[tabindex="-1"]:focus { outline: none; }
@@ -649,12 +661,16 @@ h1[tabindex="-1"]:focus { outline: none; }
   border: 1px solid var(--line); border-bottom: 2px solid var(--accent); border-radius: 4px; vertical-align: baseline;
 }
 .fill-code .blank:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+@media (pointer: coarse) { .long-answer.mono, .trace-cell, .fill-code .blank { font-size: 16px; } } /* no zooming in on iPhones, as above */
 .fill-results { border: 1px solid var(--line); border-radius: 6px; }
 
 /* Lines the compiler or a crash points at */
 .bq-err-line { background: color-mix(in srgb, var(--bad) 16%, transparent); }
 .bq-err-gutter { background: var(--bad); width: 3px !important; margin-left: 3px; }
-@media (max-width: 360px) { .q-jump-word { display: none; } }
+@media (max-width: 360px) {
+  .q-jump-word { display: none; }
+  .save-state { display: none; } /* no room: it would run into the clock. Offline has its own banner. */
+}
 
 /* Touch screens have no hover: a tapped button would keep its hover color until the next tap elsewhere */
 @media (hover: none) {
@@ -700,6 +716,11 @@ h1[tabindex="-1"]:focus { outline: none; }
 .pad-swatch { width: 22px; height: 22px; padding: 0; border: 2px solid var(--bg); border-radius: 50%; background: var(--sw); box-shadow: 0 0 0 1px var(--line); cursor: pointer; }
 .pad-swatch[aria-pressed="true"] { box-shadow: 0 0 0 2px var(--accent); }
 .pad-swatch:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (pointer: coarse) { /* 40px to a finger */
+  .pad-colors { gap: 12px; padding: 6px 8px; }
+  .pad-swatch { position: relative; width: 28px; height: 28px; }
+  .pad-swatch::after { content: ''; position: absolute; inset: -8px; }
+}
 .pad-dot { display: block; border-radius: 50%; background: currentColor; }
 .pad-fmt { font: 600 15px var(--font); }
 .pad-fmt-i { font-style: italic; } .pad-fmt-u { text-decoration: underline; text-underline-offset: 2px; }

@@ -2,7 +2,7 @@
 
 /* ---------- the grid ---------- */
 .gr-view { width: 100%; max-width: 460px; }
-.gr-svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: none; user-select: none; -webkit-user-select: none; }
+.gr-svg { display: block; width: 100%; height: auto; overflow: visible; user-select: none; -webkit-user-select: none; }
 .gr-bg { fill: var(--editor, var(--bg)); stroke: var(--line); stroke-width: 1; }
 .gr-grid line { stroke: var(--line); stroke-width: 0.6; }
 .gr-grid line.major { stroke-width: 1; }
@@ -43,6 +43,7 @@
 .gr-seg button { min-height: 28px; padding: 0 10px; font: 600 13px var(--font, system-ui, sans-serif); color: var(--ink-2); background: none; border: 0; border-radius: 6px; cursor: pointer; }
 .gr-seg button:hover { color: var(--ink); }
 .gr-seg button[aria-pressed="true"] { color: var(--ink); background: var(--bg); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18); }
+.gr-edit { touch-action: none; } /* a finger drags its points; on a graph that's only read, it scrolls */
 .gr-edit .gr-shape { cursor: pointer; }
 .gr-handle, :is(.bq-app, .t-app) .gr-handle:focus-visible { cursor: grab; outline: none; } /* the ring around the point shows focus */
 .gr-handle:active { cursor: grabbing; }
@@ -56,6 +57,12 @@
 /* the grid fits the screen's height too, so the whole of it shows at once */
 .gr-editor { max-width: min(460px, calc((100dvh - 240px) * var(--gr-aspect, 1))); }
 .gr-editor .gr-view { max-width: none; }
+/* a phone held sideways: the tools beside the grid (graph.js fitOnScreen) */
+@media (max-height: 480px) and (min-width: 600px) {
+  .gr-editor { max-width: none; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto 1fr; gap: 8px 16px; align-items: start; }
+  .gr-editor > :is(.gr-bar, .gr-style) { grid-column: 1; }
+  .gr-editor > .gr-view { grid-column: 2; grid-row: 1 / span 2; width: 460px; }
+}
 /* a graph question whose prompt ends in a graph: that graph beside the grid on wide screens, above it on narrow */
 /* math in a report's answer boxes sits on the left, like the rest of the answers */
 .r-math .katex-display { margin: 0; text-align: left; }
@@ -104,3 +111,4 @@
 .gr-editor .gr-view { position: relative; }
 .gr-loose { position: absolute; top: 8px; left: 8px; margin: 0; padding: 2px 6px; font-size: 14px; color: var(--ink); background: var(--bg); pointer-events: none; }
 .gr-seg button:disabled { opacity: 0.5; cursor: default; }
+@media (pointer: coarse) { .gr-seg button { min-height: 40px; } } /* finger-sized, as in app.css */

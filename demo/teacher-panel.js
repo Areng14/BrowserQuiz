@@ -7,7 +7,7 @@
   const LABEL = {
     join: 'Signed in', ready: 'Agreed, waiting in full screen', admit: 'Started by teacher', start: 'Started the quiz', submit: 'Submitted',
     restore: 'Restored by teacher', run: 'Ran examples', reload: 'Reopened mid-quiz',
-    blur: 'Left the quiz window', hidden: 'Tab hidden', 'fullscreen-exit': 'Left fullscreen', return: 'Came back',
+    blur: 'Left the quiz window', hidden: 'Tab hidden', 'fullscreen-exit': 'Left full screen', return: 'Came back',
     'mouse-left': 'Cursor left the page', copy: 'Copy blocked', paste: 'Outside paste blocked', contextmenu: 'Right-click',
     'blocked-key': 'Blocked key', 'print-screen': 'Print Screen pressed', resize: 'Window resized',
     'unfocused-beat': 'Heartbeat: not focused', 'heartbeat-lost': 'Connection lost', 'extended-display': 'Second display',

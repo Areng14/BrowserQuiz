@@ -277,7 +277,7 @@ function renderQuestion() {
   S.el.next.disabled = false;
   S.el.next.title = '';
   S.el.next.textContent = S.dirOpen ? 'Continue' : last ? 'Review' : 'Next';
-  S.el.next.className = 'btn' + (last && !S.dirOpen ? ' primary' : '');
+  S.el.next.className = 'btn' + (last || S.dirOpen ? ' primary' : '');
   const views = { code: codeView, output: outputView, trace: traceView, fill: fillView, essay: essayView, math: mathView, graph: graphView };
   // a part that opened while the page was offline: its questions come with the next heartbeat (answers.js takeParts)
   let view = S.dirOpen ? directionsView(partOf(S.idx)) : q.later ? h('div', { class: 'qview' }, h('p', { class: 'muted', role: 'status', text: 'Loading this part…' })) : (views[q.type] || basicView)(q);

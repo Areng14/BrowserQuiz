@@ -53,6 +53,16 @@
     });
   }
 
+  // MathLive's own text box inside a field is named after what's typed, and nothing while it's empty:
+  // name it then, so a screen reader still says what it is. Once the field is on the page.
+  function nameField(field, text) {
+    const sink = field.shadowRoot && field.shadowRoot.querySelector('.ML__keyboard-sink');
+    if (!sink) return;
+    const name = () => { if (!sink.getAttribute('aria-label')) sink.setAttribute('aria-label', text); };
+    new MutationObserver(name).observe(sink, { attributes: true, attributeFilter: ['aria-label'] });
+    name();
+  }
+
   // ---------- where it was ----------
   function recall() {
     try {
@@ -109,7 +119,7 @@
   function readout(rows, error) {
     const box = h('div', { class: 'calc-readout', 'aria-live': 'polite', 'aria-atomic': 'true' });
     if (error) box.append(h('span', { class: 'calc-error', text: error }));
-    else if (!rows) box.append(h('span', { class: 'calc-empty', 'aria-hidden': 'true', text: '= 0' }));
+    else if (!rows) return box; // nothing worked out yet
     else if (rows.length === 1 && rows[0].length === 1) box.append(h('output', { class: 'calc-single' }, h('span', { class: 'calc-eq', text: '=' }), ' ' + rows[0][0]));
     else {
       box.append(h('output', { class: 'calc-matrix' }, h('span', { class: 'calc-bracket', 'aria-hidden': 'true' }),
@@ -130,6 +140,7 @@
     const below = h('div', { class: 'calc-below' });
     const said = h('span', { class: 'calc-sr', 'aria-live': 'polite' });
     let result = null; // { value, mode }
+    let answer = null; // the last result, kept for Ans once the next sum is being typed
     let error = '';
     let prefix = { ascii: '', latex: '' };
     let chosen = null;
@@ -139,8 +150,8 @@
     function show() {
       const rows = result && result.mode === state.mode ? C.presentValue(result.value) : null;
       out.replaceChildren(readout(rows, error));
-      ans.disabled = !rows;
-      ans.rows = rows;
+      if (rows) answer = rows;
+      ans.disabled = !answer;
     }
     let last = '';
     function edited() {
@@ -181,6 +192,13 @@
     // ) as if typed, so it steps past the bracket a function key already closed
     function type(latex) { if (latex === ')') { field.focus(); field.executeCommand(['typedText', ')', { focus: true, simulateKeystroke: true }]); return; } field.executeCommand(['insert', latex, { focus: true }]); }
 
+    // Right after = it starts a new sum: added to the old one, it would multiply it
+    function insertAnswer() {
+      if (!answer) return;
+      if (result && field.position === field.lastOffset) field.setValue('');
+      type(asLatex(answer));
+    }
+
     field.addEventListener('input', edited);
     field.addEventListener('selection-change', readPrefix);
     // MathLive handles arrows, Tab and Enter itself, so the list sees them first (capture phase)
@@ -201,7 +219,7 @@
     }, { capture: true });
 
     const keep = (e) => e.preventDefault(); // keep the caret in the display
-    const ans = h('button', { type: 'button', 'aria-label': 'Insert the last answer', disabled: true, onmousedown: keep, onclick: () => ans.rows && type(asLatex(ans.rows)) }, 'Ans');
+    const ans = h('button', { type: 'button', 'aria-label': 'Insert the last answer', disabled: true, onmousedown: keep, onclick: insertAnswer }, 'Ans');
     const special = {
       '⌫': () => h('button', { type: 'button', 'aria-label': 'Backspace', onmousedown: keep, onclick: () => { field.executeCommand('deleteBackward'); field.focus(); } }, icon('backspace', 18)),
       Ans: () => ans,
@@ -223,14 +241,7 @@
       focus: () => field.focus(),
       mounted() {
         field.inlineShortcuts = {}; // the language has names like "inf" and "or"; no surprise symbols
-        // MathLive's own text box inside it is named after what's typed, and nothing while it's empty:
-        // name it then, so a screen reader still says what it is
-        const sink = field.shadowRoot && field.shadowRoot.querySelector('.ML__keyboard-sink');
-        if (sink) {
-          const name = () => { if (!sink.getAttribute('aria-label')) sink.setAttribute('aria-label', 'Calculator expression'); };
-          new MutationObserver(name).observe(sink, { attributes: true, attributeFilter: ['aria-label'] });
-          name();
-        }
+        nameField(field, 'Calculator expression');
       },
       modeChanged: show,
     };
@@ -603,5 +614,5 @@
   }
 
   // MathLive on its own, for the math answer box (app.js)
-  window.BQCalculator = { create, mathlive };
+  window.BQCalculator = { create, mathlive, nameField };
 })();

@@ -116,6 +116,7 @@ function mountEditor(q, host, ans) {
     S.editorSubs.push(editor.onDidChangeModelContent(() => {
       ans.code[lang] = editor.getValue();
       setAnswer(q.id, ans);
+      answerChanged(q);
     }));
   }).catch(() => { if (host.isConnected) plainEditor(host, ans, lang, q); });
 }
@@ -143,11 +144,12 @@ function confirmReset(q, ans, host, opener) {
     }
     ans.code[lang] = starter;
     setAnswer(q.id, ans);
+    answerChanged(q);
   } });
   backdrop = h('div', { class: 'modal-backdrop' },
     h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'reset-title' },
       h('h2', { id: 'reset-title', text: 'Start over?' }),
-      h('p', { text: 'Your code for this question goes back to the starter code. Ctrl+Z undoes it.' }),
+      h('p', { text: `Your code for this question goes back to the starter code.${matchMedia('(pointer: coarse)').matches ? '' : ' Ctrl+Z undoes it.'}` }),
       h('div', { class: 'modal-actions' }, keep, reset)));
   S.el.wrap.append(backdrop);
   release = holdFocus(backdrop, close);
@@ -210,25 +212,26 @@ function plainEditor(host, ans, lang, q) {
   const ta = h('textarea', { class: 'code-fallback', spellcheck: 'false', autocomplete: 'off', autocapitalize: 'off', autocorrect: 'off', maxlength: '50000', 'aria-label': `Code answer. Tab indents. ${leaveHint()}.` });
   tabOut(ta);
   ta.value = ans.code[lang];
-  ta.addEventListener('input', () => { ans.code[lang] = ta.value; setAnswer(q.id, ans); });
+  ta.addEventListener('input', () => { ans.code[lang] = ta.value; setAnswer(q.id, ans); answerChanged(q); });
   ta.addEventListener('keydown', (e) => {
     if (e.key !== 'Tab' || e.shiftKey) return;
     e.preventDefault();
     ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end');
     ans.code[lang] = ta.value;
     setAnswer(q.id, ans);
+    answerChanged(q);
   });
   host.replaceChildren(ta);
   if (S.monitor) S.editorSubs.push(S.monitor.trackText(ta, q.id, lang)); // the typing replay
 }
 
 async function runCode(q, btn, results) {
-  if (S.runBusy) return;
+  if (!canRun()) return;
   const ans = S.answers[q.id];
   const key = q.id + ':' + ans.language;
   S.runBusy = true;
-  btn.disabled = true;
-  btn.textContent = 'Running…';
+  S.ran[key] = answerNow(q);
+  runWaits(btn, 'Running…');
   results.replaceChildren();
   try {
     S.results[key] = await api.run({ questionId: q.id, language: ans.language, code: ans.code[ans.language] });
@@ -252,20 +255,38 @@ function runSpot(q, btn, results) {
 function ranInto(q, results, btn, lang) {
   const now = runSpots.get(q.id);
   if (now && now.results.isConnected) ({ results, btn } = now);
-  if (results.isConnected) renderResults(q, results, lang);
+  if (results.isConnected) {
+    renderResults(q, results, lang);
+    results.scrollIntoView({ block: 'nearest' }); // on a phone they can land under the bottom bar
+  }
   runCooldown(btn);
+}
+// The code (or blanks) a run was of. Once it's edited, that run's results stay to read, marked as old.
+const answerNow = (q) => JSON.stringify(q.type === 'fill' ? S.answers[q.id] || [] : S.answers[q.id].code[S.answers[q.id].language]);
+function answerChanged(q) {
+  const spot = runSpots.get(q.id);
+  const old = spot && spot.results.querySelector('.res-old');
+  if (!old) return;
+  const ran = S.ran[q.id + ':' + (q.type === 'fill' ? q.codeLang : S.answers[q.id].language)];
+  old.hidden = ran == null || ran === answerNow(q);
 }
 
 // One cooldown for the whole quiz (the server limits runs per student, not per question), and one run
-// at a time: a button drawn while a run is still going waits for it.
+// at a time: a button drawn while a run is still going waits for it. It waits with aria-disabled, which
+// keeps the keyboard's focus on it.
+const canRun = () => !S.runBusy && Date.now() >= (S.runReadyAt || 0);
+function runWaits(btn, text) {
+  btn.textContent = text;
+  btn.setAttribute('aria-disabled', 'true');
+  btn.setAttribute('aria-label', 'Run examples'); // the countdown isn't read out each second
+}
 function runCooldown(btn) {
   const tick = (first) => {
     if (!first && !btn.isConnected) return; // the view was closed
-    if (S.runBusy) { btn.disabled = true; btn.textContent = 'Running…'; setTimeout(tick, 250); return; }
+    if (S.runBusy) { runWaits(btn, 'Running…'); setTimeout(tick, 250); return; }
     const left = Math.ceil(((S.runReadyAt || 0) - Date.now()) / 1000);
-    if (left <= 0) { btn.disabled = false; btn.textContent = 'Run examples'; return; }
-    btn.disabled = true;
-    btn.textContent = `Run again in ${left}s`;
+    if (left <= 0) { btn.textContent = 'Run examples'; btn.removeAttribute('aria-disabled'); btn.removeAttribute('aria-label'); return; }
+    runWaits(btn, `Run again in ${left}s`);
     setTimeout(tick, 250);
   };
   tick(true);
@@ -324,9 +345,11 @@ function renderResults(q, el, langOverride) {
           ? (t.expected ? h('div', { class: 'res-detail' }, 'Returns ', h('code', { 'data-lang': lang, text: t.expected })) : null)
           : h('div', { class: 'res-detail' }, 'Expected ', h('code', { 'data-lang': lang, text: t.expected }), ', got ', h('code', { class: 'got', text: t.got })))))));
   }
+  parts.splice(r.simulated ? 2 : 1, 0, h('p', { class: 'res-old', hidden: true, text: 'Changed since this run' }));
   if (r.stdout) parts.push(h('p', { class: 'res-sub', text: 'Output' }), h('pre', { class: 'res-pre', text: r.stdout }));
   el.replaceChildren(...parts);
+  answerChanged(q);
   colorize(el);
 }
 
-export { codeView, confirmFinishParts, phoneSized, ranInto, renderResults, runSpot };
+export { answerChanged, answerNow, canRun, codeView, confirmFinishParts, phoneSized, ranInto, renderResults, runSpot, runWaits };

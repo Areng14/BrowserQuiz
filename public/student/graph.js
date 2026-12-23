@@ -246,6 +246,7 @@
     let shapes = Array.isArray(o.value) ? o.value.map((d) => JSON.parse(JSON.stringify(d))) : [];
     let sel = -1;
     let drag = null;
+    let aside = null; // a point moved out of its vertex's way (moveTo): { i, p: where it was }
     const snap = (v, lo, hi) => Math.max(lo, Math.min(hi, Math.round(v / step) * step));
     const snapX = (x) => { const v = snap(x, F.x0, F.x1); return v < F.x0 - 1e-9 ? v + step : v > F.x1 + 1e-9 ? v - step : Math.round(v * 1e6) / 1e6; };
     const snapY = (y) => { const v = snap(y, F.y0, F.y1); return v < F.y0 - 1e-9 ? v + step : v > F.y1 + 1e-9 ? v - step : Math.round(v * 1e6) / 1e6; };
@@ -355,6 +356,7 @@
         e.preventDefault();
         e.stopPropagation();
         sel = i;
+        aside = null;
         place(i);
         drag = { i, j, id: e.pointerId };
         root.setPointerCapture(e.pointerId);
@@ -385,12 +387,26 @@
       return g;
     }
     // Move one handle; refused when the shape would stop making sense (two points on top of each other,
-    // a parabola's point straight above its vertex, an asymptote between an exponential's points).
+    // a parabola's point moved straight above its vertex, an asymptote between an exponential's points).
     function moveTo(i, j, x, y) {
       const d = shapes[i];
       const next = JSON.parse(JSON.stringify(d));
       if (j === 'k') next.k = snapY(y);
       else next.p[j] = [snapX(x), snapY(y)];
+      // A vertex can go anywhere: its other point steps aside when they'd share an x, and goes back once
+      // the vertex has passed
+      const vertex = j === 0 && (d.kind === 'parabola' || d.kind === 'abs');
+      if (!vertex || (aside && aside.i !== i)) aside = null;
+      if (vertex) {
+        const was = aside ? aside.p : d.p[1];
+        next.p[1] = was.slice();
+        if (next.p[0][0] === was[0]) {
+          const away = Math.sign(was[0] - d.p[0][0]) || 1;
+          const nx = [snapX(was[0] + away * step), snapX(was[0] - away * step)].find((v) => v !== was[0]);
+          next.p[1][0] = nx;
+          aside = { i, p: was };
+        }
+      }
       if (d.kind !== 'point' && !S.fromHandles(next)) return false;
       if ((j === 'k' ? next.k !== d.k : next.p[j].join() !== d.p[j].join())) delete next.fresh; // moved: now it counts
       shapes[i] = next;
@@ -440,6 +456,7 @@
     // A new shape near the middle, clear of the handles already there.
     function add(kind) {
       if (shapes.length >= 20) return;
+      aside = null;
       const taken = new Set(shapes.flatMap((d) => d.p.map((p) => p.join())));
       const cx = snapX((F.x0 + F.x1) / 2);
       const cy = snapY((F.y0 + F.y1) / 2);
@@ -468,12 +485,14 @@
       sel = shapes.length - 1;
       changed();
       paint(`${sel}:0`);
+      root.scrollIntoView({ block: 'nearest' }); // on a phone the grid can be below the screen
       said.textContent = `Added ${describe(d, sel)}. Move one of its points to place it.`;
     }
     function removeSel() {
       if (sel < 0 || !shapes[sel]) return;
       const gone = describe(shapes[sel], sel);
       shapes.splice(sel, 1);
+      aside = null;
       sel = -1;
       changed();
       paint();
@@ -497,6 +516,7 @@
   // The grid as big as fits between its top and the bottom of what scrolls (the quiz's page, or the
   // window), so its bottom row isn't cut off on a short laptop screen: at most 460px wide, and at least
   // 260 (then the page scrolls). Again when the window or the question around it changes size.
+  const SIDEWAYS = '(max-height: 480px) and (min-width: 600px)';
   function fitOnScreen(el, aspect) {
     const fit = () => {
       const v = el.querySelector('.gr-view');
@@ -506,6 +526,13 @@
       const pane = box && box !== document.body ? box : null;
       const top = v.getBoundingClientRect().top - (pane ? pane.getBoundingClientRect().top - pane.scrollTop : -window.scrollY);
       const height = pane ? pane.clientHeight : window.innerHeight;
+      // a phone held sideways: the tools are beside the grid (graph.css), which gets the screen's height
+      if (window.matchMedia(SIDEWAYS).matches) {
+        el.style.maxWidth = '';
+        v.style.maxWidth = `${Math.round(Math.max(200, Math.min(460, (window.innerHeight - 16) * aspect)))}px`;
+        return;
+      }
+      v.style.maxWidth = '';
       let room = height - top - 16;
       // Below the fold anyway (a graph in the prompt above it, on a narrow screen): as big as fits once
       // scrolled to, with its tools, instead of the smallest

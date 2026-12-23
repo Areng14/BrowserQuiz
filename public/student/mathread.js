@@ -48,6 +48,13 @@
     ne: '!=', neq: '!=', lt: '<', gt: '>', pm: 'pm', mp: 'mp', cup: 'cup',
   };
   const LATEX_SPACE = new Set([',', ';', ':', '!', ' ', 'quad', 'qquad', 'displaystyle', 'textstyle', 'left.', 'right.']);
+  // Said to a student, whose math box writes a command for what they typed: never by the command's name.
+  const PERCENT = 'Write a percent as a number (25% is 0.25), unless the question says otherwise.';
+  const TYPED = { __proto__: null,
+    '%': PERCENT, $: 'Leave out the $ sign.', '#': 'Leave out the # sign.', '&': 'Leave out the & sign.', degree: 'Leave out the degree sign.',
+    lor: 'Write a comma instead of "or".', land: 'Write it without "and", like 1 < x < 5.',
+  };
+  const cantRead = (name) => TYPED[name] || 'Part of the answer can\'t be read. Use only numbers, letters and math signs.';
 
   // ---------- tokens ----------
   // { k: 'num', v, dec } | { k: 'var', n } | { k: 'const', n } | { k: 'fn', f } | { k: 'op', v } |
@@ -78,7 +85,7 @@
         if (name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'Bigl' || name === 'Bigr') {
           // \left( \left[ \left| \left\{ \left.  — the bracket that follows
           const rest = /^\s*(\\\{|\\\}|\\lvert|\\rvert|\\vert|\\lbrace|\\rbrace|\\langle|\\rangle|[()[\]|.])/.exec(s.slice(i));
-          if (!rest) fail(`\\${name} needs a bracket after it.`);
+          if (!rest) fail(latex ? (/^\s*\\[lr]brack/.test(s.slice(i)) ? 'Square brackets can\'t be read here.' : cantRead(name)) : `\\${name} needs a bracket after it.`);
           i += rest[0].length;
           const b = rest[1];
           const open = name.endsWith('l') || name === 'left';
@@ -105,7 +112,7 @@
         if (name === 'operatorname' || name === 'mathrm' || name === 'mathit' || name === 'text' || name === 'textrm' || name === 'mathbf') {
           // \operatorname{abs}, \mathrm{d}: the word in braces
           const w = /^\s*\{\s*([A-Za-z]*)\s*\}/.exec(s.slice(i));
-          if (!w) fail(`\\${name} needs a word in braces.`);
+          if (!w) fail(latex ? 'Leave out words and units.' : `\\${name} needs a word in braces.`);
           i += w[0].length;
           if (!w[1]) continue;
           words(w[1], push, true, latex);
@@ -113,7 +120,7 @@
         }
         if (LATEX_SPACE.has(name)) continue;
         if (name === 'placeholder') fail('Fill in the empty box.');
-        fail(`\\${name} isn't something this can read.`);
+        fail(latex ? cantRead(name) : `\\${name} isn't something this can read.`);
       }
       if (/[A-Za-z]/.test(c)) {
         const m = /^[A-Za-z]+/.exec(s.slice(i));
@@ -142,7 +149,7 @@
       if (c === '{') { push({ k: 'open', v: '{' }); i++; continue; }
       if (c === '}') { push({ k: 'close', v: '{' }); i++; continue; }
       if (c === '|') { push({ k: 'bar' }); i++; continue; }
-      if (c === '%') fail('Write a percent as a number (25% is 0.25), unless the question says otherwise.');
+      if (c === '%') fail(PERCENT);
       fail(`"${c}" isn't something this can read.`);
     }
     return out;
