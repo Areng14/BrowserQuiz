@@ -32,6 +32,12 @@ function valueProblems(q) {
   const out = [];
   if (names.length) {
     if (q.vars.length < 2) out.push('Random values need at least 2 rows.');
+    const blankRow = (r) => names.every((n) => !String(r[n] == null ? '' : r[n]).trim());
+    q.vars.forEach((r, k) => {
+      if (k > 1 && q.vars.slice(k).every(blankRow)) return; // empty rows at the end are left out (model.js collect)
+      const gone = names.filter((n) => used.has(n) && !String(r[n] == null ? '' : r[n]).trim());
+      if (gone.length) out.push(`Random values row ${k + 1}: fill in ${gone.join(' and ')}.`);
+    });
     if (!used.size) out.push('Nothing uses the random values yet. Type {{ in the question to put one in.');
   }
   for (const n of used) if (!names.includes(n)) out.push(names.length ? `{{${n}}} isn't one of the random values.` : `{{${n}}} needs a column of that name under Random values.`);
@@ -206,7 +212,7 @@ function valueButton(q, ta) {
       if (add) add.click();
       return;
     }
-    const sel = where || [ta.value.length, ta.value.length];
+    const sel = where || [ta.selectionStart, ta.selectionEnd];
     where = null;
     const menu = valueMenu(q, btn.getBoundingClientRect(), (n) => { ta.focus(); ta.setSelectionRange(sel[0], sel[1]); insert(ta, `{{${n}}}`); });
     if (!menu) return;

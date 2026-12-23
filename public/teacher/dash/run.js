@@ -351,14 +351,17 @@ async function showRun(runId, replace) {
       const bad = a && a.integrity === 'invalidated';
       // late and flagged: they wait for the teacher (the rest go straight in once it's begun: student.js /api/ready)
       if (a && a.status === 'waiting' && begun && a.checks) actions.append(btn('Start', 'admit', () => beforeAdmit(runId, 1, s.name, () => act(`/api/t/attempts/${a.id}/admit`), a.checks ? [{ name: s.name, checks: a.checks }] : [], a.ready ? 0 : 1), { class: 'btn small primary' }));
-      if (bad) actions.append(btn('Un-invalidate', 'restore', () => unInvalidate(a.id, s.name)));
+      // no room for a second button beside the pinned ⋯ without covering Time left: it goes under ⋯
+      const tight = window.matchMedia('(min-width: 1101px) and (max-width: 1335px)').matches;
+      if (bad && tight && a.status === 'active') more.push({ text: 'Un-invalidate', onclick: () => unInvalidate(a.id, s.name) });
+      else if (bad) actions.append(btn('Un-invalidate', 'restore', () => unInvalidate(a.id, s.name)));
       // Flagged and still working: ending their quiz is one click away (never automatic, so a stray
       // popup doesn't end anyone's quiz without the teacher looking).
       if (bad && a.status === 'active') actions.append(btn('End quiz', 'end', () => endQuiz(a.id, s.name), { class: 'btn small outline-danger' }));
       // Practice and corrections aren't monitored: no watching, network pins or invalidating there.
       const sec = !(lastRun && lastRun.practice);
       // Their screen, live, in a new tab (watch.html).
-      if (sec && a && a.status === 'active') (bad ? more.push(watchLink(a.id, s.name)) : actions.append(watchLink(a.id, s.name)));
+      if (sec && a && a.status === 'active') (bad || (tight && a.letIn) ? more.push(watchLink(a.id, s.name)) : actions.append(watchLink(a.id, s.name)));
       if (a && a.status === 'active' && a.deadline) more.push({ text: 'Add time', onclick: () => addTimeFor(s.name, a.id) });
       if (a && a.status !== 'submitted') more.push({ text: 'Message', onclick: () => messageStudent(a.id, s.name) });
       if (sec && a && a.cutOff) actions.append(btn('Let back in', 'let-in', () => act(`/api/t/attempts/${a.id}/let-in`)));

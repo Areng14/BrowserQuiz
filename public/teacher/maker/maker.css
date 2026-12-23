@@ -534,3 +534,190 @@ div.qe-group-material { padding: 12px; }
 .qe:has(.qe-dragging) .qe-selbar { visibility: hidden; } /* out of the way of a drop */
 .qe-drag-n { position: absolute; top: -100px; left: 0; padding: 6px 12px; font-weight: 600; color: var(--ink); background: var(--bg); border: 1px solid var(--accent); border-radius: 8px; }
 @media (forced-colors: active) { [aria-checked="true"] > .qe-tick { color: Highlight; } .qe-row-btn[aria-pressed="true"] { border-color: Highlight; } }
+
+/* ===== The quiz as a page: questions read as students see them, and a click edits one where it is ===== */
+.qe { max-width: none; padding: 0 0 96px; }
+.qe-bar { padding: 12px var(--gut-r) 12px var(--gut-l); }
+.qe-back { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 40px; padding: 0; }
+.qe-title { flex: 0 1 420px; font-size: 17px; border-color: transparent; background: transparent; }
+.qe-title:hover { border-color: var(--field-line); }
+.qe-title:focus { background: var(--bg); }
+.qe-title:placeholder-shown { border-color: var(--field-line); }
+.qe > .t-problems { max-width: 800px; margin-inline: auto; }
+.qe-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 800px) minmax(0, 1fr); padding: 0 var(--gut-r) 0 var(--gut-l); }
+.qe-body > .qe-list { grid-column: 2; padding-top: 32px; }
+.qe-nav { grid-column: 1; grid-row: 1; justify-self: end; position: sticky; top: 64px; align-self: start; display: grid; gap: 20px; width: 200px; max-height: calc(100vh - 64px); margin-right: 40px; padding: 40px 4px 24px; overflow: auto; }
+.qe-nav-t { margin-bottom: 8px; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qe-nav-ns { display: flex; flex-wrap: wrap; gap: 4px; }
+.qe-nav-n { width: 34px; height: 34px; font: 14px var(--font); font-variant-numeric: tabular-nums; color: var(--ink); background: none; border: 1px solid var(--line); border-radius: 6px; cursor: pointer; }
+.qe-nav-n:hover { border-color: var(--ink-2); }
+.qe-nav-n.on { font-weight: 700; color: var(--accent); border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.qe-nav-n.bad:not(.on) { color: var(--bad); border-style: dashed; border-color: var(--bad); }
+.qe-nav-n:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (max-width: 1279px) { .qe-nav { display: none; } }
+
+/* sections and questions: space and one hairline, no boxes */
+.qe-outline { gap: 0; }
+.qe-divider { margin-top: 48px; margin-bottom: 4px; }
+.qe-divider > .qe-grip { margin-left: -28px; }
+.t-app .qe-div-btn { padding-inline: 16px; font-size: 20px; }
+.qe-div-btn { justify-content: space-between; }
+.qe-row { position: relative; }
+.qe-row + .qe-row::before { content: ''; position: absolute; top: 0; left: 48px; right: 16px; border-top: 1px solid var(--line); }
+.qe-row-btn { position: relative; align-items: flex-start; gap: 0; padding: 20px 16px; background: none; border: 0; border-radius: 8px; }
+.qe-row-btn:hover { background: var(--soft); }
+.qe-row-btn .qe-grip { position: absolute; left: -28px; top: 18px; }
+.qe-row-btn > .qe-tick { margin: 4px 12px 0 0; }
+.qe-row-n { width: 32px; text-align: left; font-size: 17px; line-height: 1.5; font-weight: 600; }
+.qe-row-main { gap: 12px; }
+.qe-row-end { padding-left: 16px; line-height: 25px; }
+.qe-row.sel .qe-row-btn { box-shadow: none; }
+.qe-row-btn:is([aria-checked="true"], [aria-pressed="true"]) { box-shadow: inset 0 0 0 1px var(--accent); }
+@media (hover: hover) { :is(.qe-row, .qe-divider) .qe-grip { opacity: 0; } :is(.qe-row, .qe-divider):is(:hover, :focus-within) .qe-grip { opacity: 1; } }
+.qe-q-prompt { display: grid; gap: 10px; font-size: 17px; line-height: 1.5; }
+.qe-q-prompt > :first-child { margin-top: 0; } .qe-q-prompt > :last-child { margin-bottom: 0; }
+.qe-q-img { max-width: 100%; max-height: 220px; }
+.qe-q-choices { display: grid; gap: 8px; }
+.qe-q-choice { display: flex; align-items: center; gap: 10px; font-size: 16px; }
+.qe-q-choice > svg { flex: none; width: 18px; height: 18px; color: var(--good); stroke-width: 3; }
+.qe-q-choice.right { font-weight: 600; color: var(--good); }
+.qe-q-dot { flex: none; width: 14px; height: 14px; margin: 0 2px; border: 1.5px solid var(--field-line); border-radius: 50%; }
+.qe-q-dot.sq { border-radius: 3px; }
+.qe-row-sub { font-size: 15px; white-space: normal; }
+.qe-row-sub:not(.t-error):not(.qe-todo) { color: var(--good); font-weight: 600; } .qe-row-k { font-weight: 400; }
+.qe-gthumb { width: 120px; height: 120px; } .qe-gthumb .gr-view, .qe-gthumb .gr-svg { width: 118px; height: 118px; }
+
+/* a pool: one soft panel that says its rule as a sentence */
+.qe-group { gap: 0; margin: 8px 0; padding: 0; border: 0; border-radius: 12px; }
+.qe-group .qe-group { margin: 0 12px 12px; }
+.qe-group-list { gap: 0; }
+.qe-group-head { padding: 12px 12px 4px 16px; color: var(--ink); }
+.qe-group .qe-row-btn:hover { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+.qe-pool-box > .qe-new-group { display: none; }
+
+/* the open question */
+.qe-open { gap: 20px; margin: 12px -8px; padding: 20px 24px 16px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 0 0 2px var(--accent), 0 8px 28px rgba(0, 0, 0, 0.10); scroll-margin-top: 80px; }
+.qe-group .qe-open { margin: 8px; }
+.qe-open > .qe-stack > .qe-card + .qe-card { padding-top: 0; border-top: 0; }
+.qe-foot { display: flex; align-items: center; gap: 8px; padding-top: 12px; border-top: 1px solid var(--line); }
+.qe-open .field:has(#qe-prompt) > .qe-tools { order: 2; margin-left: -8px; }
+.qe-open .field:has(#qe-prompt) > .qe-pbox { order: 1; }
+.qe-open .field:has(#qe-prompt) > .qe-tools > :is(label, .qe-grow) { display: none; }
+.qe-open #qe-prompt, .qe-pview { font-size: 17px; line-height: 1.5; }
+.qe-open .qe-pview { min-height: 0; border-color: var(--line); }
+.qe-choices { gap: 2px; }
+.qe-choice-row .btn.qe-x { border-color: transparent; }
+.qe-choice-row .btn.qe-x:hover { border-color: var(--line); }
+@media (hover: hover) { .qe-choice-row .qe-grip, .qe-choice-row .btn.qe-x { opacity: 0; } .qe-choice-row:is(:hover, :focus-within) :is(.qe-grip, .btn.qe-x) { opacity: 1; } }
+.qe-choice-row > .qe-grip { margin-left: -12px; }
+.qe-cbox { flex: 1; min-width: 0; position: relative; }
+.qe-cbox > :is(textarea, .qe-vwrap) { width: 100%; }
+.qe-cbox:not(.editing) > :is(textarea, .qe-vwrap) { position: absolute; inset: 0; opacity: 0; pointer-events: none; }
+.qe-cbox.editing > .qe-cview { display: none; }
+.qe-cview { min-height: 40px; padding: 8px 10px; font-size: 16px; line-height: 24px; border-bottom: 1px solid var(--line); cursor: text; overflow-wrap: anywhere; }
+.qe-cview:hover { border-color: var(--ink-2); }
+.qe-cview code, .qe-q-choice code { font: 0.9em var(--mono); }
+.qe-choice.right .qe-cview { font-weight: 600; color: var(--good); border-color: var(--good); padding-right: 76px; }
+.qe-add-here { padding: 4px 0 12px; }
+.qe-group .qe-add-here { padding: 4px 8px 8px; }
+.qe-list > .qe-add { margin-top: 24px; }
+
+@media (max-width: 760px) {
+  .qe-bar { flex-wrap: nowrap; gap: 8px; min-height: 60px; padding-block: 10px; position: sticky; }
+  .qe-bar .qe-total { display: none; }
+  .qe-bar { justify-content: flex-end; } .qe-bar > .qe-back { margin-right: auto; } .qe-bar > .qe-grow { display: none; }
+  .qe > .qe-title { display: block; width: calc(100% - 32px); max-width: none; margin: 16px 16px 0; padding: 0 8px; font-size: 20px; border-color: var(--line); }
+  .btn.qe-word { width: 40px; padding: 0; justify-content: center; font-size: 0; gap: 0; }
+  .qe-body { grid-template-columns: minmax(0, 1fr); } .qe-body > .qe-list { grid-column: 1; padding-top: 8px; }
+  .qe-divider { margin-top: 32px; } .qe-divider > .qe-grip, .qe-row-btn .qe-grip { display: none; }
+  .t-app .qe-div-btn { padding-inline: 0; } .qe-row-btn { padding: 20px 0; }
+  .qe-group { margin-inline: -8px; } .qe-group .qe-row-btn { padding-inline: 16px; }
+  .qe-row + .qe-row::before { left: 32px; right: 0; }
+  .qe-row-n { width: 28px; }
+  .qe-open { margin-inline: -8px; padding: 16px; }
+  .qe-tools { flex-wrap: nowrap; overflow-x: auto; }
+}
+
+.qe-open .qe-pts .input { width: 64px; }
+.qe-open > .qe-stack > .qe-more { padding-top: 0 !important; border-top: 0 !important; }
+.qe-choices + .qe-line { margin-top: 4px; }
+.qe-group .qe-row + .qe-row::before { right: 16px; }
+@media (max-width: 760px) {
+  .qe-group-head { padding: 12px 12px 4px 16px; }
+  .qe-group-head > svg { display: none; }
+  .qe-pool-box > .qe-group-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .qe-pool-box > .qe-group-head > .qe-group-set { grid-column: 1; margin: 0; }
+  .qe-pool-box > .qe-group-head > :last-child { grid-column: 2; grid-row: 1; }
+  .qe-group .qe-row + .qe-row::before { left: 44px; }
+  .qe-tool { white-space: nowrap; }
+}
+@media (max-width: 760px) {
+  .qe-pool-box > .qe-group-head > :is(.qe-group-set, :last-child) { order: 0; }
+  .qe-pool-box > .qe-group-head > .qe-group-set:nth-of-type(1) { grid-row: 1; }
+  .qe-pool-box > .qe-group-head > .qe-grow { display: none; }
+  .qe-tool { flex: none; }
+  .qe-open .qe-head { flex-wrap: nowrap; gap: 8px; } .qe-open .qe-type { flex: 1; min-width: 0; } .qe-open .qe-type > svg { display: none; } .qe-open .qe-type select { field-sizing: content; width: 100%; min-width: 0; } .qe-open .qe-head > .qe-grow { display: none; }
+  .qe-body > .qe-list { padding-top: 16px; }
+  .qe-tiles { gap: 0; } .qe-tile { grid-template-columns: 24px minmax(0, 1fr); align-items: center; gap: 0 14px; min-height: 60px; padding: 8px 4px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; } .qe-tile svg { grid-row: 1 / 3; margin: 0; }
+}
+.qe-ins { position: absolute; left: 50%; bottom: -17px; z-index: 2; display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; margin-left: -17px; padding: 0; color: var(--accent); background: var(--bg); border: 1px solid var(--accent); border-radius: 50%; cursor: pointer; opacity: 0; }
+.qe-ins:hover { color: var(--accent-ink); background: var(--accent); }
+.qe-row:hover > .qe-ins, .qe-ins:focus-visible { opacity: 1; }
+.qe-ins:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (hover: none) { .qe-ins { display: none; } }
+.qe-q-choice { width: fit-content; max-width: 100%; }
+/* Add: one calm button, no dashes; a pool is made from the end of the page */
+.qe-add-split { border-style: solid; border-color: var(--line); border-radius: 8px; }
+.qe-add-split > .qe-add-more { border-left-style: solid; border-left-color: var(--line); }
+.qe-add-here .qe-pool-btn { display: none; }
+.qe-pick-title { flex: 1 1 400px; }
+.qe-pick > .btn { order: 1; } .qe-pick > .qe-group-set { order: 2; } .qe-pick > .qe-grow { display: none; }
+@media (max-width: 760px) { .qe-pick-title { flex-basis: 100%; } .qe-pick > .qe-group-set { order: 0; } .qe-ttable .qe-trow { min-width: 760px; } }
+
+/* ===== The open question, calmer: one outline at a time, one mark for a right answer, one row of buttons ===== */
+.qe-open { gap: 16px; margin: 12px -8px 24px; padding: 16px 24px; border-color: var(--line); box-shadow: 0 6px 24px rgba(0, 0, 0, 0.10); }
+.qe-open > .qe-stack { gap: 24px; }
+.qe-open > .qe-head { gap: 8px; }
+.qe-open > .qe-head > .qe-grip { position: absolute; margin-left: -22px; }
+.qe-open { position: relative; }
+@media (hover: hover) { .qe-open > .qe-head > .qe-grip { opacity: 0; } .qe-open:hover > .qe-head > .qe-grip { opacity: 1; } }
+.qe-open .qe-type select { field-sizing: content; border-color: transparent; background-color: transparent; font-weight: 500; }
+.qe-open .qe-type select:hover { border-color: var(--field-line); }
+.qe-open .field:has(#qe-prompt) { gap: 8px; }
+.qe-open .qe-tools .btn.t-menu-named { min-height: 34px; padding: 0 8px; font-size: 13px; font-weight: 400; color: var(--ink-2); border-color: transparent; background: none; }
+.qe-open .qe-tools .btn.t-menu-named:hover { color: var(--ink); background: var(--soft); }
+.qe-tools { position: relative; }
+.qe-vhide { position: absolute; left: 100px; opacity: 0; pointer-events: none; }
+.qe-correct-cap { font-size: 13px; color: var(--ink-2); }
+.qe-choices { gap: 4px; }
+.qe-choice-row { position: relative; }
+.qe-choice.right .qe-mark-text, .qe-choice-row .qe-mark-text { display: none !important; }
+.qe-choice-row > .qe-grip { position: absolute; left: -24px; margin: 0; }
+.qe-choice-row .qe-mark { padding-left: 0; margin-left: 0; }
+.qe-cview { border: 1px solid transparent; border-radius: 6px; padding: 7px 10px; }
+.qe-cview:hover { border-color: var(--field-line); }
+.qe-choice.right .qe-cview { font-weight: 400; color: var(--ink); border-color: transparent; padding-right: 10px; }
+.qe-choice.right .qe-cview:hover { border-color: var(--field-line); }
+.qe-choices + .qe-line > .btn { border-color: transparent; color: var(--accent); background: none; padding-inline: 8px; margin-left: -8px; }
+.qe-choices + .qe-line > .btn:hover { background: var(--soft); }
+.qe-open > .qe-foot { padding: 0; border: 0; }
+.qe-open:not(:has(.qe-more[open])) > .qe-foot { margin-top: -50px; pointer-events: none; } .qe-foot > * { pointer-events: auto; }
+.qe-open > .qe-stack > .qe-more > summary { min-height: 34px; }
+/* adding the next one: a quiet line under the card, not a bar */
+.qe-add-here .qe-add-line .qe-add-split { flex: 0 0 auto; width: max-content; margin-left: 8px; border-color: transparent; }
+.qe-add-here .qe-add-split > .qe-add-more { border-left-color: transparent; }
+.qe-add-here .qe-add-split:is(:hover, :focus-within) { border-color: var(--line); }
+@media (hover: none), (max-width: 760px) {
+  .qe-choice-row > .qe-grip { position: static; order: 3; min-width: 32px; }
+  .qe-choice-row > .btn.qe-x { order: 4; }
+  .qe-choice-row:not(:focus-within) > :is(.qe-grip, .btn.qe-x) { display: none; }
+}
+@media (max-width: 760px) { .qe-open { padding: 16px; } .qe-open > .qe-head > .qe-grip { display: none; } }
+.qe-open > .qe-foot { padding: 0 !important; min-height: 34px; }
+@media (hover: none), (max-width: 760px) { .qe-open > .qe-stack > .qe-more > summary, .qe-open > .qe-foot { min-height: 40px; } .qe-open:not(:has(.qe-more[open])) > .qe-foot { margin-top: -56px; } }
+.qe-open > .qe-foot { height: 34px; }
+@media (hover: none), (max-width: 760px) { .qe-open > .qe-foot { height: 40px; } }
+.qe-choice.right .qe-choice-text { padding-right: 10px; }
+.qe-choice.right .qe-choice-text:not(:focus) { border-color: var(--field-line); box-shadow: none; }
+.qe-choice.right .qe-choice-text:focus { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.qe-open > .qe-foot { margin-bottom: -16px; }

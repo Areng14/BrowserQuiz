@@ -100,3 +100,7 @@
   .quiz:not(.marked) .shared-split:has(> .gr-split)::before { left: calc((100% - 32px) / 3 + 15px); } /* 1:2 columns: the gap is a third in */
   .shared-split > .qview.gr-split { grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 32px; }
 }
+
+.gr-editor .gr-view { position: relative; }
+.gr-loose { position: absolute; top: 8px; left: 8px; margin: 0; padding: 2px 6px; font-size: 14px; color: var(--ink); background: var(--bg); pointer-events: none; }
+.gr-seg button:disabled { opacity: 0.5; cursor: default; }

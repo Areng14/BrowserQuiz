@@ -29,8 +29,9 @@ main { max-width: 920px; margin: 0 auto; padding: 28px 16px 64px; }
   .r-bar { display: none; }
   main { max-width: none; padding: 0; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .r-class { break-after: page; }
-  .r-student + .r-student { margin-top: 0; padding-top: 0; border-top: 0; break-before: page; }
+  /* a sheet per student, the first too: the class's part names other students */
+  :is(.r-class, .r-similar, .r-student) ~ .r-student { margin-top: 0; padding-top: 0; border-top: 0; break-before: page; }
+  .r-class ~ .r-similar { break-inside: avoid; }
   .r-q { break-inside: avoid; }
   .r-q.code { break-inside: auto; } /* long code would leave half-empty pages */
   .r-qhead, .r-label { break-after: avoid; }

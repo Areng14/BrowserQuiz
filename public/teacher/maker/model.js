@@ -175,6 +175,10 @@ function collect(quiz) {
   for (const q of quiz.questions) {
     const o = Object.assign({}, q);
     delete o._ui;
+    if (Array.isArray(o.vars)) { // empty rows at the end are left out
+      o.vars = o.vars.slice();
+      while (o.vars.length > 2 && Object.values(o.vars[o.vars.length - 1]).every((v) => !String(v == null ? '' : v).trim())) o.vars.pop();
+    }
     delete o.languagesAny;
     if (q.languagesAny) o.languages = 'any';
     if (q.type === 'text' || q.type === 'math' || q.type === 'graph') o.answer = q.answer.map((a) => a.trim()).filter(Boolean);

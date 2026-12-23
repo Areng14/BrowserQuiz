@@ -107,7 +107,7 @@ async function showGrade(runId, qid, opts) {
   const list = h('ul', { class: 't-gq-list', 'aria-label': 'Students', 'aria-describedby': 'gq-count' }, students.map((s) => {
     // the AI's grade waits for the teacher's Save before it counts
     const sg = !graded(s) && s.x.ai && s.x.ai.suggest;
-    const st = s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? BROKE[s.x.broken] || 'Not graded'
+    const st = drafts.has(draftKey(runId, q, s)) ? 'Not saved' : s.x.state === 'pending' ? 'Grading…' : s.x.state === 'failed' ? 'Grading failed' : sg ? `AI: ${sg.points} / ${s.x.max}` : !graded(s) ? BROKE[s.x.broken] || 'Not graded'
       : s.x.kept && KEPT[s.x.kept] ? KEPT[s.x.kept] : `${s.x.points} / ${s.x.max}${s.x.ai && !s.x.ai.changed ? ' (AI)' : ''}`;
     return h('li', {}, h('button', { class: 't-gq-who' + (s === cur ? ' on' : ''), type: 'button', 'aria-current': s === cur ? 'true' : null,
       onclick: () => showGrade(runId, q.id, { pick: s.attemptId }) }, h('span', { class: 't-gq-name', text: nameOf(s) }), h('span', { class: 't-gq-st' + (graded(s) ? ' ok' : !sg && s.x.broken ? ' warn' : ''), text: st })));
@@ -154,6 +154,9 @@ function livePoints(input, boxes, x) {
   paint();
 }
 const POINTS_TIP = "If this is empty, the score is the total of the ticked items plus any automatic score. A number entered here replaces it.";
+// Ticks, points and feedback not saved yet, by answer, so looking at someone else doesn't lose them
+const drafts = new Map();
+const draftKey = (runId, q, s) => `${runId}/${q.id}/${s.attemptId}`;
 // The rubric (with the AI's reasons, when it graded), the points, and feedback for the student. Save and
 // next: Enter in the points box, or Ctrl+Enter in the feedback. With nothing left after this one, just Save,
 // and solid only while this answer still needs it.
@@ -169,20 +172,29 @@ function gradeBox(runId, q, s, o) {
   });
   const pts = h('input', { class: 'input t-points', type: 'number', min: '0', max: String(x.max), step: '0.5', id: 'gq-points',
     value: x.overridePoints != null ? String(x.overridePoints) : sg && sg.override != null ? String(sg.override) : (!boxes.length && x.points != null && !x.review ? String(x.points) : '') });
+  const key = draftKey(runId, q, s);
+  const kept = drafts.get(key);
+  if (kept) { for (const b of boxes) b.cb.checked = !!kept.rubric[b.r.id]; pts.value = kept.pts; }
   livePoints(pts, boxes, x);
   const fb = h('textarea', { class: 'input t-gq-feedback', id: 'gq-feedback', rows: '3', maxlength: '2000', text: s.feedback || '' }); // what the server keeps
-  fb.value = s.feedback || '';
+  fb.value = kept ? kept.fb : s.feedback || '';
+  const need = h('span', { class: 't-small t-error', id: 'gq-need', role: 'alert' });
   const msg = h('span', { class: 't-small t-muted', role: 'status' });
   const save = h('button', { class: o.next || o.todo ? 'btn primary' : 'btn', type: 'button', text: o.next ? 'Save and next' : 'Save' });
   const send = async () => {
     if (save.disabled) return;
+    // nothing to go on: no rubric, and no score from the tests to keep
+    if (pts.value === '' && !boxes.length && !pts.placeholder) { need.textContent = 'Enter the points.'; pts.setAttribute('aria-invalid', 'true'); pts.setAttribute('aria-describedby', 'gq-need'); pts.focus(); return; }
     save.disabled = true; msg.textContent = '';
     const rubric = Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked]));
     try {
       await post(`/api/t/attempts/${encodeURIComponent(s.attemptId)}/grade`, { questionId: q.id, rubric, override: pts.value === '' ? null : Number(pts.value), feedback: fb.value });
+      drafts.delete(key);
       showGrade(runId, q.id, { after: s.attemptId });
     } catch (e) { if (e.message !== 'login') { msg.textContent = e.message; save.disabled = false; } }
   };
+  const note = () => { drafts.set(key, { rubric: Object.fromEntries(boxes.map((b) => [b.r.id, b.cb.checked])), pts: pts.value, fb: fb.value }); need.textContent = ''; pts.removeAttribute('aria-invalid'); };
+  for (const el of [pts, fb, ...boxes.map((b) => b.cb)]) el.addEventListener('input', note);
   save.addEventListener('click', send);
   pts.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); send(); } });
   fb.addEventListener('keydown', (e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
@@ -195,7 +207,7 @@ function gradeBox(runId, q, s, o) {
     // the AI's overall reason, when it graded without a rubric (with one, its reasons sit on each item)
     x.ai && !x.ai.items && x.ai.why ? h('p', { class: 't-ai' }, h('b', { text: 'AI: ' }), x.ai.why) : null,
     boxes.length ? h('div', { class: 't-rubric' }, h('p', { class: 't-small', text: 'Rubric' }), boxes.map((b) => b.el)) : null,
-    (() => { const row = h('div', { class: 't-gq-points' }, h('label', { for: pts.id, text: 'Points' }), pts, h('span', { class: 't-muted', text: `of ${x.max}` })); return boxes.length ? tip(row, pts, POINTS_TIP) : row; })(),
+    (() => { const row = h('div', { class: 't-gq-points' }, h('label', { for: pts.id, text: 'Points' }), pts, h('span', { class: 't-muted', text: `of ${x.max}` }), need); return boxes.length ? tip(row, pts, POINTS_TIP) : row; })(),
     h('div', { class: 't-gq-fb' }, h('label', { for: fb.id, text: 'Feedback' }), fb),
     h('div', { class: 't-row' }, save, msg));
 }

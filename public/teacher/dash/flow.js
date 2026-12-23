@@ -43,7 +43,7 @@ function track(f, where) {
   // Reopened after corrections (a make-up): Grade was done, and stays so, in amber
   const again = p === 0 && !!f.had;
   if (again) says[1] = gradeSays;
-  return h('ol', { class: 't-steps', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Scores'].map((label, i) => {
+  return h('ol', { class: 't-track', 'aria-label': 'Steps' }, ['Quiz', 'Grade', 'Scores'].map((label, i) => {
     const held = again && i === 1;
     const d = held || done[i];
     const c = i === cur && !d;

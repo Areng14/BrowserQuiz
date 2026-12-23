@@ -84,9 +84,25 @@ function screenQuiz() {
   document.addEventListener('keydown', quizKeys); // a listener added twice is still one
   S.saveState = 'saved';
   mount(wrap);
+  wrap.addEventListener('keydown', keepTab);
   renderQuestion();
+  if (!cfg.preview && !cfg.watch) main.focus({ preventScroll: true }); // so a screen reader starts at the question
   startTimer();
   startMarks();
+}
+
+// Tab goes round inside the quiz. Past the last button it would go to the browser's own bar, which the
+// monitor sees as leaving (blur).
+function keepTab(e) {
+  if (e.key !== 'Tab' || e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey) return;
+  const at = document.activeElement;
+  if (at && at.closest('.modal-backdrop')) return; // it holds Tab itself
+  const all = [...e.currentTarget.querySelectorAll('button, a[href], input, select, textarea, math-field, [tabindex="0"]')]
+    .filter((x) => !x.disabled && x.tabIndex >= 0 && x.getClientRects().length && !x.closest('[inert]') && !(x.type === 'radio' && !x.checked && x.form == null && document.querySelector(`input[name="${CSS.escape(x.name)}"]:checked`)));
+  if (!all.length) return;
+  const first = all[0], last = all[all.length - 1];
+  const past = e.shiftKey ? at === first || !all.some((x) => x.compareDocumentPosition(at) & Node.DOCUMENT_POSITION_FOLLOWING || x.contains(at)) : at === last;
+  if (past) { e.preventDefault(); (e.shiftKey ? last : first).focus(); }
 }
 
 // Locked parts (quiz.lockParts): each part ends with its own review, and going on from there finishes it

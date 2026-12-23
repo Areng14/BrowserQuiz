@@ -178,7 +178,8 @@
       try { result = { value: C.evaluate(last, state.mode), mode: state.mode }; error = ''; } catch (e) { result = null; error = (e && e.message) || 'Check the expression and its closing brackets.'; }
       show();
     }
-    function type(latex) { field.executeCommand(['insert', latex, { focus: true }]); }
+    // ) as if typed, so it steps past the bracket a function key already closed
+    function type(latex) { if (latex === ')') { field.focus(); field.executeCommand(['typedText', ')', { focus: true, simulateKeystroke: true }]); return; } field.executeCommand(['insert', latex, { focus: true }]); }
 
     field.addEventListener('input', edited);
     field.addEventListener('selection-change', readPrefix);

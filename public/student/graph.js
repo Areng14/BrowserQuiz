@@ -266,9 +266,11 @@
     const sideBtns = [0, 1, -1].map((v) => h('button', { type: 'button', 'aria-pressed': 'false', onclick: () => setSel({ side: v }) }, ''));
     const edge = h('div', { class: 'gr-seg', role: 'group', 'aria-label': 'Edge' }, edgeSolid, edgeDash);
     const shade = h('div', { class: 'gr-seg', role: 'group', 'aria-label': 'Shading' }, ...sideBtns);
-    const style = h('div', { class: 'gr-style', hidden: '' }, edge, shade);
+    const style = h('div', { class: 'gr-style' }, edge, shade);
     const bar = h('div', { class: 'gr-bar' }, h('div', { class: 'gr-tools', role: 'group', 'aria-label': 'Draw' }, ...addBtns), remove);
     const el = h('div', { class: 'gr-editor', style: `--gr-aspect: ${(F.W / F.H).toFixed(3)}` }, bar, o.shade ? style : null, h('div', { class: 'gr-view' }, root), list, said);
+    const loose = h('p', { class: 'gr-loose', text: 'Not placed yet. Click it, or drag its points.' });
+    root.parentNode.append(loose);
     root.setAttribute('aria-describedby', id + '-list');
 
     function plusIcon() { return window.BQIcons.svg('plus', 14, { class: 'gr-plus' }); } // /icons.js
@@ -293,6 +295,8 @@
       const placed = shapes.filter((d) => !d.fresh).map((d) => JSON.parse(JSON.stringify(d)));
       o.onChange(placed.length ? placed : undefined);
     }
+    // A click on a gray shape says it's meant to be there
+    function place(i) { if (shapes[i] && shapes[i].fresh) { delete shapes[i].fresh; changed(); } }
     function paint(focus) {
       layer.replaceChildren();
       handles.replaceChildren();
@@ -302,7 +306,7 @@
         if (s) {
           const g = shapeEl(F, s, picked ? 'picked' : null);
           if (d.fresh) g.classList.add('fresh');
-          g.addEventListener('pointerdown', (e) => { if (e.button === 0) { sel = i; paint(); e.stopPropagation(); } });
+          g.addEventListener('pointerdown', (e) => { if (e.button === 0) { sel = i; place(i); paint(); e.stopPropagation(); } });
           layer.append(g);
         }
         if (d.kind === 'exp') {
@@ -314,10 +318,14 @@
       });
       list.replaceChildren(...shapes.map((d, i) => h('li', { text: describe(d, i) })));
       remove.disabled = sel < 0;
+      loose.style.visibility = shapes.some((d) => d.fresh) ? '' : 'hidden';
       const cur = shapes[sel];
       if (o.shade) {
-        style.hidden = !cur || cur.kind === 'point';
-        if (cur && cur.kind !== 'point') {
+        // always there: a row that comes and goes moves the grid under the pointer
+        const off = !cur || cur.kind === 'point';
+        for (const b of [edgeSolid, edgeDash, ...sideBtns]) { b.disabled = off; if (off) b.setAttribute('aria-pressed', 'false'); }
+        if (off) ['No shading', 'Above', 'Below'].forEach((t, k) => { sideBtns[k].textContent = t; });
+        else {
           edgeSolid.setAttribute('aria-pressed', String(!cur.dash));
           edgeDash.setAttribute('aria-pressed', String(!!cur.dash));
           const s = S.fromHandles(cur);
@@ -347,6 +355,7 @@
         e.preventDefault();
         e.stopPropagation();
         sel = i;
+        place(i);
         drag = { i, j, id: e.pointerId };
         root.setPointerCapture(e.pointerId);
         paint(`${i}:${j}`);
@@ -369,6 +378,7 @@
         } else if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault();
           sel = i;
+          place(i);
           paint(`${i}:${j}`);
         }
       });

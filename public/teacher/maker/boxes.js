@@ -55,10 +55,11 @@ function poolBox(name, list) {
   // a pool of questions only: one number for their points. With groups, each row says its own.
   const pts = mixed ? null : numBox(members[0] ? members[0].points : 1, 'Points for each question in the pool', { min: '0.5', step: '0.5' }, (v) => { for (const x of members) x.points = Number(v); });
   const off = offPick(name);
-  const head = h('div', { class: 'qe-group-head' }, kindLabel('pool'), nameBox('pool', name, 'Pool name'), h('span', { class: 'qe-grow' }),
-    h('label', { class: 'qe-group-set' }, 'Each student gets', count, allGroups && mixed ? `of ${plural(units, 'group')}` : `of ${units}`),
+  const head = h('div', { class: 'qe-group-head' }, icon(ICONS.pool, 18),
+    h('label', { class: 'qe-group-set' }, 'Each student gets', count, allGroups && mixed ? `of these ${plural(units, 'group')}` : `of these ${units}`),
     pts ? h('label', { class: 'qe-group-set' }, pts, 'pt each') : null,
-    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'Break up pool', onclick: () => breakUp(name) }]));
+    h('span', { class: 'qe-grow' }),
+    moreMenu(`More for pool ${name}`, `qe-pool-${name}`, [{ text: 'New group', onclick: () => newEmptyGroup(name) }, { text: 'Break up pool', onclick: () => breakUp(name) }]));
   return h('li', { class: `qe-group qe-pool-box${mixed ? ' qe-cases' : ''}`, 'data-pool': name, 'data-drop': 'pool', 'aria-label': `Pool ${name}` },
     head, off ? h('p', { class: 'qe-group-warn', text: off }) : null, list);
 }

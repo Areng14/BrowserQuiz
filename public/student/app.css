@@ -703,3 +703,14 @@ h1[tabindex="-1"]:focus { outline: none; }
 
 /* a quiz in progress can't be printed or saved as a PDF */
 @media print { html.bq-noprint body { display: none !important; } }
+
+/* How to leave a box where Tab indents, shown while it's in use */
+.tab-hint { font-size: 13px; color: var(--ink-2); }
+.long-answer:not(:focus) + .tab-hint { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.results { grid-auto-rows: max-content; }
+/* Windows high contrast drops background colors, so what's picked needs the system's own marks */
+@media (forced-colors: active) {
+  :is(.bq-app, .t-app) input:is([type="radio"], [type="checkbox"]) { appearance: auto; -webkit-appearance: auto; }
+  :is(.bq-app, .t-app) input:is([type="radio"], [type="checkbox"])::before { display: none; }
+  .bq-app :is([aria-pressed="true"], [aria-current="true"], [aria-current="step"]) { outline: 3px solid Highlight; outline-offset: -3px; }
+}

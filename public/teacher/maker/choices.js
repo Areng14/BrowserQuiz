@@ -2,10 +2,11 @@
 
 import { ICONS, h, icon, tip } from '../dash/core.js';
 import { ed } from './state.js';
-import { IMAGE_MIME, extOf, insert, sortable } from './editing.js';
+import { IMAGE_MIME, extOf, grow, insert, sortable } from './editing.js';
 import { VAR_TYPES, area, check, field, imageMissing, input, touch, xBtn } from './core.js';
 import { withValues } from './values.js';
 import { renderPane } from './pane.js';
+import { renderOutline, select } from './outline.js';
 
 // ---------- choices ----------
 // Marks travel with their choices when rows are added, removed or moved.
@@ -20,6 +21,24 @@ function editChoices(q, fn) {
   renderPane();
 }
 const focusChoice = (k) => { const el = ed.pane.querySelectorAll('.qe-choice textarea.input')[k]; if (el) { el.focus(); el.setSelectionRange(el.value.length, el.value.length); } };
+
+// A choice as students read it, until you click in to edit it (like the prompt)
+function reads(ta, el) {
+  const view = h('div', { class: 'qe-cview', 'aria-hidden': 'true' });
+  const box = h('div', { class: 'qe-cbox' }, view, el);
+  const paint = () => {
+    const editing = document.activeElement === ta || !ta.value.trim();
+    box.classList.toggle('editing', editing);
+    if (editing) requestAnimationFrame(() => grow(ta));
+    const m = window.BQ && window.BQ.md;
+    if (!editing) view.replaceChildren(m ? (/```|\n/.test(ta.value) ? m.render : m.renderInline)(ta.value, { lang: ed.quiz.language, assetUrl: assetSrc }) : ta.value);
+  };
+  ta.addEventListener('focus', paint);
+  ta.addEventListener('blur', () => setTimeout(paint));
+  view.addEventListener('mousedown', (e) => { e.preventDefault(); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); });
+  paint();
+  return box;
+}
 
 function choicesEditor(q) {
   const multi = q.type === 'multi';
@@ -82,22 +101,23 @@ function choicesEditor(q) {
       const g = ed.pane.querySelectorAll('.qe-choice .qe-grip')[to];
       if (g) g.focus();
     });
-    return h('div', { class: 'qe-choice qe-choice-row' }, grip, h('label', { class: 'qe-mark', title: 'Correct' }, mark, h('span', { class: 'qe-mark-text', text: 'Correct' })), VAR_TYPES.has(q.type) ? withValues(text, q) : text,
-      xBtn('Remove choice', () => editChoices(q, (r) => r.splice(k, 1)), q.choices.length <= 2));
+    return h('div', { class: 'qe-choice qe-choice-row' }, grip, h('label', { class: 'qe-mark', title: 'Correct' }, mark, h('span', { class: 'qe-mark-text', text: 'Correct' })), reads(text, VAR_TYPES.has(q.type) ? withValues(text, q) : text),
+      xBtn('Remove choice', () => {
+        const old = JSON.parse(JSON.stringify({ choices: q.choices, answer: q.answer }));
+        ed.removed = { text: `Removed choice ${k + 1}.`, undo: () => { Object.assign(q, old); touch(q); select(ed.quiz.questions.indexOf(q)); } };
+        editChoices(q, (r) => r.splice(k, 1));
+        renderOutline();
+      }, q.choices.length <= 2));
   });
-  // The right answer stands out: its row is marked, and says so
   const paint = () => rows.forEach((row, k) => row.classList.toggle('right', multi ? q.answer.includes(k) : q.answer === k));
   paint();
   sortable(rows, (from, to) => editChoices(q, (r) => r.splice(to, 0, r.splice(from, 1)[0])), (row) => row.firstChild);
   const add = h('button', { class: 'btn small t-ib', type: 'button', disabled: full, onclick: () => { editChoices(q, (r) => r.push({ text: '', on: false })); focusChoice(q.choices.length - 1); } }, icon(ICONS.plus, 16), 'Add choice');
-  const label = h('h2', { class: 'qe-card-title', id: `qe-choices-${q._ui ? q._ui.id || 'q' : 'q'}`, text: 'Choices' });
+  const label = h('h2', { class: 'qe-card-title qe-sr', id: `qe-choices-${q._ui ? q._ui.id || 'q' : 'q'}`, text: 'Choices' });
   return h('div', { class: 'qe-stack qe-tight' }, label,
+    h('div', { class: 'qe-correct-cap', 'aria-hidden': 'true', text: 'Correct' }),
     h('div', { class: 'qe-choices', role: 'group', 'aria-labelledby': label.id }, rows),
-    h('div', { class: 'qe-line' }, add, check(q, q.shuffleChoices === false, 'Keep choices in this order', (v) => { if (v) q.shuffleChoices = false; else delete q.shuffleChoices; }),
-      q.type === 'multi' ? (() => {
-        const pc = check(q, !!q.partialCredit, 'Partial credit', (v) => { if (v) q.partialCredit = true; else delete q.partialCredit; });
-        return tip(pc, pc.querySelector('input'), "Each correct choice a student picks earns its share of the points, and each wrong choice takes a share away.");
-      })() : null));
+    h('div', { class: 'qe-line' }, add));
 }
 
 // ---------- images ----------

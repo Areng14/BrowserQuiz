@@ -51,6 +51,9 @@ async function save() {
     setStatus(`Not saved. Fix pool ${unfair.pool}`, true);
     return null;
   }
+  // shared material written but not used by a question: saving would leave it out
+  const loose = (ed.quiz.shared || []).findIndex((m) => ((m.text || '').trim() || m.image) && !ed.quiz.questions.some((q) => [].concat(q.shared || []).includes(m.id)));
+  if (loose >= 0) { setStatus(`Not saved. Shared material ${loose + 1} has no questions yet`, true); return null; }
   const left = ed.problems.filter((p) => p.length).length;
   if (left) {
     ed.tried = true;

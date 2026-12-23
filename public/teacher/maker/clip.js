@@ -203,7 +203,8 @@ function clipKey(e) {
   if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || typing(e.target) || !ready()) return false;
   const k = e.key.toLowerCase();
   if (k === 'd' && ed.multi) { duplicateSelected(); return true; }
-  if (k === 'z' && ed.removed) { const r = ed.removed; ed.removed = null; r.undo(); return true; }
+  if (k === 'z' && !ed.removed) return true; // nothing of ours to undo: the browser would undo typing in some other box
+  if (k === 'z') { const r = ed.removed; ed.removed = null; r.undo(); return true; }
   return false;
 }
 

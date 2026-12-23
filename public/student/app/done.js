@@ -10,6 +10,7 @@ import { screenQuiz } from './quiz.js';
 import { loadScratch } from './scratch.js';
 import { loadMarks } from './marks.js';
 import { scoreFrame, scorePanel } from './scores.js';
+import { screenContinue } from './overlays.js';
 
 function confetti() {
   const layer = h('div', { class: 'confetti-layer', 'aria-hidden': 'true' });
@@ -75,6 +76,20 @@ const DONE = {
   mine: ['Quiz ended', 'Your teacher ended your quiz. Your answers were turned in.'],
   already: ['Already submitted', null],
 };
+// The teacher ended it, then let them back in: this screen turns into Continue quiz by itself
+function watchReturn(screen, kind) {
+  if (!['ended', 'mine', 'time'].includes(kind) || cfg.preview || cfg.watch || cfg.demo || !api.resume) return;
+  const t = setInterval(async () => {
+    if (!screen.isConnected) { clearInterval(t); return; }
+    const r = await api.resume().catch(() => null);
+    if (!r || r.status !== 'active' || !screen.isConnected) return;
+    clearInterval(t);
+    resetState();
+    S.run = r.run;
+    S.me = { name: r.name };
+    screenContinue(!!r.paused);
+  }, 10000);
+}
 function screenDone(kind) {
   S.el = null;
   const quitSeb = !!(S.run && S.run.sebQuit && !cfg.preview); // in Safe Exam Browser: a button to quit it
@@ -128,6 +143,7 @@ function screenDone(kind) {
   }
   if (kind !== 'already') screen.prepend(confetti());
   mount(screen);
+  watchReturn(screen, kind);
 }
 
 // Teacher preview: straight into the quiz. No sign-in, monitor, fullscreen or timer; nothing is saved.

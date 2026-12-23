@@ -21,9 +21,9 @@ function basicView(q) {
     list.addEventListener('click', (e) => {
       const sel = window.getSelection();
       const label = e.target.closest && e.target.closest('label.choice');
-      if (!label || !sel || sel.isCollapsed || !label.contains(sel.anchorNode)) return;
+      if (!label || !sel || sel.isCollapsed) return;
       const now = sel.toString();
-      if (now !== before && now.trim().length > 1) e.preventDefault();
+      if (label.contains(sel.anchorNode) && now !== before && now.trim().length > 1) e.preventDefault();
       else sel.removeAllRanges();
     }, true);
     const picked = (i) => (multi ? Array.isArray(S.answers[q.id]) && S.answers[q.id].includes(i) : S.answers[q.id] === i);
@@ -35,9 +35,9 @@ function basicView(q) {
       });
       // Crossing out: picking a crossed-out choice brings it back, and crossing out the picked one unpicks it.
       const x = h('button', { class: 'choice-x', type: 'button' });
-      const outNote = h('span', { class: 'sr-only', id: `${id}-out`, text: 'crossed out' });
+      const outNote = h('span', { class: 'sr-only', id: `${id}-out`, hidden: true, text: 'crossed out' });
       const row = h('div', { class: 'choice-row' },
-        h('label', { class: 'choice', for: id }, input, kept(`choice:${q.id}:${i}`, () => choiceText(c)), outNote), x);
+        h('label', { class: 'choice', for: id }, input, kept(`choice:${q.id}:${i}`, () => choiceText(c))), x, outNote);
       input.addEventListener('change', () => {
         if (input.checked && isCrossed(q, i)) setCrossed(q, i, false);
         if (!multi) setAnswer(q.id, i);
@@ -142,7 +142,7 @@ function growArea(attrs, value, onChange, codeLike) {
     });
     tabOut(ta);
     const hintId = `${ta.id || 'ta'}-tab-hint`;
-    const note = h('span', { class: 'sr-only', id: hintId, text: `Tab indents. ${leaveHint()}.` });
+    const note = h('span', { class: 'tab-hint', id: hintId, text: `${leaveHint()}.` });
     ta.setAttribute('aria-describedby', hintId);
     requestAnimationFrame(() => { if (ta.isConnected && !note.isConnected) ta.after(note); });
   }

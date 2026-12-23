@@ -47,6 +47,7 @@ function mathView(q) {
     mf.setAttribute('aria-labelledby', id + '-label');
     mf.setAttribute('aria-describedby', id + '-note');
     box.replaceChildren(mf);
+    mf.inlineShortcuts = Object.assign({}, mf.inlineShortcuts, { log: '\\log' }); // log(8) is a plain log, like ln and sin
     if (saved) mf.setValue(saved, { silenceNotifications: true });
     let last = saved;
     mf.addEventListener('input', () => {

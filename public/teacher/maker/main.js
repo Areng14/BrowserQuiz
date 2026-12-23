@@ -73,14 +73,14 @@ async function showQuizEditor(id, preset) {
   ed.undoRow = h('span', { class: 't-small qe-undo' });
   ed.pane = h('main', { class: 'qe-list tk-scope' });
   ed.wantSettings = false; // Settings asked for, on a quiz with no questions yet
-  ed.settingsBtn = iconButton(h('button', { class: 'btn', type: 'button', 'aria-expanded': 'false', onclick: () => {
+  ed.settingsBtn = labeled(h('button', { class: 'btn qe-word', type: 'button', 'aria-expanded': 'false', onclick: () => {
     if (settingsOpen()) { closeOpen(); return; }
     ed.wantSettings = true;
     select(-1);
-  } }), 'sliders', 'Quiz settings'); // "Settings" alone is the teacher's own (dash/settings.js)
+  } }), 'sliders', 'Settings'); // "Settings" alone is the teacher's own (dash/settings.js)
   ed.queued = false;
   ed.saveBtn = labeled(h('button', { class: 'btn primary', type: 'button', title: `${MOD}S`, onclick: () => save() }), 'check', 'Save');
-  ed.previewBtn = iconButton(h('button', { class: 'btn', type: 'button' }), 'eye', 'Preview');
+  ed.previewBtn = labeled(h('button', { class: 'btn qe-word', type: 'button' }), 'eye', 'Preview');
   ed.previewBtn.addEventListener('click', async () => {
     const w = window.open('about:blank', '_blank'); // open now: after the save, a popup blocker would stop it
     const saved = ed.dirty || !ed.currentId ? await save() : ed.currentId;
@@ -95,14 +95,23 @@ async function showQuizEditor(id, preset) {
   ed.addWrap = addControl();
   ed.keysEl = h('details', { class: 'qe-keys t-small' }, h('summary', { text: 'Shortcuts' }),
     h('dl', {}, ed.keys.map(([k, what]) => [h('dt', { text: k }), h('dd', { text: what })])));
-  ed.bar = h('div', { class: 'qe-bar' }, ed.title, ed.total, h('span', { class: 'qe-grow' }), ed.undoRow, ed.status, ed.settingsBtn, ed.previewBtn, ed.saveBtn);
-  ed.root = h('div', { class: 'qe' }, ed.bar, ed.globalMsg, ed.pane);
+  ed.bar = h('header', { class: 'qe-bar' }, h('button', { class: 'btn qe-back', type: 'button', 'aria-label': 'Back to Quizzes', title: 'Quizzes', onclick: leave }, icon(ICONS.back, 18)), ed.title, ed.total, h('span', { class: 'qe-grow' }), ed.undoRow, ed.status, ed.settingsBtn, ed.previewBtn, ed.saveBtn);
+  ed.nav = h('nav', { class: 'qe-nav', 'aria-label': 'Questions in this quiz' });
+  ed.root = h('div', { class: 'qe' }, ed.bar, ed.globalMsg, h('div', { class: 'qe-body' }, ed.nav, ed.pane));
   document.addEventListener('keydown', onKey);
   document.addEventListener('click', clickAway);
+  // a click on the empty page closes what's open, like Done
+  ed.root.addEventListener('pointerdown', (e) => { ed.blank = !ed.closed && e.target.matches('.qe, .qe-body, .qe-list, .qe-outline, .qe-divider, .qe-nav'); });
+  ed.root.addEventListener('click', (e) => { if (ed.blank && !ed.closed && !settingsOpen() && e.target.matches('.qe, .qe-body, .qe-list, .qe-outline, .qe-divider, .qe-nav')) closeOpen(); });
   clipKeys();
   window.addEventListener('beforeunload', onUnload);
 
-  mount(bar(h('button', { class: 't-link t-back', type: 'button', onclick: leave }, icon(ICONS.back, 16), 'Quizzes')), ed.root);
+  // on a phone the title gets its own line, above the questions
+  const slim = matchMedia('(max-width: 760px)');
+  const placeTitle = () => (slim.matches ? ed.root.insertBefore(ed.title, ed.globalMsg) : ed.bar.insertBefore(ed.title, ed.total));
+  slim.addEventListener('change', placeTitle);
+  placeTitle();
+  mount(ed.root);
   // The browser's Back button asks too.
   guard(leaveOk);
   renderPane();

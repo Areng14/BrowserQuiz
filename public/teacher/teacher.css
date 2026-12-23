@@ -483,23 +483,23 @@ a.t-link:not(:hover) { text-decoration: none; } /* a link looks like the buttons
 .t-joinline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .t-joinline > p { margin: 0; }
 /* An exam's steps (dash/flow.js): a bar on top of each, green done, accent for the one that's next */
-.t-steps { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-.t-steps li { position: relative; display: grid; align-content: start; gap: 4px; padding-top: 14px; min-width: 0; }
-.t-steps li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
-.t-steps li.done::before { background: var(--good); }
-.t-steps li.cur::before { background: var(--accent); }
-.t-steps li.held::before { background: var(--warn); } /* done, then the quiz reopened (a make-up) */
+.t-track { list-style: none; margin: 4px 0 12px; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.t-track li { position: relative; display: grid; align-content: start; gap: 4px; padding-top: 14px; min-width: 0; }
+.t-track li::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 4px; border-radius: 2px; background: var(--line); }
+.t-track li.done::before { background: var(--good); }
+.t-track li.cur::before { background: var(--accent); }
+.t-track li.held::before { background: var(--warn); } /* done, then the quiz reopened (a make-up) */
 .t-step-l { display: flex; align-items: center; gap: 8px; font-weight: 600; line-height: 20px; color: var(--ink-2); }
-.t-steps li:is(.done, .cur, .held) .t-step-l { color: var(--ink); }
+.t-track li:is(.done, .cur, .held) .t-step-l { color: var(--ink); }
 .t-step-s { padding-left: 28px; font-size: 13px; line-height: 18px; color: var(--ink-2); overflow-wrap: anywhere; } /* an address breaks instead of being cut off on a phone */
 .t-step-s:empty { display: none; }
 .t-table .t-total { font-weight: 600; }
 .t-step-s.todo { color: var(--accent); font-weight: 600; }
 .t-step-dot { flex: none; width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid var(--line); border-radius: 50%; font-size: 11px; font-weight: 700; color: var(--ink-2); }
-.t-steps li.done .t-step-dot { background: var(--good); border-color: var(--good); color: var(--bg); }
-.t-steps li.held .t-step-dot { background: var(--warn); border-color: var(--warn); color: var(--bg); }
-.t-steps li.cur .t-step-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
-@media (forced-colors: active) { .t-steps li::before { background: GrayText; } .t-steps li:is(.done, .cur, .held)::before { background: Highlight; } }
+.t-track li.done .t-step-dot { background: var(--good); border-color: var(--good); color: var(--bg); }
+.t-track li.held .t-step-dot { background: var(--warn); border-color: var(--warn); color: var(--bg); }
+.t-track li.cur .t-step-dot { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+@media (forced-colors: active) { .t-track li::before { background: GrayText; } .t-track li:is(.done, .cur, .held)::before { background: Highlight; } }
 .t-code > div { min-width: 0; } .t-code h1 { overflow-wrap: anywhere; } /* a title with no spaces wraps */
 .t-joincode { font: 600 44px var(--mono); letter-spacing: 0.15em; }
 button.t-joincode { margin: 0 -6px; padding: 0 6px; color: inherit; background: none; border: 0; border-radius: 8px; cursor: zoom-in; }

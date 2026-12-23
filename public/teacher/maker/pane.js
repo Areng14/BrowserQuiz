@@ -1,6 +1,6 @@
 // The open question, shared material, Settings and section dividers.
 
-import { ICONS, h, icon, plural, post, tip } from '../dash/core.js';
+import { ICONS, h, icon, iconButton, plural, post, tip } from '../dash/core.js';
 import { moreMenu } from '../dash/cells.js';
 import { ed } from './state.js';
 import { LANGS, TYPES } from './formats.js';
@@ -32,22 +32,26 @@ function questionPane(q, i) {
   const type = h('select', { class: 'input qe-narrow', 'aria-label': 'Type' }, Object.entries(TYPES).map(([v, t]) => h('option', { value: v, text: t, selected: q.type === v })));
   type.addEventListener('change', () => {
     const to = type.value;
+    const old = JSON.parse(JSON.stringify(q));
     if ((q.type === 'single' || q.type === 'multi') && (to === 'single' || to === 'multi')) { // choices stay
       q.answer = to === 'multi' ? (q.answer == null ? [] : [q.answer]) : q.answer.length === 1 ? q.answer[0] : null;
       q.type = to;
     } else ed.quiz.questions[i] = blank(to, Object.assign({}, q, { language: to === 'essay' || q.type === 'essay' ? null : q.language }));
+    ed.removed = { text: `Changed question ${i + 1} to ${TYPES[to].toLowerCase()}.`, undo: () => { ed.quiz.questions[i] = old; touch(old); select(i); } };
     touch(ed.quiz.questions[i]);
     renderPane();
+    renderOutline();
   });
   const head = h('div', { class: 'qe-head' },
     h('span', { class: 'qe-grip', title: 'Drag to move', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
     h('h2', { class: 'qe-n' }, h('span', { class: 'qe-sr', text: 'Question ' }), String(i + 1)),
-    h('span', { class: 'qe-type' }, icon(ICONS[q.type], 18), type),
-    h('label', { class: 'qe-pts' }, 'Points', input(q, q.points, (v) => { q.points = Number(v); if (q.pool && !q.group && !hasGroups(q.pool)) for (const x of ed.quiz.questions) if (x.pool === q.pool) x.points = q.points; }, { type: 'number', min: '0.5', step: '0.5', class: 'input t-points' })),
+    h('span', { class: 'qe-type' }, type),
     h('span', { class: 'qe-grow' }),
-    // Duplicate in view; moving (also by dragging in the list, or Alt+Shift+arrows) and Delete under ⋯
-    h('button', { class: 'btn small qe-act', type: 'button', onclick: () => duplicate(i) }, icon(ICONS.copy, 15), 'Duplicate'),
+    h('label', { class: 'qe-pts' }, 'Points', input(q, q.points, (v) => { q.points = Number(v); if (q.pool && !q.group && !hasGroups(q.pool)) for (const x of ed.quiz.questions) if (x.pool === q.pool) x.points = q.points; }, { type: 'number', min: '0.5', step: '0.5', class: 'input t-points' })),
+    );
+  const foot = h('div', { class: 'qe-foot' }, h('span', { class: 'qe-grow' }),
     moreMenu(`More for question ${i + 1}`, 'qe-more-q', [
+      { text: 'Duplicate', onclick: () => duplicate(i) },
       i > 0 ? { text: 'Move up', onclick: () => moveQuestion(i, i - 1) } : null,
       i < n - 1 ? { text: 'Move down', onclick: () => moveQuestion(i, i + 1) } : null,
       ...menuItems(q, () => select(ed.quiz.questions.indexOf(q))),
@@ -134,8 +138,11 @@ function questionPane(q, i) {
   const secAbove = [...(ed.quiz.sections || [])].filter((d) => d.at <= i).sort((a, b) => b.at - a.at)[0];
   const inherited = (secAbove && secAbove.calculator) || ed.quiz.calculator || 'none';
   const calcField = field('Calculator', calcOverrideSelect(q, `Same as the ${secAbove && secAbove.calculator ? 'section' : 'quiz'} (${CALC_NAMES[inherited]})`));
-  const more = h('details', { class: 'qe-more' }, h('summary', { text: 'More options' }),
-    h('div', { class: 'qe-stack' }, explanation, name, calcField, VAR_TYPES.has(q.type) ? valuesEditor(q, touch, (t) => window.BQ.md.render(t, { lang: ed.quiz.language, assetUrl: assetSrc })) : null));
+  const more = h('details', { class: 'qe-more', open: ed.tried && (ed.problems[i] || []).some((t) => t.startsWith('Random values')) }, h('summary', { text: 'More options' }),
+    h('div', { class: 'qe-stack' }, q.type === 'multi' ? (() => {
+      const pc = check(q, !!q.partialCredit, 'Partial credit', (v) => { if (v) q.partialCredit = true; else delete q.partialCredit; });
+      return tip(pc, pc.querySelector('input'), 'Each correct choice a student picks earns its share of the points, and each wrong choice takes a share away.');
+    })() : null, q.type === 'single' || q.type === 'multi' ? check(q, q.shuffleChoices === false, 'Keep choices in this order', (v) => { if (v) q.shuffleChoices = false; else delete q.shuffleChoices; }) : null, explanation, name, calcField, VAR_TYPES.has(q.type) ? valuesEditor(q, touch, (t) => window.BQ.md.render(t, { lang: ed.quiz.language, assetUrl: assetSrc })) : null));
   const code = q.type === 'code' ? solutionEditor(q) : q.type === 'fill' && q._ui.run ? fillTestsEditor(q, fillParts.compile) : null;
   if (code && code.sync) fillHooks.changed = code.sync;
   const main = h('div', { class: 'qe-stack' },
@@ -150,7 +157,7 @@ function questionPane(q, i) {
     probs.hidden = !list.length;
     if (code) code.tick();
   };
-  return [head, probs, main];
+  return [head, probs, main, foot];
 }
 
 // The student app's built-in directions for each part (student/app/state.js PARTS), shown as placeholders.
@@ -375,6 +382,7 @@ function renderPane() {
     const el = i === openQ ? h('li', { class: 'qe-open', 'data-q': String(i) }, questionPane(q, i)) : rowOf(i);
     rows.push(el);
     into().push(el);
+    if (i === openQ) into().push(h('li', { class: 'qe-add-here' }, ed.addWrap)); // the next question goes right under this one
   });
   for (const id of emptyMaterials()) kids.push(emptyMaterialBox(id)); // new shared material, at the end
   for (const name of emptyPools()) { const box = emptyPoolBox(name); kids.push(box); lastBox.set(name, box); } // new pools, at the end
@@ -393,7 +401,7 @@ function renderPane() {
   const ai = ed.aiOpen ? h('section', { class: 'qe-open qe-open-ai', 'aria-label': 'Question from an AI' }, aiCard(closeOpen)) : null;
   // Settings in a dialog over the list; a quiz with no questions yet shows the kinds to start with
   const start = !qs.length && !ai ? h('section', { class: 'qe-start' }, startPane()) : null;
-  ed.pane.replaceChildren(...[start, ed.outline, ai, picking() ? pickBar() : qs.length && !ai ? ed.addWrap : null, picking() ? null : ed.keysEl, selectBar()].filter(Boolean));
+  ed.pane.replaceChildren(...[start, ed.outline, ai, picking() ? pickBar() : qs.length && !ai && openQ < 0 ? ed.addWrap : null, picking() ? null : ed.keysEl, selectBar()].filter(Boolean));
   settingsDialog(settingsOpen() ? settingsPane() : null);
   ed.pane.querySelectorAll('textarea.qe-area').forEach(grow);
   if (ed.paneTick) ed.paneTick();

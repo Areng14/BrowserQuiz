@@ -1,5 +1,6 @@
 // The prompt (shown as students read it until you click in to edit it), and rubrics.
 
+import { moreMenu } from '../dash/cells.js';
 import { ICONS, h, icon } from '../dash/core.js';
 import { ed } from './state.js';
 import { LANGS } from './formats.js';
@@ -18,7 +19,7 @@ addEventListener('pointerdown', () => { pressing = true; }, true);
 addEventListener('pointerup', () => { pressing = false; }, true);
 addEventListener('pointercancel', () => { pressing = false; }, true);
 function promptEditor(q) {
-  const ta = area(q, q.prompt, (v) => { q.prompt = v; }, { id: 'qe-prompt', rows: 4, spellcheck: 'true' });
+  const ta = area(q, q.prompt, (v) => { q.prompt = v; }, { id: 'qe-prompt', rows: 1, spellcheck: 'true' });
   const file = h('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml' });
   file.addEventListener('change', () => { addImage(q, file.files[0]); file.value = ''; }); // the same file can be picked again (after "too big")
   const fence = () => { const s = ta.value.slice(0, ta.selectionStart); wrap(ta, `${s && !s.endsWith('\n') ? '\n' : ''}\`\`\`${ed.quiz.language === 'none' ? '' : ed.quiz.language}\n`, '\n```\n'); };
@@ -59,6 +60,19 @@ function promptEditor(q) {
   ta.addEventListener('drop', (e) => takeImage(e.dataTransfer && e.dataTransfer.files, e));
   const moreFile = h('input', { type: 'file', hidden: true, accept: 'image/png,image/jpeg,image/gif,image/webp,image/svg+xml' });
   moreFile.addEventListener('change', () => { addInlineImage(ta, moreFile.files[0]); moreFile.value = ''; });
+  // the everyday three stay out, the rest sit in one menu
+  const valueBtn = values ? valueButton(q, ta) : null;
+  if (valueBtn) { valueBtn.tabIndex = -1; valueBtn.classList.add('qe-vhide'); valueBtn.setAttribute('aria-hidden', 'true'); }
+  const insertMenu = moreMenu('Insert', 'qe-insert', [
+    { text: 'Code block', onclick: fence },
+    { text: 'Math', onclick: () => wrap(ta, '$', '$') },
+    { text: 'Table', onclick: () => {
+      const s = ta.value.slice(0, ta.selectionStart);
+      insert(ta, `${s && !s.endsWith('\n') ? '\n\n' : s && !s.endsWith('\n\n') ? '\n' : ''}| Column | Column |\n| --- | --- |\n|  |  |\n`);
+    } },
+    { text: 'Image', onclick: () => (q.image ? moreFile : file).click() },
+    values ? { text: 'Random value', onclick: () => valueBtn.click() } : null,
+  ], null, { text: 'Insert' });
   return [h('div', { class: 'field' },
     h('div', { class: 'qe-tools' },
       h('label', { class: 'field-label', for: 'qe-prompt', text: 'Prompt' }),
@@ -66,14 +80,7 @@ function promptEditor(q) {
       tool('B', `Bold (${MOD}B)`, () => wrap(ta, '**', '**'), 'b'),
       tool('I', `Italic (${MOD}I)`, () => wrap(ta, '*', '*'), 'i'),
       tool('Code', `Inline code (${MOD}E)`, () => wrap(ta, '`', '`')),
-      tool('Code block', 'A block of code on its own lines', fence),
-      tool('Math', 'LaTeX math: $x^2$ in a line, $$...$$ on its own lines', () => wrap(ta, '$', '$')),
-      tool('Table', 'A table: | cells | split | by bars |, with a --- line under the header', () => {
-        const s = ta.value.slice(0, ta.selectionStart);
-        insert(ta, `${s && !s.endsWith('\n') ? '\n\n' : s && !s.endsWith('\n\n') ? '\n' : ''}| Column | Column |\n| --- | --- |\n|  |  |\n`);
-      }),
-      values ? valueButton(q, ta) : null,
-      tool('Image', q.image ? 'Add another image where the cursor is. You can also paste or drop one' : 'Add an image. You can also paste or drop one into the prompt', () => (q.image ? moreFile : file).click())),
+      insertMenu, valueBtn),
     box, file, moreFile), imageEditor(q, file)];
 }
 

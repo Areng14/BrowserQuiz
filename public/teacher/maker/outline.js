@@ -9,7 +9,11 @@ import { assetSrc } from './choices.js';
 import { renderPane } from './pane.js';
 import { crossEdge, dropNear, groupOf, hasGroups, toGroup, toMaterial, toNewGroup, toPool, toPoolMaterial } from './groups.js';
 import { rowNote } from './boxes.js';
+import { sectionName } from './sections.js';
+import { defaultType } from './addmenu.js';
 import { dragged, pickClick, picking, selected, tickBox } from './pick.js';
+import { firstRow } from './prompt.js';
+import { colorIn } from './colors.js';
 
 // ---------- a question's row ----------
 const md = () => window.BQ && window.BQ.md;
@@ -78,13 +82,39 @@ function thumbOf(q) {
     return h('span', { class: 'qe-gthumb', 'aria-hidden': 'true' }, v);
   } catch (e) { return null; }
 }
+// The question as students read it: its prompt, its code, its choices (the right ones ticked)
+const CHOICE = new Set(['single', 'multi']);
+function asStudents(q, text) {
+  const m = md();
+  const p = h('span', { class: `qe-q-prompt prompt${text ? '' : ' t-muted'}` });
+  if ((q.prompt || '').trim() && m) {
+    const vals = Array.isArray(q.vars) && q.vars[0] ? firstRow(q, q.vars[0]) : q; // random values: the first student's
+    p.append(m.render(vals.prompt, mdOpts()));
+  } else p.append(text || 'No prompt yet');
+  colorIn(p);
+  const out = [p];
+  if (q.image && assetSrc(q.image)) out.push(h('img', { class: 'qe-q-img', src: assetSrc(q.image), alt: q.imageAlt || '' }));
+  if (['output', 'trace', 'fill'].includes(q.type) && (q.code || '').trim() && m) {
+    const vals = Array.isArray(q.vars) && q.vars[0] ? firstRow(q, q.vars[0]) : q;
+    const c = h('span', { class: 'qe-q-prompt prompt' });
+    c.append(m.render(`\`\`\`${q.language || ed.quiz.language}\n${vals.code}\n\`\`\``, mdOpts()));
+    colorIn(c);
+    out.push(c);
+  }
+  if (CHOICE.has(q.type)) {
+    const right = (k) => (q.type === 'multi' ? q.answer.includes(k) : q.answer === k);
+    out.push(h('span', { class: 'qe-q-choices' }, ...q.choices.map((c, k) => (c.trim() ? h('span', { class: `qe-q-choice${right(k) ? ' right' : ''}`, 'data-ch': String(k) },
+      right(k) ? icon(ICONS.check, 16) : h('span', { class: `qe-q-dot${q.type === 'multi' ? ' sq' : ''}` }), right(k) ? h('span', { class: 'qe-sr', text: 'Correct: ' }) : null, h('span', {}, inline(c))) : null)).filter(Boolean)));
+  }
+  return out;
+}
 // The row's insides, drawn again as the quiz changes (the row itself stays, so dragging keeps working)
 function rowBody(i) {
   const q = ed.quiz.questions[i];
   const probs = ed.problems[i] || [];
   const shout = probs.length && (ed.tried || ed.fromServer.has(q));
   const text = q.name || firstPara(q.prompt);
-  const ans = answerOf(q);
+  const ans = answerOf(Array.isArray(q.vars) && q.vars[0] ? firstRow(q, q.vars[0]) : q); // random values: the first student's
   // What's left to do shows in place of the answer, as plain words: red once Save has asked for it
   const second = probs.length && (shout || !ans)
     ? h('span', { class: `qe-row-sub ${shout ? 't-error' : 'qe-todo'}`, text: probs[0] })
@@ -92,9 +122,7 @@ function rowBody(i) {
   return [
     picking() ? tickBox() : h('span', { class: 'qe-grip', 'aria-hidden': 'true' }, icon(ICONS.grip, 16)),
     h('span', { class: 'qe-row-n', text: String(i + 1) }),
-    h('span', { class: 'qe-row-main' },
-      h('span', { class: `qe-row-text${text ? '' : ' t-muted'}` }, ...(q.name ? [q.name] : text ? [inline(text)] : ['No prompt yet'])),
-      second),
+    h('span', { class: 'qe-row-main' }, ...asStudents(q, text), CHOICE.has(q.type) && !probs.length ? null : second),
     thumbOf(q),
     h('span', { class: 'qe-row-end' }, rowNote(q),
       q.pool && !q.group && !hasGroups(q.pool) ? null : h('span', { class: 'qe-row-pts', text: plural(Number(q.points) || 0, 'pt') })), // a pool of questions only says its points in its box
@@ -108,12 +136,24 @@ function rowKey(i) {
   const probs = ed.problems[i] || [];
   return JSON.stringify([i, ed.quiz.language, !!(probs.length && (ed.tried || ed.fromServer.has(q))), probs, q]);
 }
+// A click opens the question on the part that was clicked: a choice, its points, or else its prompt
+function openAt(e, i) {
+  const ch = e.target.closest && e.target.closest('[data-ch]');
+  const pts = e.target.closest && e.target.closest('.qe-row-pts');
+  select(i, !ch && !pts);
+  const el = ch ? ed.pane.querySelectorAll('.qe-open .qe-choice textarea')[Number(ch.dataset.ch)] : pts ? ed.pane.querySelector('.qe-open .qe-pts input') : null;
+  if (el) { el.focus({ preventScroll: true }); if (pts) el.select(); else el.setSelectionRange(el.value.length, el.value.length); }
+}
+// The + between two questions: a new one there, of the kind added last
+function insertBtn(i) {
+  return h('button', { class: 'qe-ins', type: 'button', 'aria-label': `Add a question after question ${i + 1}`, title: 'Add a question here', onclick: () => { ed.sel = i; addQuestion(defaultType()); } }, icon(ICONS.plus, 16));
+}
 function rowOf(i) {
   // while a pool is being made a row is a tick box (pick.js); else a click opens it, and Ctrl or Shift click selects it
   const pick = picking() ? { role: 'checkbox', 'aria-checked': String(ed.pick.on.has(ed.quiz.questions[i])) } : selected(ed.quiz.questions[i]) ? { 'aria-pressed': 'true' } : {};
-  const btn = h('button', Object.assign({ class: 'qe-row-btn', type: 'button', onclick: (e) => { if (!pickClick(e, i)) select(i, true); } }, pick), ...rowBody(i));
+  const btn = h('button', Object.assign({ class: 'qe-row-btn', type: 'button', onclick: (e) => { if (!pickClick(e, i)) openAt(e, i); } }, pick), ...rowBody(i));
   btn.addEventListener('mousedown', (e) => { if (e.shiftKey) e.preventDefault(); }); // a Shift click selects rows, not the page's text
-  const li = h('li', { class: `qe-row${i === ed.sel && ed.selDiv == null && !picking() && !ed.multi ? ' sel' : ''}`, 'data-q': String(i) }, btn);
+  const li = h('li', { class: `qe-row${i === ed.sel && ed.selDiv == null && !picking() && !ed.multi ? ' sel' : ''}`, 'data-q': String(i) }, btn, picking() || i === ed.quiz.questions.length - 1 ? null : insertBtn(i));
   drawn.set(li, rowKey(i));
   return li;
 }
@@ -148,12 +188,29 @@ function renderOutline() {
   ed.total.textContent = !ed.quiz.questions.length ? '' : pooled.size
     ? `${plural(ed.quiz.questions.length, 'question')}, ${each.n} each, ${plural(pts, 'point')}`
     : `${plural(ed.quiz.questions.length, 'question')}, ${plural(pts, 'point')}`;
+  drawNav();
   ed.settingsBtn.setAttribute('aria-expanded', String(settingsOpen()));
   ed.undoRow.replaceChildren(...(ed.removed ? [`${ed.removed.text} `, h('button', { class: 't-link', type: 'button', text: 'Undo', onclick: () => {
     const r = ed.removed;
     ed.removed = null;
     r.undo();
   } })] : []));
+}
+
+// The quiz at a glance, beside it on a wide screen: each section and its question numbers, like the students'
+function drawNav() {
+  if (!ed.nav) return;
+  const qs = ed.quiz.questions;
+  const secs = ed.quiz.sections;
+  const cuts = secs.length && secs[0].at === 0 ? secs : [{ at: 0, title: '' }, ...secs];
+  const go = (i) => { const li = ed.outline.querySelector(`li[data-q="${i}"]`); if (li) { li.scrollIntoView({ block: 'center' }); const b = li.querySelector('.qe-row-btn'); if (b) b.focus({ preventScroll: true }); } };
+  ed.nav.replaceChildren(...(qs.length < 2 ? [] : cuts.map((d, k) => h('div', { class: 'qe-nav-part' },
+    secs.includes(d) ? h('div', { class: 'qe-nav-t', text: sectionName(secs.indexOf(d)) }) : null,
+    h('div', { class: 'qe-nav-ns' }, qs.slice(d.at, cuts[k + 1] ? cuts[k + 1].at : qs.length).map((q, j) => {
+      const i = d.at + j;
+      const bad = (ed.problems[i] || []).length;
+      return h('button', { class: `qe-nav-n${!ed.closed && ed.sel === i ? ' on' : ''}${bad ? ' bad' : ''}`, type: 'button', 'aria-label': `Question ${i + 1}${bad ? ', not finished' : ''}`, title: bad ? ed.problems[i][0] : firstPara(q.name || q.prompt), text: String(i + 1), onclick: () => go(i) });
+    }))))));
 }
 
 // ---------- open and close ----------
