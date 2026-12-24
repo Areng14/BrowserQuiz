@@ -84,8 +84,8 @@
         i += m[0].length;
         if (name === 'left' || name === 'right' || name === 'bigl' || name === 'bigr' || name === 'Bigl' || name === 'Bigr') {
           // \left( \left[ \left| \left\{ \left.  — the bracket that follows
-          const rest = /^\s*(\\\{|\\\}|\\lvert|\\rvert|\\vert|\\lbrace|\\rbrace|\\langle|\\rangle|[()[\]|.])/.exec(s.slice(i));
-          if (!rest) fail(latex ? (/^\s*\\[lr]brack/.test(s.slice(i)) ? 'Square brackets can\'t be read here.' : cantRead(name)) : `\\${name} needs a bracket after it.`);
+          const rest = /^\s*(\\\{|\\\}|\\lvert|\\rvert|\\vert|\\lbrace|\\rbrace|\\langle|\\rangle|\\lbrack|\\rbrack|[()[\]|.])/.exec(s.slice(i));
+          if (!rest) fail(latex ? cantRead(name) : `\\${name} needs a bracket after it.`);
           i += rest[0].length;
           const b = rest[1];
           const open = name.endsWith('l') || name === 'left';
@@ -94,6 +94,7 @@
           if (b === '\\{' || b === '\\lbrace') { push({ k: 'open', v: 'set' }); continue; }
           if (b === '\\}' || b === '\\rbrace') { push({ k: 'close', v: 'set' }); continue; }
           if (b === '\\langle' || b === '\\rangle') { push({ k: b === '\\langle' ? 'open' : 'close', v: '(' }); continue; }
+          if (b === '\\lbrack' || b === '\\rbrack') { push({ k: b === '\\lbrack' ? 'open' : 'close', v: '[' }); continue; } // how the math box writes [ and ]
           push({ k: '([{'.includes(b) ? 'open' : 'close', v: b === ')' ? '(' : b === ']' ? '[' : b });
           continue;
         }
@@ -108,6 +109,8 @@
         if (name === 'lvert' || name === 'vert' || name === 'mid') { push({ k: 'bar' }); continue; }
         if (name === 'rvert') { push({ k: 'close', v: '|' }); continue; }
         if (name === '{' || name === 'lbrace') { push({ k: 'open', v: 'set' }); continue; }
+        if (name === 'lbrack') { push({ k: 'open', v: '[' }); continue; }
+        if (name === 'rbrack') { push({ k: 'close', v: '[' }); continue; }
         if (name === '}' || name === 'rbrace') { push({ k: 'close', v: 'set' }); continue; }
         if (name === 'operatorname' || name === 'mathrm' || name === 'mathit' || name === 'text' || name === 'textrm' || name === 'mathbf') {
           // \operatorname{abs}, \mathrm{d}: the word in braces
@@ -262,6 +265,8 @@
       const t = peek();
       if (parts.length < 2 || !t || t.k !== 'close' || (t.v !== '(' && t.v !== '[')) return null;
       p++;
+      // [1, 2) U (3, 4]: between two intervals, a typed U is a union (in plain text it always is)
+      if (peek() && peek().k === 'var' && peek().n === 'U' && peek(1) && peek(1).k === 'open') toks[p] = { k: 'op', v: 'cup' };
       const after = peek();
       if (after && !(after.k === 'op' && (after.v === ',' || after.v === 'cup'))) return null; // (2, 3)x: not a tuple
       if (parts.length > 10) fail('A point can have at most 10 numbers.');
@@ -337,6 +342,7 @@
       if (t.k === 'open' && t.v === '{') {
         p++;
         const e = expr();
+        if (latex && isOp(peek(), ',')) fail('The comma went inside the fraction, root or power. Move out of it first, then type the comma.'); // [1/2, 3) typed straight through
         expect('close', '{', 'A { needs its closing }.');
         return e;
       }

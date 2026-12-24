@@ -309,7 +309,8 @@ Students type math in a math box (fractions, powers, roots), with buttons for th
 
 - `answer`: the math or a list of accepted answers. Write it the way you would in a calculator:
   `x^2 + 6x + 9`, `x = 4`, `sqrt(2)/2`, `3/4`, `pi r^2`, `x < 3`. An expression, an equation or an
-  inequality.
+  inequality. Intervals work too: `[2, 3)`, `(-infinity, 3]`, `[1, 2) U (3, 4]`. `[` and `(` are different
+  answers.
 - Answers match by value, not by spelling: `2x + 3` accepts `3 + 2x`, `x = 4` accepts `4 = x`, `1/2`
   accepts `0.5`, `x < 3` accepts `3 > x`. For two solutions, list each as its own answer.
 - `form` asks for the answer written a certain way, when that's the skill: `"expanded"` (no brackets
